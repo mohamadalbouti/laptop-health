@@ -1,0 +1,22 @@
+# Node
+node_modules/
+dist/
+.vite/
+*.log
+
+# Rust / Tauri
+src-tauri/target/
+**/*.rs.bk
+
+# Editors and OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+
+# Local build output and generated scan reports
+/out/
+/build/
+*.local
+LaptopHealth/
