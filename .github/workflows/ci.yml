@@ -25,9 +25,22 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
+          # ~/.npm download cache: speeds up npm ci when node_modules misses.
           cache: npm
 
+      # node_modules itself, keyed on the exact lockfile, Node version and
+      # OS. Exact-match only (no restore-keys): a partial node_modules from
+      # another lockfile must never be reused, because npm ci is skipped on
+      # a hit. A changed lockfile always means a clean npm ci.
+      - name: Cache node_modules
+        id: node-modules
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: node-modules-${{ runner.os }}-${{ hashFiles('.nvmrc') }}-${{ hashFiles('package-lock.json') }}
+
       - name: Install (from lockfile)
+        if: steps.node-modules.outputs.cache-hit != 'true'
         run: npm ci
 
       - name: Checks (types, security lint, cpudb, schema drift, i18n, fixtures, no-network, tests)
