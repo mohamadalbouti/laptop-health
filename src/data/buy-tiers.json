@@ -1,0 +1,58 @@
+{
+  "description": "Buying guidance tiers (ADR 0010), carried over from v3 renderUpgrade. Prices, processors and device families go stale within months: review and bump reviewedAt; the UI shows reviewedAt next to the tiers. Device families are guidance only, never a specific model recommendation. Product names stay in English in both languages; descriptions are locale keys reco.tier.<key>.fit.",
+  "reviewedAt": "2026-11",
+  "currency": "USD",
+  "tiers": [
+    {
+      "key": "eco",
+      "price": { "min": 600, "max": 900 },
+      "cpuExamples": ["Ryzen AI 5 430", "Ryzen 5 8000", "Core Ultra 5 (Series 2)"],
+      "ramGB": { "min": 16, "max": 16 },
+      "storageGB": 512,
+      "gpu": "integrated",
+      "gpuExamples": [],
+      "deviceFamilies": ["Lenovo IdeaPad Slim 5i", "Acer Swift Go 14", "ASUS Vivobook S14"]
+    },
+    {
+      "key": "mid",
+      "price": { "min": 1000, "max": 1600 },
+      "cpuExamples": ["Ryzen AI 7 350", "Ryzen AI 7 450", "Core Ultra 7 (Series 2, V or H)"],
+      "ramGB": { "min": 32, "max": 32 },
+      "storageGB": 1024,
+      "gpu": "strong_integrated_or_entry",
+      "gpuExamples": ["RTX 4050", "RTX 5050"],
+      "deviceFamilies": ["Lenovo Yoga 7i / ThinkBook 14", "ASUS Zenbook S14", "Framework Laptop 13"]
+    },
+    {
+      "key": "high",
+      "price": { "min": 1800, "max": 2800 },
+      "cpuExamples": ["Core Ultra 9", "Core Ultra X7 / X9 (Series 3)", "Ryzen AI 9 HX"],
+      "ramGB": { "min": 32, "max": 64 },
+      "storageGB": 1024,
+      "gpu": "discrete",
+      "gpuExamples": ["RTX 5060 (8 GB)", "RTX 5070 (12 GB)"],
+      "deviceFamilies": ["Lenovo Legion 5i / ThinkPad P14s", "ASUS ROG Zephyrus G14", "Dell XPS 14"]
+    },
+    {
+      "key": "pro",
+      "price": { "min": 3000, "max": null },
+      "cpuExamples": ["Ryzen AI Max+ 395 / 495", "Core Ultra HX"],
+      "ramGB": { "min": 64, "max": 128 },
+      "storageGB": 2048,
+      "gpu": "discrete_or_unified",
+      "gpuExamples": ["RTX 5080 / 5090", "RTX PRO"],
+      "deviceFamilies": ["HP ZBook Ultra G1a", "Dell Pro Max 16", "Lenovo ThinkPad P1"]
+    }
+  ],
+  "recommendRule": {
+    "heavyProfiles": ["virt_lab", "media", "design3d", "datasci", "gaming"],
+    "localAiHeavy": "pro",
+    "localAi": "high",
+    "heavy": "high",
+    "ramGood32": "mid",
+    "default": "eco"
+  },
+  "shopping": { "storageGB": 1024, "vramGB": 8, "cpuMaxAgeYears": 2 },
+  "upgradeCeiling": { "notWorthMonths": 96, "limitedMonths": 72 },
+  "batteryReplacePct": 65
+}

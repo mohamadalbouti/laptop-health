@@ -8,6 +8,7 @@
 // Any remaining leak throws: a fixture is never written with one.
 
 import type { Snapshot } from '../../schema/src/snapshot.ts';
+import { IPV4_SOURCE, USER_DIR_SOURCE } from '../../src/engine/redact.ts';
 import { DEVICE_PLACEHOLDER, USER_PLACEHOLDER, findKeyLeaks, findTextLeaks } from './leak-patterns.ts';
 import { toFixtureJson } from './fixture-json.ts';
 import { v3ToSnapshot, type V3Overrides } from './v3-to-snapshot.ts';
@@ -32,8 +33,9 @@ export function extractV3Payload(html: string): Record<string, unknown> {
   return parsed as Record<string, unknown>;
 }
 
-const USER_DIR = /([A-Za-z]:[\\/]Users[\\/])([^\\/"\s]+)/gi;
-const IPV4 = /(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])/g;
+// Same patterns as the product's export redaction (ADR 0010).
+const USER_DIR = new RegExp(USER_DIR_SOURCE, 'gi');
+const IPV4 = new RegExp(IPV4_SOURCE, 'g');
 
 /** Scrub one string: personal user directory and IPv4 addresses. */
 export function scrubString(s: string, identities: readonly string[] = []): string {

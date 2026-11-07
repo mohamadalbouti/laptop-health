@@ -77,5 +77,102 @@
       "gpu_unavailable": "Graphics card usage per program could not be read, so that indicator is not available.",
       "network_unavailable": "Network connections could not be read, so the mining-pool port indicator is not available."
     }
+  },
+  "verdict": {
+    "headline": {
+      "fit": "Your hardware fits this work. If the laptop feels slow, the cause is most likely software, not hardware.",
+      "borderline": "Your hardware is at the limit. It handles the basics, but you will feel it slow down when multitasking. See the Upgrade tab.",
+      "insufficient": "Your hardware is not enough for this work. See the Upgrade tab."
+    },
+    "issue": {
+      "cpu_age": "The processor ({date}) is older than this work needs ({floorDate} or newer). Even with enough cores, per-core speed and newer instructions are missing.",
+      "cpu_tier": "The processor is recent ({date}), but its performance class is the limit for this work, not its age.",
+      "cpu_unknown": "The processor could not be identified, so it is not part of this score. Its raw name is in the Age tab, with a button to copy it for a report.",
+      "cpu_both":"The processor is both older than needed ({date}, needs {floorDate} or newer) and in a lower performance class.",
+      "ram_below_min": "{gb} GB of memory is below the minimum ({min} GB). This is the most common cause of freezing.",
+      "ram_pressure": "Memory is at the minimum ({gb} GB) and {usedPct}% is in use right now: expect freezes with several apps open.",
+      "threads_below_min": "The processor has only {threads} threads, weak for this kind of work (minimum {min}).",
+      "storage_hdd": "The disk is mechanical (HDD): the single biggest cause of slow app launches and system freezes.",
+      "storage_small": "The largest disk is {gb} GB, below the {need} GB this work usually needs.",
+      "no_dedicated_gpu": "There is no dedicated graphics card: exports and processing will be slow.",
+      "virtualization_off": "Virtualization is disabled in the firmware (BIOS/UEFI). Turn it on first: it is free and immediate.",
+      "ai_memory_low": "Only {gb} GB is available to run a local model: you will be limited to very small, slow models.",
+      "none": "No clear hardware bottleneck for this use."
+    }
+  },
+  "reco": {
+    "inside": {
+      "ram_soldered": "The memory is soldered: it cannot be increased in this laptop at all.",
+      "ram_check_manual": "More memory would help (target {target} GB), but whether it can be upgraded could not be determined. Check the service manual for your model before buying anything.",
+      "ram_partial": "Part of the memory is soldered and part is in a slot. Only the slot can be upgraded ({type}); check the maximum per slot in the service manual (target {target} GB).",
+      "ram_add": "Add memory (first priority): {free} free slot(s). Add a {type} module matching the existing one. The cheapest upgrade with the biggest felt difference (target {target} GB).",
+      "ram_replace": "Replace the memory: all slots are full, so replace the modules with larger ones ({type}). The board supports up to {maxGB} GB.",
+      "ram_replace_unknown_max": "Replace the memory: all slots are full, so replace the modules with larger ones ({type}). The supported maximum could not be read; check the service manual.",
+      "storage_hdd_to_ssd": "Replace the HDD with an SSD (top priority): the biggest speed gain for the money.",
+      "storage_sata_to_nvme": "Move to NVMe: your SSD uses the SATA bus. If the board has an M.2 NVMe slot, read speeds multiply.",
+      "free_space": "Free up space: {volumes} is more than 85% full. Use Storage Sense or Disk Cleanup.",
+      "enable_virtualization": "Enable virtualization in the firmware (BIOS/UEFI): free and immediate. Look for Intel VT-x, AMD-V or SVM Mode.",
+      "battery_replace": "Replace the battery: its health is only {pct}%."
+    },
+    "ceiling": {
+      "unknown": "The platform's age is unknown, so whether upgrading is worth it cannot be judged.",
+      "not_worth": "Upgrading this laptop will not solve the problem. The platform is about {years} years old: processor, memory type and bus are all from an old generation. The money is better saved toward a newer laptop.",
+      "limited": "A limited upgrade is worth it for now. The platform is from around {year}: more memory and an SSD buy a year or two, but the processor stays the ceiling.",
+      "worth": "Upgrading inside the laptop makes sense. The platform is from {year}, recent enough that more memory or storage really helps."
+    },
+    "free": {
+      "restart": "Restart the laptop regularly: memory fragments over long uptimes.",
+      "startup_apps": "Disable startup apps you do not need (Task Manager, Startup apps).",
+      "system_files": "Check system files: run sfc /scannow, then DISM /Online /Cleanup-Image /RestoreHealth.",
+      "drivers": "Update the graphics and chipset drivers from the manufacturer's site directly, not only through Windows Update.",
+      "power_plan": "Choose a high-performance power mode during heavy work.",
+      "one_antivirus": "If you run a third-party antivirus next to Defender, keep only one."
+    },
+    "tier": {
+      "eco": { "fit": "Office work, browsing and cloud AI apps. Not enough for heavy virtual machines or local models." },
+      "mid": { "fit": "The balanced choice for most people: development, virtual machines, AI agents and small local models." },
+      "high": { "fit": "Security labs with several VMs in parallel, video editing, and local models up to about 14 billion parameters." },
+      "pro": { "fit": "Running 30 to 70 billion parameter models locally, or a full virtual-machine lab." }
+    },
+    "gpu": {
+      "integrated": "Integrated graphics only",
+      "strong_integrated_or_entry": "Strong integrated graphics or an entry dedicated card",
+      "discrete": "Dedicated graphics card",
+      "discrete_or_unified": "High-end dedicated card, or large unified memory"
+    }
+  },
+  "diag": {
+    "status": {
+      "ok": "OK",
+      "needs_admin": "Needs administrator",
+      "unavailable": "Unavailable",
+      "parse_failed": "Could not be read",
+      "unknown": "Unknown"
+    },
+    "value": {
+      "items": "{count} items"
+    },
+    "note": {
+      "needs_admin": "{count} fields need administrator rights. Unlock reads them.",
+      "parse_failed": "{count} fields arrived in an unexpected format. The rest of the report is complete."
+    },
+    "report": {
+      "title": "Laptop Health diagnostics report (redacted)",
+      "collector": "Collector",
+      "schema": "Schema version (received / supported)",
+      "counts": "Fields",
+      "stages": "Collection stages",
+      "fields": "Fields (path | source | status | value)",
+      "derived": "Derived results",
+      "issues": "Normalizer repairs",
+      "section_errors": "Sections that failed"
+    },
+    "export": {
+      "full_warning": {
+        "user_paths": "The full export contains your Windows user name inside file paths.",
+        "ip_addresses": "It contains the network addresses your programs are connected to.",
+        "software_inventory": "It contains the names and paths of the programs running on this laptop, its startup entries and scheduled tasks."
+      }
+    }
   }
 }

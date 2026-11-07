@@ -1,0 +1,64 @@
+{
+  "now": "2026-06",
+  "sectionErrors": [],
+  "age": {
+    "date": "2017-08",
+    "basis": "cpu",
+    "confidence": "high"
+  },
+  "ai": {
+    "tiers": [
+      "cloud=ok/1",
+      "agents=ok/0",
+      "local=ok/0"
+    ],
+    "memory": {
+      "status": "ok",
+      "mode": "integrated_estimate",
+      "gb": 4,
+      "estimate": true
+    },
+    "copilotPlus": false
+  },
+  "risk": {
+    "banner": {
+      "key": "risk.banner.none"
+    },
+    "flagged": [],
+    "persistence": [],
+    "limitedWithoutAdmin": true
+  },
+  "verdict": {
+    "label": "insufficient",
+    "scorePct": 30,
+    "rows": [
+      "cpu=ok/0",
+      "ram=ok/0",
+      "threads=ok/1",
+      "storage_type=ok/1",
+      "storage_size=ok/1"
+    ],
+    "issues": [
+      "verdict.issue.cpu_age",
+      "verdict.issue.ram_below_min"
+    ]
+  },
+  "reco": {
+    "inside": [
+      "reco.inside.ram_replace",
+      "reco.inside.storage_sata_to_nvme"
+    ],
+    "ceiling": "not_worth",
+    "tier": "mid"
+  },
+  "diagnostics": {
+    "counts": {
+      "ok": 57,
+      "needs_admin": 0,
+      "unavailable": 0,
+      "parse_failed": 0,
+      "unknown": 0
+    },
+    "issues": 0
+  }
+}
