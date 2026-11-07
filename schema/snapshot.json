@@ -1,0 +1,3878 @@
+{
+  "$id": "urn:laptop-health:schema:snapshot",
+  "title": "laptop-health collector snapshot",
+  "description": "Raw facts from the collector. Generated from schema/src by tools/gen-schema.ts — do not edit by hand.",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "collectedAt",
+    "collector",
+    "system",
+    "cpu",
+    "memory",
+    "gpus",
+    "computeAccelerators",
+    "tpm",
+    "disks",
+    "volumes",
+    "battery",
+    "sample",
+    "autostart",
+    "perf"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "minimum": 1,
+      "type": "integer"
+    },
+    "collectedAt": {
+      "description": "ISO 8601 date-time",
+      "type": "string"
+    },
+    "collector": {
+      "type": "object",
+      "required": [
+        "name",
+        "version",
+        "platform",
+        "elevated",
+        "stageTimings"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "platform": {
+          "const": "windows",
+          "type": "string"
+        },
+        "elevated": {
+          "type": "boolean"
+        },
+        "stageTimings": {
+          "x-lh-kind": "list",
+          "description": "Duration of each collection stage.",
+          "type": "object",
+          "required": [
+            "value",
+            "status",
+            "source"
+          ],
+          "properties": {
+            "value": {
+              "default": [],
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "stage",
+                  "ms"
+                ],
+                "properties": {
+                  "stage": {
+                    "type": "string"
+                  },
+                  "ms": {
+                    "type": "number"
+                  }
+                }
+              }
+            },
+            "status": {
+              "description": "ok = value is valid; needs_admin = only the elevated helper can read it; unavailable = source missing, failed or too slow; parse_failed = the raw value could not be interpreted (see raw); unknown = read fine but cannot be classified.",
+              "anyOf": [
+                {
+                  "const": "ok",
+                  "type": "string"
+                },
+                {
+                  "const": "needs_admin",
+                  "type": "string"
+                },
+                {
+                  "const": "unavailable",
+                  "type": "string"
+                },
+                {
+                  "const": "parse_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "unknown",
+                  "type": "string"
+                }
+              ]
+            },
+            "source": {
+              "type": "string"
+            },
+            "raw": {}
+          }
+        }
+      }
+    },
+    "system": {
+      "type": "object",
+      "required": [
+        "osCaption",
+        "osBuild",
+        "osArchitecture",
+        "installDate",
+        "systemManufacturer",
+        "systemModel",
+        "motherboard",
+        "biosVendor",
+        "biosVersion",
+        "biosReleaseDate",
+        "uptimeHours"
+      ],
+      "properties": {
+        "osCaption": {
+          "x-lh-kind": "field",
+          "type": "object",
+          "required": [
+            "value",
+            "status",
+            "source"
+          ],
+          "properties": {
+            "value": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "status": {
+              "description": "ok = value is valid; needs_admin = only the elevated helper can read it; unavailable = source missing, failed or too slow; parse_failed = the raw value could not be interpreted (see raw); unknown = read fine but cannot be classified.",
+              "anyOf": [
+                {
+                  "const": "ok",
+                  "type": "string"
+                },
+                {
+                  "const": "needs_admin",
+                  "type": "string"
+                },
+                {
+                  "const": "unavailable",
+                  "type": "string"
+                },
+                {
+                  "const": "parse_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "unknown",
+                  "type": "string"
+                }
+              ]
+            },
+            "source": {
+              "description": "Where the value came from, e.g. \"wmi:Win32_Processor.Name\".",
+              "type": "string"
+            },
+            "raw": {
+              "description": "Original value when status is parse_failed."
+            }
+          }
+        },
+        "osBuild": {
+          "x-lh-kind": "field",
+          "type": "object",
+          "required": [
+            "value",
+            "status",
+            "source"
+          ],
+          "properties": {
+            "value": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "status": {
+              "description": "ok = value is valid; needs_admin = only the elevated helper can read it; unavailable = source missing, failed or too slow; parse_failed = the raw value could not be interpreted (see raw); unknown = read fine but cannot be classified.",
+              "anyOf": [
+                {
+                  "const": "ok",
+                  "type": "string"
+                },
+                {
+                  "const": "needs_admin",
+                  "type": "string"
+                },
+                {
+                  "const": "unavailable",
+                  "type": "string"
+                },
+                {
+                  "const": "parse_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "unknown",
+                  "type": "string"
+                }
+              ]
+            },
+            "source": {
+              "description": "Where the value came from, e.g. \"wmi:Win32_Processor.Name\".",
+              "type": "string"
+            },
+            "raw": {
+              "description": "Original value when status is parse_failed."
+            }
+          }
+        },
+        "osArchitecture": {
+          "x-lh-kind": "field",
+          "type": "object",
+          "required": [
+            "value",
+            "status",
+            "source"
+          ],
+          "properties": {
+            "value": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "status": {
+              "description": "ok = value is valid; needs_admin = only the elevated helper can read it; unavailable = source missing, failed or too slow; parse_failed = the raw value could not be interpreted (see raw); unknown = read fine but cannot be classified.",
+              "anyOf": [
+                {
+                  "const": "ok",
+                  "type": "string"
+                },
+                {
+                  "const": "needs_admin",
+                  "type": "string"
+                },
+                {
+                  "const": "unavailable",
+                  "type": "string"
+                },
+                {
+                  "const": "parse_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "unknown",
+                  "type": "string"
+                }
+              ]
+            },
+            "source": {
+              "description": "Where the value came from, e.g. \"wmi:Win32_Processor.Name\".",
+              "type": "string"
+            },
+            "raw": {
+              "description": "Original value when status is parse_failed."
+            }
+          }
+        },
+        "installDate": {
+          "x-lh-kind": "field",
+          "description": "Windows install date.",
+          "type": "object",
+          "required": [
+            "value",
+            "status",
+            "source"
+          ],
+          "properties": {
+            "value": {
+              "anyOf": [
+                {
+                  "description": "YYYY-MM-DD",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "status": {
+              "description": "ok = value is valid; needs_admin = only the elevated helper can read it; unavailable = source missing, failed or too slow; parse_failed = the raw value could not be interpreted (see raw); unknown = read fine but cannot be classified.",
+              "anyOf": [
+                {
+                  "const": "ok",
+                  "type": "string"
+                },
+                {
+                  "const": "needs_admin",
+                  "type": "string"
+                },
+                {
+                  "const": "unavailable",
+                  "type": "string"
+                },
+                {
+                  "const": "parse_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "unknown",
+                  "type": "string"
+                }
+              ]
+            },
+            "source": {
+              "description": "Where the value came from, e.g. \"wmi:Win32_Processor.Name\".",
+              "type": "string"
+            },
+            "raw": {
+              "description": "Original value when status is parse_failed."
+            }
+          }
+        },
+        "systemManufacturer": {
+          "x-lh-kind": "field",
+          "type": "object",
+          "required": [
+            "value",
+            "status",
+            "source"
+          ],
+          "properties": {
+            "value": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "status": {
+              "description": "ok = value is valid; needs_admin = only the elevated helper can read it; unavailable = source missing, failed or too slow; parse_failed = the raw value could not be interpreted (see raw); unknown = read fine but cannot be classified.",
+              "anyOf": [
+                {
+                  "const": "ok",
+                  "type": "string"
+                },
+                {
+                  "const": "needs_admin",
+                  "type": "string"
+                },
+                {
+                  "const": "unavailable",
+                  "type": "string"
+                },
+                {
+                  "const": "parse_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "unknown",
+                  "type": "string"
+                }
+              ]
+            },
+            "source": {
+              "description": "Where the value came from, e.g. \"wmi:Win32_Processor.Name\".",
+              "type": "string"
+            },
+            "raw": {
+              "description": "Original value when status is parse_failed."
+            }
+          }
+        },
+        "systemModel": {
+          "x-lh-kind": "field",
+          "type": "object",
+          "required": [
+            "value",
+            "status",
+            "source"
+          ],
+          "properties": {
+            "value": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "status": {
+              "description": "ok = value is valid; needs_admin = only the elevated helper can read it; unavailable = source missing, failed or too slow; parse_failed = the raw value could not be interpreted (see raw); unknown = read fine but cannot be classified.",
+              "anyOf": [
+                {
+                  "const": "ok",
+                  "type": "string"
+                },
+                {
+                  "const": "needs_admin",
+                  "type": "string"
+                },
+                {
+                  "const": "unavailable",
+                  "type": "string"
+                },
+                {
+                  "const": "parse_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "unknown",
+                  "type": "string"
+                }
+              ]
+            },
+            "source": {
+              "description": "Where the value came from, e.g. \"wmi:Win32_Processor.Name\".",
+              "type": "string"
+            },
+            "raw": {
+              "description": "Original value when status is parse_failed."
+            }
+          }
+        },
+        "motherboard": {
+          "x-lh-kind": "field",
+          "type": "object",
+          "required": [
+            "value",
+            "status",
+            "source"
+          ],
+          "properties": {
+            "value": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "status": {
+              "description": "ok = value is valid; needs_admin = only the elevated helper can read it; unavailable = source missing, failed or too slow; parse_failed = the raw value could not be interpreted (see raw); unknown = read fine but cannot be classified.",
+              "anyOf": [
+                {
+                  "const": "ok",
+                  "type": "string"
+                },
+                {
+                  "const": "needs_admin",
+                  "type": "string"
+                },
+                {
+                  "const": "unavailable",
+                  "type": "string"
+                },
+                {
+                  "const": "parse_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "unknown",
+                  "type": "string"
+                }
+              ]
+            },
+            "source": {
+              "description": "Where the value came from, e.g. \"wmi:Win32_Processor.Name\".",
+              "type": "string"
+            },
+            "raw": {
+              "description": "Original value when status is parse_failed."
+            }
+          }
+        },
+        "biosVendor": {
+          "x-lh-kind": "field",
+          "type": "object",
+          "required": [
+            "value",
+            "status",
+            "source"
+          ],
+          "properties": {
+            "value": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "status": {
+              "description": "ok = value is valid; needs_admin = only the elevated helper can read it; unavailable = source missing, failed or too slow; parse_failed = the raw value could not be interpreted (see raw); unknown = read fine but cannot be classified.",
+              "anyOf": [
+                {
+                  "const": "ok",
+                  "type": "string"
+                },
+                {
+                  "const": "needs_admin",
+                  "type": "string"
+                },
+                {
+                  "const": "unavailable",
+                  "type": "string"
+                },
+                {
+                  "const": "parse_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "unknown",
+                  "type": "string"
+                }
+              ]
+            },
+            "source": {
+              "description": "Where the value came from, e.g. \"wmi:Win32_Processor.Name\".",
+              "type": "string"
+            },
+            "raw": {
+              "description": "Original value when status is parse_failed."
+            }
+          }
+        },
+        "biosVersion": {
+          "x-lh-kind": "field",
+          "type": "object",
+          "required": [
+            "value",
+            "status",
+            "source"
+          ],
+          "properties": {
+            "value": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "status": {
+              "description": "ok = value is valid; needs_admin = only the elevated helper can read it; unavailable = source missing, failed or too slow; parse_failed = the raw value could not be interpreted (see raw); unknown = read fine but cannot be classified.",
+              "anyOf": [
+                {
+                  "const": "ok",
+                  "type": "string"
+                },
+                {
+                  "const": "needs_admin",
+                  "type": "string"
+                },
+                {
+                  "const": "unavailable",
+                  "type": "string"
+                },
+                {
+                  "const": "parse_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "unknown",
+                  "type": "string"
+                }
+              ]
+            },
+            "source": {
+              "description": "Where the value came from, e.g. \"wmi:Win32_Processor.Name\".",
+              "type": "string"
+            },
+            "raw": {
+              "description": "Original value when status is parse_failed."
+            }
+          }
+        },
+        "biosReleaseDate": {
+          "x-lh-kind": "field",
+          "type": "object",
+          "required": [
+            "value",
+            "status",
+            "source"
+          ],
+          "properties": {
+            "value": {
+              "anyOf": [
+                {
+                  "description": "YYYY-MM-DD",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "status": {
+              "description": "ok = value is valid; needs_admin = only the elevated helper can read it; unavailable = source missing, failed or too slow; parse_failed = the raw value could not be interpreted (see raw); unknown = read fine but cannot be classified.",
+              "anyOf": [
+                {
+                  "const": "ok",
+                  "type": "string"
+                },
+                {
+                  "const": "needs_admin",
+                  "type": "string"
+                },
+                {
+                  "const": "unavailable",
+                  "type": "string"
+                },
+                {
+                  "const": "parse_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "unknown",
+                  "type": "string"
+                }
+              ]
+            },
+            "source": {
+              "description": "Where the value came from, e.g. \"wmi:Win32_Processor.Name\".",
+              "type": "string"
+            },
+            "raw": {
+              "description": "Original value when status is parse_failed."
+            }
+          }
+        },
+        "uptimeHours": {
+          "x-lh-kind": "field",
+          "type": "object",
+          "required": [
+            "value",
+            "status",
+            "source"
+          ],
+          "properties": {
+            "value": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "status": {
+              "description": "ok = value is valid; needs_admin = only the elevated helper can read it; unavailable = source missing, failed or too slow; parse_failed = the raw value could not be interpreted (see raw); unknown = read fine but cannot be classified.",
+              "anyOf": [
+                {
+                  "const": "ok",
+                  "type": "string"
+                },
+                {
+                  "const": "needs_admin",
+                  "type": "string"
+                },
+                {
+                  "const": "unavailable",
+                  "type": "string"
+                },
+                {
+                  "const": "parse_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "unknown",
+                  "type": "string"
+                }
+              ]
+            },
+            "source": {
+              "description": "Where the value came from, e.g. \"wmi:Win32_Processor.Name\".",
+              "type": "string"
+            },
+            "raw": {
+              "description": "Original value when status is parse_failed."
+            }
+          }
+        }
+      }
+    },
+    "cpu": {
+      "type": "object",
+      "required": [
+        "name",
+        "manufacturer",
+        "cores",
+        "threads",
+        "maxClockMHz",
+        "currentClockMHz",
+        "l2CacheKB",
+        "l3CacheKB",
+        "loadPct",
+        "virtualizationFirmwareEnabled",
+        "hypervisorPresent"
+      ],
+      "properties": {
+        "name": {
+          "x-lh-kind": "field",
+          "description": "Processor name exactly as Windows reports it.",
+          "type": "object",
+          "required": [
+            "value",
+            "status",
+            "source"
+          ],
+          "properties": {
+            "value": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "status": {
+              "description": "ok = value is valid; needs_admin = only the elevated helper can read it; unavailable = source missing, failed or too slow; parse_failed = the raw value could not be interpreted (see raw); unknown = read fine but cannot be classified.",
+              "anyOf": [
+                {
+                  "const": "ok",
+                  "type": "string"
+                },
+                {
+                  "const": "needs_admin",
+                  "type": "string"
+                },
+                {
+                  "const": "unavailable",
+                  "type": "string"
+                },
+                {
+                  "const": "parse_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "unknown",
+                  "type": "string"
+                }
+              ]
+            },
+            "source": {
+              "description": "Where the value came from, e.g. \"wmi:Win32_Processor.Name\".",
+              "type": "string"
+            },
+            "raw": {
+              "description": "Original value when status is parse_failed."
+            }
+          }
+        },
+        "manufacturer": {
+          "x-lh-kind": "field",
+          "type": "object",
+          "required": [
+            "value",
+            "status",
+            "source"
+          ],
+          "properties": {
+            "value": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "status": {
+              "description": "ok = value is valid; needs_admin = only the elevated helper can read it; unavailable = source missing, failed or too slow; parse_failed = the raw value could not be interpreted (see raw); unknown = read fine but cannot be classified.",
+              "anyOf": [
+                {
+                  "const": "ok",
+                  "type": "string"
+                },
+                {
+                  "const": "needs_admin",
+                  "type": "string"
+                },
+                {
+                  "const": "unavailable",
+                  "type": "string"
+                },
+                {
+                  "const": "parse_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "unknown",
+                  "type": "string"
+                }
+              ]
+            },
+            "source": {
+              "description": "Where the value came from, e.g. \"wmi:Win32_Processor.Name\".",
+              "type": "string"
+            },
+            "raw": {
+              "description": "Original value when status is parse_failed."
+            }
+          }
+        },
+        "cores": {
+          "x-lh-kind": "field",
+          "type": "object",
+          "required": [
+            "value",
+            "status",
+            "source"
+          ],
+          "properties": {
+            "value": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "status": {
+              "description": "ok = value is valid; needs_admin = only the elevated helper can read it; unavailable = source missing, failed or too slow; parse_failed = the raw value could not be interpreted (see raw); unknown = read fine but cannot be classified.",
+              "anyOf": [
+                {
+                  "const": "ok",
+                  "type": "string"
+                },
+                {
+                  "const": "needs_admin",
+                  "type": "string"
+                },
+                {
+                  "const": "unavailable",
+                  "type": "string"
+                },
+                {
+                  "const": "parse_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "unknown",
+                  "type": "string"
+                }
+              ]
+            },
+            "source": {
+              "description": "Where the value came from, e.g. \"wmi:Win32_Processor.Name\".",
+              "type": "string"
+            },
+            "raw": {
+              "description": "Original value when status is parse_failed."
+            }
+          }
+        },
+        "threads": {
+          "x-lh-kind": "field",
+          "type": "object",
+          "required": [
+            "value",
+            "status",
+            "source"
+          ],
+          "properties": {
+            "value": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "status": {
+              "description": "ok = value is valid; needs_admin = only the elevated helper can read it; unavailable = source missing, failed or too slow; parse_failed = the raw value could not be interpreted (see raw); unknown = read fine but cannot be classified.",
+              "anyOf": [
+                {
+                  "const": "ok",
+                  "type": "string"
+                },
+                {
+                  "const": "needs_admin",
+                  "type": "string"
+                },
+                {
+                  "const": "unavailable",
+                  "type": "string"
+                },
+                {
+                  "const": "parse_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "unknown",
+                  "type": "string"
+                }
+              ]
+            },
+            "source": {
+              "description": "Where the value came from, e.g. \"wmi:Win32_Processor.Name\".",
+              "type": "string"
+            },
+            "raw": {
+              "description": "Original value when status is parse_failed."
+            }
+          }
+        },
+        "maxClockMHz": {
+          "x-lh-kind": "field",
+          "type": "object",
+          "required": [
+            "value",
+            "status",
+            "source"
+          ],
+          "properties": {
+            "value": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "status": {
+              "description": "ok = value is valid; needs_admin = only the elevated helper can read it; unavailable = source missing, failed or too slow; parse_failed = the raw value could not be interpreted (see raw); unknown = read fine but cannot be classified.",
+              "anyOf": [
+                {
+                  "const": "ok",
+                  "type": "string"
+                },
+                {
+                  "const": "needs_admin",
+                  "type": "string"
+                },
+                {
+                  "const": "unavailable",
+                  "type": "string"
+                },
+                {
+                  "const": "parse_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "unknown",
+                  "type": "string"
+                }
+              ]
+            },
+            "source": {
+              "description": "Where the value came from, e.g. \"wmi:Win32_Processor.Name\".",
+              "type": "string"
+            },
+            "raw": {
+              "description": "Original value when status is parse_failed."
+            }
+          }
+        },
+        "currentClockMHz": {
+          "x-lh-kind": "field",
+          "type": "object",
+          "required": [
+            "value",
+            "status",
+            "source"
+          ],
+          "properties": {
+            "value": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "status": {
+              "description": "ok = value is valid; needs_admin = only the elevated helper can read it; unavailable = source missing, failed or too slow; parse_failed = the raw value could not be interpreted (see raw); unknown = read fine but cannot be classified.",
+              "anyOf": [
+                {
+                  "const": "ok",
+                  "type": "string"
+                },
+                {
+                  "const": "needs_admin",
+                  "type": "string"
+                },
+                {
+                  "const": "unavailable",
+                  "type": "string"
+                },
+                {
+                  "const": "parse_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "unknown",
+                  "type": "string"
+                }
+              ]
+            },
+            "source": {
+              "description": "Where the value came from, e.g. \"wmi:Win32_Processor.Name\".",
+              "type": "string"
+            },
+            "raw": {
+              "description": "Original value when status is parse_failed."
+            }
+          }
+        },
+        "l2CacheKB": {
+          "x-lh-kind": "field",
+          "type": "object",
+          "required": [
+            "value",
+            "status",
+            "source"
+          ],
+          "properties": {
+            "value": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "status": {
+              "description": "ok = value is valid; needs_admin = only the elevated helper can read it; unavailable = source missing, failed or too slow; parse_failed = the raw value could not be interpreted (see raw); unknown = read fine but cannot be classified.",
+              "anyOf": [
+                {
+                  "const": "ok",
+                  "type": "string"
+                },
+                {
+                  "const": "needs_admin",
+                  "type": "string"
+                },
+                {
+                  "const": "unavailable",
+                  "type": "string"
+                },
+                {
+                  "const": "parse_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "unknown",
+                  "type": "string"
+                }
+              ]
+            },
+            "source": {
+              "description": "Where the value came from, e.g. \"wmi:Win32_Processor.Name\".",
+              "type": "string"
+            },
+            "raw": {
+              "description": "Original value when status is parse_failed."
+            }
+          }
+        },
+        "l3CacheKB": {
+          "x-lh-kind": "field",
+          "type": "object",
+          "required": [
+            "value",
+            "status",
+            "source"
+          ],
+          "properties": {
+            "value": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "status": {
+              "description": "ok = value is valid; needs_admin = only the elevated helper can read it; unavailable = source missing, failed or too slow; parse_failed = the raw value could not be interpreted (see raw); unknown = read fine but cannot be classified.",
+              "anyOf": [
+                {
+                  "const": "ok",
+                  "type": "string"
+                },
+                {
+                  "const": "needs_admin",
+                  "type": "string"
+                },
+                {
+                  "const": "unavailable",
+                  "type": "string"
+                },
+                {
+                  "const": "parse_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "unknown",
+                  "type": "string"
+                }
+              ]
+            },
+            "source": {
+              "description": "Where the value came from, e.g. \"wmi:Win32_Processor.Name\".",
+              "type": "string"
+            },
+            "raw": {
+              "description": "Original value when status is parse_failed."
+            }
+          }
+        },
+        "loadPct": {
+          "x-lh-kind": "field",
+          "type": "object",
+          "required": [
+            "value",
+            "status",
+            "source"
+          ],
+          "properties": {
+            "value": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "status": {
+              "description": "ok = value is valid; needs_admin = only the elevated helper can read it; unavailable = source missing, failed or too slow; parse_failed = the raw value could not be interpreted (see raw); unknown = read fine but cannot be classified.",
+              "anyOf": [
+                {
+                  "const": "ok",
+                  "type": "string"
+                },
+                {
+                  "const": "needs_admin",
+                  "type": "string"
+                },
+                {
+                  "const": "unavailable",
+                  "type": "string"
+                },
+                {
+                  "const": "parse_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "unknown",
+                  "type": "string"
+                }
+              ]
+            },
+            "source": {
+              "description": "Where the value came from, e.g. \"wmi:Win32_Processor.Name\".",
+              "type": "string"
+            },
+            "raw": {
+              "description": "Original value when status is parse_failed."
+            }
+          }
+        },
+        "virtualizationFirmwareEnabled": {
+          "x-lh-kind": "field",
+          "type": "object",
+          "required": [
+            "value",
+            "status",
+            "source"
+          ],
+          "properties": {
+            "value": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "status": {
+              "description": "ok = value is valid; needs_admin = only the elevated helper can read it; unavailable = source missing, failed or too slow; parse_failed = the raw value could not be interpreted (see raw); unknown = read fine but cannot be classified.",
+              "anyOf": [
+                {
+                  "const": "ok",
+                  "type": "string"
+                },
+                {
+                  "const": "needs_admin",
+                  "type": "string"
+                },
+                {
+                  "const": "unavailable",
+                  "type": "string"
+                },
+                {
+                  "const": "parse_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "unknown",
+                  "type": "string"
+                }
+              ]
+            },
+            "source": {
+              "description": "Where the value came from, e.g. \"wmi:Win32_Processor.Name\".",
+              "type": "string"
+            },
+            "raw": {
+              "description": "Original value when status is parse_failed."
+            }
+          }
+        },
+        "hypervisorPresent": {
+          "x-lh-kind": "field",
+          "type": "object",
+          "required": [
+            "value",
+            "status",
+            "source"
+          ],
+          "properties": {
+            "value": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "status": {
+              "description": "ok = value is valid; needs_admin = only the elevated helper can read it; unavailable = source missing, failed or too slow; parse_failed = the raw value could not be interpreted (see raw); unknown = read fine but cannot be classified.",
+              "anyOf": [
+                {
+                  "const": "ok",
+                  "type": "string"
+                },
+                {
+                  "const": "needs_admin",
+                  "type": "string"
+                },
+                {
+                  "const": "unavailable",
+                  "type": "string"
+                },
+                {
+                  "const": "parse_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "unknown",
+                  "type": "string"
+                }
+              ]
+            },
+            "source": {
+              "description": "Where the value came from, e.g. \"wmi:Win32_Processor.Name\".",
+              "type": "string"
+            },
+            "raw": {
+              "description": "Original value when status is parse_failed."
+            }
+          }
+        }
+      }
+    },
+    "memory": {
+      "type": "object",
+      "required": [
+        "totalVisibleBytes",
+        "availableBytes",
+        "arraySlots",
+        "arrayMaxCapacityKB",
+        "modules",
+        "pagefileAllocatedMB",
+        "pagefileCurrentUsageMB"
+      ],
+      "properties": {
+        "totalVisibleBytes": {
+          "x-lh-kind": "field",
+          "type": "object",
+          "required": [
+            "value",
+            "status",
+            "source"
+          ],
+          "properties": {
+            "value": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "status": {
+              "description": "ok = value is valid; needs_admin = only the elevated helper can read it; unavailable = source missing, failed or too slow; parse_failed = the raw value could not be interpreted (see raw); unknown = read fine but cannot be classified.",
+              "anyOf": [
+                {
+                  "const": "ok",
+                  "type": "string"
+                },
+                {
+                  "const": "needs_admin",
+                  "type": "string"
+                },
+                {
+                  "const": "unavailable",
+                  "type": "string"
+                },
+                {
+                  "const": "parse_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "unknown",
+                  "type": "string"
+                }
+              ]
+            },
+            "source": {
+              "description": "Where the value came from, e.g. \"wmi:Win32_Processor.Name\".",
+              "type": "string"
+            },
+            "raw": {
+              "description": "Original value when status is parse_failed."
+            }
+          }
+        },
+        "availableBytes": {
+          "x-lh-kind": "field",
+          "type": "object",
+          "required": [
+            "value",
+            "status",
+            "source"
+          ],
+          "properties": {
+            "value": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "status": {
+              "description": "ok = value is valid; needs_admin = only the elevated helper can read it; unavailable = source missing, failed or too slow; parse_failed = the raw value could not be interpreted (see raw); unknown = read fine but cannot be classified.",
+              "anyOf": [
+                {
+                  "const": "ok",
+                  "type": "string"
+                },
+                {
+                  "const": "needs_admin",
+                  "type": "string"
+                },
+                {
+                  "const": "unavailable",
+                  "type": "string"
+                },
+                {
+                  "const": "parse_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "unknown",
+                  "type": "string"
+                }
+              ]
+            },
+            "source": {
+              "description": "Where the value came from, e.g. \"wmi:Win32_Processor.Name\".",
+              "type": "string"
+            },
+            "raw": {
+              "description": "Original value when status is parse_failed."
+            }
+          }
+        },
+        "arraySlots": {
+          "x-lh-kind": "field",
+          "description": "Win32_PhysicalMemoryArray.MemoryDevices",
+          "type": "object",
+          "required": [
+            "value",
+            "status",
+            "source"
+          ],
+          "properties": {
+            "value": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "status": {
+              "description": "ok = value is valid; needs_admin = only the elevated helper can read it; unavailable = source missing, failed or too slow; parse_failed = the raw value could not be interpreted (see raw); unknown = read fine but cannot be classified.",
+              "anyOf": [
+                {
+                  "const": "ok",
+                  "type": "string"
+                },
+                {
+                  "const": "needs_admin",
+                  "type": "string"
+                },
+                {
+                  "const": "unavailable",
+                  "type": "string"
+                },
+                {
+                  "const": "parse_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "unknown",
+                  "type": "string"
+                }
+              ]
+            },
+            "source": {
+              "description": "Where the value came from, e.g. \"wmi:Win32_Processor.Name\".",
+              "type": "string"
+            },
+            "raw": {
+              "description": "Original value when status is parse_failed."
+            }
+          }
+        },
+        "arrayMaxCapacityKB": {
+          "x-lh-kind": "field",
+          "description": "Win32_PhysicalMemoryArray.MaxCapacityEx",
+          "type": "object",
+          "required": [
+            "value",
+            "status",
+            "source"
+          ],
+          "properties": {
+            "value": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "status": {
+              "description": "ok = value is valid; needs_admin = only the elevated helper can read it; unavailable = source missing, failed or too slow; parse_failed = the raw value could not be interpreted (see raw); unknown = read fine but cannot be classified.",
+              "anyOf": [
+                {
+                  "const": "ok",
+                  "type": "string"
+                },
+                {
+                  "const": "needs_admin",
+                  "type": "string"
+                },
+                {
+                  "const": "unavailable",
+                  "type": "string"
+                },
+                {
+                  "const": "parse_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "unknown",
+                  "type": "string"
+                }
+              ]
+            },
+            "source": {
+              "description": "Where the value came from, e.g. \"wmi:Win32_Processor.Name\".",
+              "type": "string"
+            },
+            "raw": {
+              "description": "Original value when status is parse_failed."
+            }
+          }
+        },
+        "modules": {
+          "x-lh-kind": "list",
+          "type": "object",
+          "required": [
+            "value",
+            "status",
+            "source"
+          ],
+          "properties": {
+            "value": {
+              "default": [],
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "slot",
+                  "bank",
+                  "capacityBytes",
+                  "speedMTs",
+                  "configuredSpeedMTs",
+                  "smbiosMemoryType",
+                  "formFactor",
+                  "manufacturer",
+                  "partNumber"
+                ],
+                "properties": {
+                  "slot": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "bank": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "capacityBytes": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "speedMTs": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "configuredSpeedMTs": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "smbiosMemoryType": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "formFactor": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "manufacturer": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "partNumber": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            "status": {
+              "description": "ok = value is valid; needs_admin = only the elevated helper can read it; unavailable = source missing, failed or too slow; parse_failed = the raw value could not be interpreted (see raw); unknown = read fine but cannot be classified.",
+              "anyOf": [
+                {
+                  "const": "ok",
+                  "type": "string"
+                },
+                {
+                  "const": "needs_admin",
+                  "type": "string"
+                },
+                {
+                  "const": "unavailable",
+                  "type": "string"
+                },
+                {
+                  "const": "parse_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "unknown",
+                  "type": "string"
+                }
+              ]
+            },
+            "source": {
+              "type": "string"
+            },
+            "raw": {}
+          }
+        },
+        "pagefileAllocatedMB": {
+          "x-lh-kind": "field",
+          "type": "object",
+          "required": [
+            "value",
+            "status",
+            "source"
+          ],
+          "properties": {
+            "value": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "status": {
+              "description": "ok = value is valid; needs_admin = only the elevated helper can read it; unavailable = source missing, failed or too slow; parse_failed = the raw value could not be interpreted (see raw); unknown = read fine but cannot be classified.",
+              "anyOf": [
+                {
+                  "const": "ok",
+                  "type": "string"
+                },
+                {
+                  "const": "needs_admin",
+                  "type": "string"
+                },
+                {
+                  "const": "unavailable",
+                  "type": "string"
+                },
+                {
+                  "const": "parse_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "unknown",
+                  "type": "string"
+                }
+              ]
+            },
+            "source": {
+              "description": "Where the value came from, e.g. \"wmi:Win32_Processor.Name\".",
+              "type": "string"
+            },
+            "raw": {
+              "description": "Original value when status is parse_failed."
+            }
+          }
+        },
+        "pagefileCurrentUsageMB": {
+          "x-lh-kind": "field",
+          "type": "object",
+          "required": [
+            "value",
+            "status",
+            "source"
+          ],
+          "properties": {
+            "value": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "status": {
+              "description": "ok = value is valid; needs_admin = only the elevated helper can read it; unavailable = source missing, failed or too slow; parse_failed = the raw value could not be interpreted (see raw); unknown = read fine but cannot be classified.",
+              "anyOf": [
+                {
+                  "const": "ok",
+                  "type": "string"
+                },
+                {
+                  "const": "needs_admin",
+                  "type": "string"
+                },
+                {
+                  "const": "unavailable",
+                  "type": "string"
+                },
+                {
+                  "const": "parse_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "unknown",
+                  "type": "string"
+                }
+              ]
+            },
+            "source": {
+              "description": "Where the value came from, e.g. \"wmi:Win32_Processor.Name\".",
+              "type": "string"
+            },
+            "raw": {
+              "description": "Original value when status is parse_failed."
+            }
+          }
+        }
+      }
+    },
+    "gpus": {
+      "x-lh-kind": "list",
+      "type": "object",
+      "required": [
+        "value",
+        "status",
+        "source"
+      ],
+      "properties": {
+        "value": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "vendorId",
+              "dedicatedVideoMemoryBytes",
+              "sharedSystemMemoryBytes",
+              "registryMemoryBytes",
+              "driverVersion",
+              "driverDate",
+              "horizontalResolution",
+              "verticalResolution",
+              "refreshRateHz"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "vendorId": {
+                "default": null,
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "dedicatedVideoMemoryBytes": {
+                "default": null,
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "sharedSystemMemoryBytes": {
+                "default": null,
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "registryMemoryBytes": {
+                "default": null,
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "driverVersion": {
+                "default": null,
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "driverDate": {
+                "default": null,
+                "anyOf": [
+                  {
+                    "description": "YYYY-MM-DD",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "horizontalResolution": {
+                "default": null,
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "verticalResolution": {
+                "default": null,
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "refreshRateHz": {
+                "default": null,
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "status": {
+          "description": "ok = value is valid; needs_admin = only the elevated helper can read it; unavailable = source missing, failed or too slow; parse_failed = the raw value could not be interpreted (see raw); unknown = read fine but cannot be classified.",
+          "anyOf": [
+            {
+              "const": "ok",
+              "type": "string"
+            },
+            {
+              "const": "needs_admin",
+              "type": "string"
+            },
+            {
+              "const": "unavailable",
+              "type": "string"
+            },
+            {
+              "const": "parse_failed",
+              "type": "string"
+            },
+            {
+              "const": "unknown",
+              "type": "string"
+            }
+          ]
+        },
+        "source": {
+          "type": "string"
+        },
+        "raw": {}
+      }
+    },
+    "computeAccelerators": {
+      "x-lh-kind": "list",
+      "type": "object",
+      "required": [
+        "value",
+        "status",
+        "source"
+      ],
+      "properties": {
+        "value": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "manufacturer"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "manufacturer": {
+                "default": null,
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "status": {
+          "description": "ok = value is valid; needs_admin = only the elevated helper can read it; unavailable = source missing, failed or too slow; parse_failed = the raw value could not be interpreted (see raw); unknown = read fine but cannot be classified.",
+          "anyOf": [
+            {
+              "const": "ok",
+              "type": "string"
+            },
+            {
+              "const": "needs_admin",
+              "type": "string"
+            },
+            {
+              "const": "unavailable",
+              "type": "string"
+            },
+            {
+              "const": "parse_failed",
+              "type": "string"
+            },
+            {
+              "const": "unknown",
+              "type": "string"
+            }
+          ]
+        },
+        "source": {
+          "type": "string"
+        },
+        "raw": {}
+      }
+    },
+    "tpm": {
+      "type": "object",
+      "properties": {
+        "present": {
+          "x-lh-kind": "field",
+          "type": "object",
+          "required": [
+            "value",
+            "status",
+            "source"
+          ],
+          "properties": {
+            "value": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "status": {
+              "description": "ok = value is valid; needs_admin = only the elevated helper can read it; unavailable = source missing, failed or too slow; parse_failed = the raw value could not be interpreted (see raw); unknown = read fine but cannot be classified.",
+              "anyOf": [
+                {
+                  "const": "ok",
+                  "type": "string"
+                },
+                {
+                  "const": "needs_admin",
+                  "type": "string"
+                },
+                {
+                  "const": "unavailable",
+                  "type": "string"
+                },
+                {
+                  "const": "parse_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "unknown",
+                  "type": "string"
+                }
+              ]
+            },
+            "source": {
+              "description": "Where the value came from, e.g. \"wmi:Win32_Processor.Name\".",
+              "type": "string"
+            },
+            "raw": {
+              "description": "Original value when status is parse_failed."
+            }
+          },
+          "x-lh-elevated": true
+        },
+        "enabled": {
+          "x-lh-kind": "field",
+          "type": "object",
+          "required": [
+            "value",
+            "status",
+            "source"
+          ],
+          "properties": {
+            "value": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "status": {
+              "description": "ok = value is valid; needs_admin = only the elevated helper can read it; unavailable = source missing, failed or too slow; parse_failed = the raw value could not be interpreted (see raw); unknown = read fine but cannot be classified.",
+              "anyOf": [
+                {
+                  "const": "ok",
+                  "type": "string"
+                },
+                {
+                  "const": "needs_admin",
+                  "type": "string"
+                },
+                {
+                  "const": "unavailable",
+                  "type": "string"
+                },
+                {
+                  "const": "parse_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "unknown",
+                  "type": "string"
+                }
+              ]
+            },
+            "source": {
+              "description": "Where the value came from, e.g. \"wmi:Win32_Processor.Name\".",
+              "type": "string"
+            },
+            "raw": {
+              "description": "Original value when status is parse_failed."
+            }
+          },
+          "x-lh-elevated": true
+        },
+        "specVersion": {
+          "x-lh-kind": "field",
+          "type": "object",
+          "required": [
+            "value",
+            "status",
+            "source"
+          ],
+          "properties": {
+            "value": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "status": {
+              "description": "ok = value is valid; needs_admin = only the elevated helper can read it; unavailable = source missing, failed or too slow; parse_failed = the raw value could not be interpreted (see raw); unknown = read fine but cannot be classified.",
+              "anyOf": [
+                {
+                  "const": "ok",
+                  "type": "string"
+                },
+                {
+                  "const": "needs_admin",
+                  "type": "string"
+                },
+                {
+                  "const": "unavailable",
+                  "type": "string"
+                },
+                {
+                  "const": "parse_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "unknown",
+                  "type": "string"
+                }
+              ]
+            },
+            "source": {
+              "description": "Where the value came from, e.g. \"wmi:Win32_Processor.Name\".",
+              "type": "string"
+            },
+            "raw": {
+              "description": "Original value when status is parse_failed."
+            }
+          },
+          "x-lh-elevated": true
+        }
+      }
+    },
+    "disks": {
+      "x-lh-kind": "list",
+      "type": "object",
+      "required": [
+        "value",
+        "status",
+        "source"
+      ],
+      "properties": {
+        "value": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "friendlyName",
+              "mediaType",
+              "busType",
+              "sizeBytes",
+              "healthStatus"
+            ],
+            "properties": {
+              "friendlyName": {
+                "default": null,
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "mediaType": {
+                "default": null,
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "busType": {
+                "default": null,
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "sizeBytes": {
+                "default": null,
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "healthStatus": {
+                "default": null,
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "wearPct": {
+                "x-lh-kind": "field",
+                "type": "object",
+                "required": [
+                  "value",
+                  "status",
+                  "source"
+                ],
+                "properties": {
+                  "value": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "status": {
+                    "description": "ok = value is valid; needs_admin = only the elevated helper can read it; unavailable = source missing, failed or too slow; parse_failed = the raw value could not be interpreted (see raw); unknown = read fine but cannot be classified.",
+                    "anyOf": [
+                      {
+                        "const": "ok",
+                        "type": "string"
+                      },
+                      {
+                        "const": "needs_admin",
+                        "type": "string"
+                      },
+                      {
+                        "const": "unavailable",
+                        "type": "string"
+                      },
+                      {
+                        "const": "parse_failed",
+                        "type": "string"
+                      },
+                      {
+                        "const": "unknown",
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "source": {
+                    "description": "Where the value came from, e.g. \"wmi:Win32_Processor.Name\".",
+                    "type": "string"
+                  },
+                  "raw": {
+                    "description": "Original value when status is parse_failed."
+                  }
+                },
+                "x-lh-elevated": true
+              },
+              "temperatureC": {
+                "x-lh-kind": "field",
+                "type": "object",
+                "required": [
+                  "value",
+                  "status",
+                  "source"
+                ],
+                "properties": {
+                  "value": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "status": {
+                    "description": "ok = value is valid; needs_admin = only the elevated helper can read it; unavailable = source missing, failed or too slow; parse_failed = the raw value could not be interpreted (see raw); unknown = read fine but cannot be classified.",
+                    "anyOf": [
+                      {
+                        "const": "ok",
+                        "type": "string"
+                      },
+                      {
+                        "const": "needs_admin",
+                        "type": "string"
+                      },
+                      {
+                        "const": "unavailable",
+                        "type": "string"
+                      },
+                      {
+                        "const": "parse_failed",
+                        "type": "string"
+                      },
+                      {
+                        "const": "unknown",
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "source": {
+                    "description": "Where the value came from, e.g. \"wmi:Win32_Processor.Name\".",
+                    "type": "string"
+                  },
+                  "raw": {
+                    "description": "Original value when status is parse_failed."
+                  }
+                },
+                "x-lh-elevated": true
+              },
+              "powerOnHours": {
+                "x-lh-kind": "field",
+                "type": "object",
+                "required": [
+                  "value",
+                  "status",
+                  "source"
+                ],
+                "properties": {
+                  "value": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "status": {
+                    "description": "ok = value is valid; needs_admin = only the elevated helper can read it; unavailable = source missing, failed or too slow; parse_failed = the raw value could not be interpreted (see raw); unknown = read fine but cannot be classified.",
+                    "anyOf": [
+                      {
+                        "const": "ok",
+                        "type": "string"
+                      },
+                      {
+                        "const": "needs_admin",
+                        "type": "string"
+                      },
+                      {
+                        "const": "unavailable",
+                        "type": "string"
+                      },
+                      {
+                        "const": "parse_failed",
+                        "type": "string"
+                      },
+                      {
+                        "const": "unknown",
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "source": {
+                    "description": "Where the value came from, e.g. \"wmi:Win32_Processor.Name\".",
+                    "type": "string"
+                  },
+                  "raw": {
+                    "description": "Original value when status is parse_failed."
+                  }
+                },
+                "x-lh-elevated": true
+              },
+              "readErrorsTotal": {
+                "x-lh-kind": "field",
+                "type": "object",
+                "required": [
+                  "value",
+                  "status",
+                  "source"
+                ],
+                "properties": {
+                  "value": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "status": {
+                    "description": "ok = value is valid; needs_admin = only the elevated helper can read it; unavailable = source missing, failed or too slow; parse_failed = the raw value could not be interpreted (see raw); unknown = read fine but cannot be classified.",
+                    "anyOf": [
+                      {
+                        "const": "ok",
+                        "type": "string"
+                      },
+                      {
+                        "const": "needs_admin",
+                        "type": "string"
+                      },
+                      {
+                        "const": "unavailable",
+                        "type": "string"
+                      },
+                      {
+                        "const": "parse_failed",
+                        "type": "string"
+                      },
+                      {
+                        "const": "unknown",
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "source": {
+                    "description": "Where the value came from, e.g. \"wmi:Win32_Processor.Name\".",
+                    "type": "string"
+                  },
+                  "raw": {
+                    "description": "Original value when status is parse_failed."
+                  }
+                },
+                "x-lh-elevated": true
+              }
+            }
+          }
+        },
+        "status": {
+          "description": "ok = value is valid; needs_admin = only the elevated helper can read it; unavailable = source missing, failed or too slow; parse_failed = the raw value could not be interpreted (see raw); unknown = read fine but cannot be classified.",
+          "anyOf": [
+            {
+              "const": "ok",
+              "type": "string"
+            },
+            {
+              "const": "needs_admin",
+              "type": "string"
+            },
+            {
+              "const": "unavailable",
+              "type": "string"
+            },
+            {
+              "const": "parse_failed",
+              "type": "string"
+            },
+            {
+              "const": "unknown",
+              "type": "string"
+            }
+          ]
+        },
+        "source": {
+          "type": "string"
+        },
+        "raw": {}
+      }
+    },
+    "volumes": {
+      "x-lh-kind": "list",
+      "type": "object",
+      "required": [
+        "value",
+        "status",
+        "source"
+      ],
+      "properties": {
+        "value": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "deviceId",
+              "label",
+              "fileSystem",
+              "sizeBytes",
+              "freeBytes"
+            ],
+            "properties": {
+              "deviceId": {
+                "type": "string"
+              },
+              "label": {
+                "default": null,
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "fileSystem": {
+                "default": null,
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "sizeBytes": {
+                "default": null,
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "freeBytes": {
+                "default": null,
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "status": {
+          "description": "ok = value is valid; needs_admin = only the elevated helper can read it; unavailable = source missing, failed or too slow; parse_failed = the raw value could not be interpreted (see raw); unknown = read fine but cannot be classified.",
+          "anyOf": [
+            {
+              "const": "ok",
+              "type": "string"
+            },
+            {
+              "const": "needs_admin",
+              "type": "string"
+            },
+            {
+              "const": "unavailable",
+              "type": "string"
+            },
+            {
+              "const": "parse_failed",
+              "type": "string"
+            },
+            {
+              "const": "unknown",
+              "type": "string"
+            }
+          ]
+        },
+        "source": {
+          "type": "string"
+        },
+        "raw": {}
+      }
+    },
+    "battery": {
+      "type": "object",
+      "required": [
+        "present",
+        "name",
+        "chargePct",
+        "statusCode",
+        "designCapacityMWh",
+        "fullChargeCapacityMWh",
+        "cycleCount"
+      ],
+      "properties": {
+        "present": {
+          "x-lh-kind": "field",
+          "type": "object",
+          "required": [
+            "value",
+            "status",
+            "source"
+          ],
+          "properties": {
+            "value": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "status": {
+              "description": "ok = value is valid; needs_admin = only the elevated helper can read it; unavailable = source missing, failed or too slow; parse_failed = the raw value could not be interpreted (see raw); unknown = read fine but cannot be classified.",
+              "anyOf": [
+                {
+                  "const": "ok",
+                  "type": "string"
+                },
+                {
+                  "const": "needs_admin",
+                  "type": "string"
+                },
+                {
+                  "const": "unavailable",
+                  "type": "string"
+                },
+                {
+                  "const": "parse_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "unknown",
+                  "type": "string"
+                }
+              ]
+            },
+            "source": {
+              "description": "Where the value came from, e.g. \"wmi:Win32_Processor.Name\".",
+              "type": "string"
+            },
+            "raw": {
+              "description": "Original value when status is parse_failed."
+            }
+          }
+        },
+        "name": {
+          "x-lh-kind": "field",
+          "type": "object",
+          "required": [
+            "value",
+            "status",
+            "source"
+          ],
+          "properties": {
+            "value": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "status": {
+              "description": "ok = value is valid; needs_admin = only the elevated helper can read it; unavailable = source missing, failed or too slow; parse_failed = the raw value could not be interpreted (see raw); unknown = read fine but cannot be classified.",
+              "anyOf": [
+                {
+                  "const": "ok",
+                  "type": "string"
+                },
+                {
+                  "const": "needs_admin",
+                  "type": "string"
+                },
+                {
+                  "const": "unavailable",
+                  "type": "string"
+                },
+                {
+                  "const": "parse_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "unknown",
+                  "type": "string"
+                }
+              ]
+            },
+            "source": {
+              "description": "Where the value came from, e.g. \"wmi:Win32_Processor.Name\".",
+              "type": "string"
+            },
+            "raw": {
+              "description": "Original value when status is parse_failed."
+            }
+          }
+        },
+        "chargePct": {
+          "x-lh-kind": "field",
+          "type": "object",
+          "required": [
+            "value",
+            "status",
+            "source"
+          ],
+          "properties": {
+            "value": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "status": {
+              "description": "ok = value is valid; needs_admin = only the elevated helper can read it; unavailable = source missing, failed or too slow; parse_failed = the raw value could not be interpreted (see raw); unknown = read fine but cannot be classified.",
+              "anyOf": [
+                {
+                  "const": "ok",
+                  "type": "string"
+                },
+                {
+                  "const": "needs_admin",
+                  "type": "string"
+                },
+                {
+                  "const": "unavailable",
+                  "type": "string"
+                },
+                {
+                  "const": "parse_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "unknown",
+                  "type": "string"
+                }
+              ]
+            },
+            "source": {
+              "description": "Where the value came from, e.g. \"wmi:Win32_Processor.Name\".",
+              "type": "string"
+            },
+            "raw": {
+              "description": "Original value when status is parse_failed."
+            }
+          }
+        },
+        "statusCode": {
+          "x-lh-kind": "field",
+          "type": "object",
+          "required": [
+            "value",
+            "status",
+            "source"
+          ],
+          "properties": {
+            "value": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "status": {
+              "description": "ok = value is valid; needs_admin = only the elevated helper can read it; unavailable = source missing, failed or too slow; parse_failed = the raw value could not be interpreted (see raw); unknown = read fine but cannot be classified.",
+              "anyOf": [
+                {
+                  "const": "ok",
+                  "type": "string"
+                },
+                {
+                  "const": "needs_admin",
+                  "type": "string"
+                },
+                {
+                  "const": "unavailable",
+                  "type": "string"
+                },
+                {
+                  "const": "parse_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "unknown",
+                  "type": "string"
+                }
+              ]
+            },
+            "source": {
+              "description": "Where the value came from, e.g. \"wmi:Win32_Processor.Name\".",
+              "type": "string"
+            },
+            "raw": {
+              "description": "Original value when status is parse_failed."
+            }
+          }
+        },
+        "designCapacityMWh": {
+          "x-lh-kind": "field",
+          "description": "powercfg /batteryreport",
+          "type": "object",
+          "required": [
+            "value",
+            "status",
+            "source"
+          ],
+          "properties": {
+            "value": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "status": {
+              "description": "ok = value is valid; needs_admin = only the elevated helper can read it; unavailable = source missing, failed or too slow; parse_failed = the raw value could not be interpreted (see raw); unknown = read fine but cannot be classified.",
+              "anyOf": [
+                {
+                  "const": "ok",
+                  "type": "string"
+                },
+                {
+                  "const": "needs_admin",
+                  "type": "string"
+                },
+                {
+                  "const": "unavailable",
+                  "type": "string"
+                },
+                {
+                  "const": "parse_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "unknown",
+                  "type": "string"
+                }
+              ]
+            },
+            "source": {
+              "description": "Where the value came from, e.g. \"wmi:Win32_Processor.Name\".",
+              "type": "string"
+            },
+            "raw": {
+              "description": "Original value when status is parse_failed."
+            }
+          }
+        },
+        "fullChargeCapacityMWh": {
+          "x-lh-kind": "field",
+          "description": "powercfg /batteryreport",
+          "type": "object",
+          "required": [
+            "value",
+            "status",
+            "source"
+          ],
+          "properties": {
+            "value": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "status": {
+              "description": "ok = value is valid; needs_admin = only the elevated helper can read it; unavailable = source missing, failed or too slow; parse_failed = the raw value could not be interpreted (see raw); unknown = read fine but cannot be classified.",
+              "anyOf": [
+                {
+                  "const": "ok",
+                  "type": "string"
+                },
+                {
+                  "const": "needs_admin",
+                  "type": "string"
+                },
+                {
+                  "const": "unavailable",
+                  "type": "string"
+                },
+                {
+                  "const": "parse_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "unknown",
+                  "type": "string"
+                }
+              ]
+            },
+            "source": {
+              "description": "Where the value came from, e.g. \"wmi:Win32_Processor.Name\".",
+              "type": "string"
+            },
+            "raw": {
+              "description": "Original value when status is parse_failed."
+            }
+          }
+        },
+        "cycleCount": {
+          "x-lh-kind": "field",
+          "description": "powercfg /batteryreport",
+          "type": "object",
+          "required": [
+            "value",
+            "status",
+            "source"
+          ],
+          "properties": {
+            "value": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "status": {
+              "description": "ok = value is valid; needs_admin = only the elevated helper can read it; unavailable = source missing, failed or too slow; parse_failed = the raw value could not be interpreted (see raw); unknown = read fine but cannot be classified.",
+              "anyOf": [
+                {
+                  "const": "ok",
+                  "type": "string"
+                },
+                {
+                  "const": "needs_admin",
+                  "type": "string"
+                },
+                {
+                  "const": "unavailable",
+                  "type": "string"
+                },
+                {
+                  "const": "parse_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "unknown",
+                  "type": "string"
+                }
+              ]
+            },
+            "source": {
+              "description": "Where the value came from, e.g. \"wmi:Win32_Processor.Name\".",
+              "type": "string"
+            },
+            "raw": {
+              "description": "Original value when status is parse_failed."
+            }
+          }
+        }
+      }
+    },
+    "sample": {
+      "type": "object",
+      "required": [
+        "durationMs",
+        "processes",
+        "gpuEngineUsage",
+        "tcpConnections"
+      ],
+      "properties": {
+        "durationMs": {
+          "x-lh-kind": "field",
+          "type": "object",
+          "required": [
+            "value",
+            "status",
+            "source"
+          ],
+          "properties": {
+            "value": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "status": {
+              "description": "ok = value is valid; needs_admin = only the elevated helper can read it; unavailable = source missing, failed or too slow; parse_failed = the raw value could not be interpreted (see raw); unknown = read fine but cannot be classified.",
+              "anyOf": [
+                {
+                  "const": "ok",
+                  "type": "string"
+                },
+                {
+                  "const": "needs_admin",
+                  "type": "string"
+                },
+                {
+                  "const": "unavailable",
+                  "type": "string"
+                },
+                {
+                  "const": "parse_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "unknown",
+                  "type": "string"
+                }
+              ]
+            },
+            "source": {
+              "description": "Where the value came from, e.g. \"wmi:Win32_Processor.Name\".",
+              "type": "string"
+            },
+            "raw": {
+              "description": "Original value when status is parse_failed."
+            }
+          }
+        },
+        "processes": {
+          "x-lh-kind": "list",
+          "type": "object",
+          "required": [
+            "value",
+            "status",
+            "source"
+          ],
+          "properties": {
+            "value": {
+              "default": [],
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "pid",
+                  "parentPid",
+                  "name",
+                  "path",
+                  "pathStatus",
+                  "company",
+                  "description",
+                  "workingSetBytes",
+                  "cpuTimeDeltaMs",
+                  "ioBytesDelta",
+                  "cpuTimeTotalMs",
+                  "startTime",
+                  "hasVisibleWindow",
+                  "signature"
+                ],
+                "properties": {
+                  "pid": {
+                    "type": "integer"
+                  },
+                  "parentPid": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "path": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "pathStatus": {
+                    "default": "unavailable",
+                    "anyOf": [
+                      {
+                        "const": "ok",
+                        "type": "string"
+                      },
+                      {
+                        "const": "needs_admin",
+                        "type": "string"
+                      },
+                      {
+                        "const": "unavailable",
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "company": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "description": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "workingSetBytes": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "cpuTimeDeltaMs": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "ioBytesDelta": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "cpuTimeTotalMs": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "startTime": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "description": "ISO 8601 date-time",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "hasVisibleWindow": {
+                    "default": false,
+                    "type": "boolean"
+                  },
+                  "signature": {
+                    "type": "object",
+                    "required": [
+                      "check",
+                      "trustResult"
+                    ],
+                    "properties": {
+                      "check": {
+                        "default": "no_path",
+                        "anyOf": [
+                          {
+                            "const": "checked",
+                            "type": "string"
+                          },
+                          {
+                            "const": "skipped_system_dir",
+                            "type": "string"
+                          },
+                          {
+                            "const": "skipped_budget",
+                            "type": "string"
+                          },
+                          {
+                            "const": "no_path",
+                            "type": "string"
+                          },
+                          {
+                            "const": "error",
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "trustResult": {
+                        "default": null,
+                        "anyOf": [
+                          {
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "status": {
+              "description": "ok = value is valid; needs_admin = only the elevated helper can read it; unavailable = source missing, failed or too slow; parse_failed = the raw value could not be interpreted (see raw); unknown = read fine but cannot be classified.",
+              "anyOf": [
+                {
+                  "const": "ok",
+                  "type": "string"
+                },
+                {
+                  "const": "needs_admin",
+                  "type": "string"
+                },
+                {
+                  "const": "unavailable",
+                  "type": "string"
+                },
+                {
+                  "const": "parse_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "unknown",
+                  "type": "string"
+                }
+              ]
+            },
+            "source": {
+              "type": "string"
+            },
+            "raw": {}
+          }
+        },
+        "gpuEngineUsage": {
+          "x-lh-kind": "list",
+          "description": "PDH \\GPU Engine(*)\\Utilization Percentage, summed per pid.",
+          "type": "object",
+          "required": [
+            "value",
+            "status",
+            "source"
+          ],
+          "properties": {
+            "value": {
+              "default": [],
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "pid",
+                  "utilizationPct"
+                ],
+                "properties": {
+                  "pid": {
+                    "type": "integer"
+                  },
+                  "utilizationPct": {
+                    "type": "number"
+                  }
+                }
+              }
+            },
+            "status": {
+              "description": "ok = value is valid; needs_admin = only the elevated helper can read it; unavailable = source missing, failed or too slow; parse_failed = the raw value could not be interpreted (see raw); unknown = read fine but cannot be classified.",
+              "anyOf": [
+                {
+                  "const": "ok",
+                  "type": "string"
+                },
+                {
+                  "const": "needs_admin",
+                  "type": "string"
+                },
+                {
+                  "const": "unavailable",
+                  "type": "string"
+                },
+                {
+                  "const": "parse_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "unknown",
+                  "type": "string"
+                }
+              ]
+            },
+            "source": {
+              "type": "string"
+            },
+            "raw": {}
+          }
+        },
+        "tcpConnections": {
+          "x-lh-kind": "list",
+          "description": "GetExtendedTcpTable",
+          "type": "object",
+          "required": [
+            "value",
+            "status",
+            "source"
+          ],
+          "properties": {
+            "value": {
+              "default": [],
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "pid",
+                  "remoteAddress",
+                  "remotePort",
+                  "localPort",
+                  "state"
+                ],
+                "properties": {
+                  "pid": {
+                    "type": "integer"
+                  },
+                  "remoteAddress": {
+                    "type": "string"
+                  },
+                  "remotePort": {
+                    "type": "integer"
+                  },
+                  "localPort": {
+                    "type": "integer"
+                  },
+                  "state": {
+                    "type": "integer"
+                  }
+                }
+              }
+            },
+            "status": {
+              "description": "ok = value is valid; needs_admin = only the elevated helper can read it; unavailable = source missing, failed or too slow; parse_failed = the raw value could not be interpreted (see raw); unknown = read fine but cannot be classified.",
+              "anyOf": [
+                {
+                  "const": "ok",
+                  "type": "string"
+                },
+                {
+                  "const": "needs_admin",
+                  "type": "string"
+                },
+                {
+                  "const": "unavailable",
+                  "type": "string"
+                },
+                {
+                  "const": "parse_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "unknown",
+                  "type": "string"
+                }
+              ]
+            },
+            "source": {
+              "type": "string"
+            },
+            "raw": {}
+          }
+        }
+      }
+    },
+    "autostart": {
+      "type": "object",
+      "required": [
+        "startupEntries",
+        "scheduledTasks",
+        "services"
+      ],
+      "properties": {
+        "startupEntries": {
+          "x-lh-kind": "list",
+          "type": "object",
+          "required": [
+            "value",
+            "status",
+            "source"
+          ],
+          "properties": {
+            "value": {
+              "default": [],
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "command",
+                  "location",
+                  "user"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "command": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "location": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "user": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            "status": {
+              "description": "ok = value is valid; needs_admin = only the elevated helper can read it; unavailable = source missing, failed or too slow; parse_failed = the raw value could not be interpreted (see raw); unknown = read fine but cannot be classified.",
+              "anyOf": [
+                {
+                  "const": "ok",
+                  "type": "string"
+                },
+                {
+                  "const": "needs_admin",
+                  "type": "string"
+                },
+                {
+                  "const": "unavailable",
+                  "type": "string"
+                },
+                {
+                  "const": "parse_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "unknown",
+                  "type": "string"
+                }
+              ]
+            },
+            "source": {
+              "type": "string"
+            },
+            "raw": {}
+          }
+        },
+        "scheduledTasks": {
+          "x-lh-kind": "list",
+          "type": "object",
+          "required": [
+            "value",
+            "status",
+            "source"
+          ],
+          "properties": {
+            "value": {
+              "default": [],
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "path",
+                  "name",
+                  "state",
+                  "actions",
+                  "lastRunTime"
+                ],
+                "properties": {
+                  "path": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "state": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "actions": {
+                    "default": [],
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "lastRunTime": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "description": "ISO 8601 date-time",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            "status": {
+              "description": "ok = value is valid; needs_admin = only the elevated helper can read it; unavailable = source missing, failed or too slow; parse_failed = the raw value could not be interpreted (see raw); unknown = read fine but cannot be classified.",
+              "anyOf": [
+                {
+                  "const": "ok",
+                  "type": "string"
+                },
+                {
+                  "const": "needs_admin",
+                  "type": "string"
+                },
+                {
+                  "const": "unavailable",
+                  "type": "string"
+                },
+                {
+                  "const": "parse_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "unknown",
+                  "type": "string"
+                }
+              ]
+            },
+            "source": {
+              "type": "string"
+            },
+            "raw": {}
+          }
+        },
+        "services": {
+          "x-lh-kind": "list",
+          "type": "object",
+          "required": [
+            "value",
+            "status",
+            "source"
+          ],
+          "properties": {
+            "value": {
+              "default": [],
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "displayName",
+                  "startMode",
+                  "state",
+                  "pathName"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "displayName": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "startMode": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "state": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "pathName": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            "status": {
+              "description": "ok = value is valid; needs_admin = only the elevated helper can read it; unavailable = source missing, failed or too slow; parse_failed = the raw value could not be interpreted (see raw); unknown = read fine but cannot be classified.",
+              "anyOf": [
+                {
+                  "const": "ok",
+                  "type": "string"
+                },
+                {
+                  "const": "needs_admin",
+                  "type": "string"
+                },
+                {
+                  "const": "unavailable",
+                  "type": "string"
+                },
+                {
+                  "const": "parse_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "unknown",
+                  "type": "string"
+                }
+              ]
+            },
+            "source": {
+              "type": "string"
+            },
+            "raw": {}
+          }
+        }
+      }
+    },
+    "perf": {
+      "type": "object",
+      "required": [
+        "diskBusyPct",
+        "diskQueueLength"
+      ],
+      "properties": {
+        "diskBusyPct": {
+          "x-lh-kind": "field",
+          "type": "object",
+          "required": [
+            "value",
+            "status",
+            "source"
+          ],
+          "properties": {
+            "value": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "status": {
+              "description": "ok = value is valid; needs_admin = only the elevated helper can read it; unavailable = source missing, failed or too slow; parse_failed = the raw value could not be interpreted (see raw); unknown = read fine but cannot be classified.",
+              "anyOf": [
+                {
+                  "const": "ok",
+                  "type": "string"
+                },
+                {
+                  "const": "needs_admin",
+                  "type": "string"
+                },
+                {
+                  "const": "unavailable",
+                  "type": "string"
+                },
+                {
+                  "const": "parse_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "unknown",
+                  "type": "string"
+                }
+              ]
+            },
+            "source": {
+              "description": "Where the value came from, e.g. \"wmi:Win32_Processor.Name\".",
+              "type": "string"
+            },
+            "raw": {
+              "description": "Original value when status is parse_failed."
+            }
+          }
+        },
+        "diskQueueLength": {
+          "x-lh-kind": "field",
+          "type": "object",
+          "required": [
+            "value",
+            "status",
+            "source"
+          ],
+          "properties": {
+            "value": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "status": {
+              "description": "ok = value is valid; needs_admin = only the elevated helper can read it; unavailable = source missing, failed or too slow; parse_failed = the raw value could not be interpreted (see raw); unknown = read fine but cannot be classified.",
+              "anyOf": [
+                {
+                  "const": "ok",
+                  "type": "string"
+                },
+                {
+                  "const": "needs_admin",
+                  "type": "string"
+                },
+                {
+                  "const": "unavailable",
+                  "type": "string"
+                },
+                {
+                  "const": "parse_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "unknown",
+                  "type": "string"
+                }
+              ]
+            },
+            "source": {
+              "description": "Where the value came from, e.g. \"wmi:Win32_Processor.Name\".",
+              "type": "string"
+            },
+            "raw": {
+              "description": "Original value when status is parse_failed."
+            }
+          }
+        }
+      }
+    }
+  },
+  "x-lh-schema-version": 1
+}

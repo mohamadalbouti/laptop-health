@@ -69,6 +69,12 @@ export default tseslint.config(
       sourceType: 'module',
       parserOptions: { ecmaFeatures: { jsx: true } },
     },
-    rules: securityRules,
+    rules: {
+      ...securityRules,
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        { argsIgnorePattern: '^_', varsIgnorePattern: '^_', destructuredArrayIgnorePattern: '^_', ignoreRestSiblings: true },
+      ],
+    },
   },
 );

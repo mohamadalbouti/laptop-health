@@ -16,8 +16,11 @@
     "check:i18n": "tsx tools/check-i18n.ts",
     "check:fixtures": "tsx tools/check-fixtures.ts",
     "check:no-network": "tsx tools/check-no-network.ts",
-    "check": "npm run typecheck && npm run lint && npm run check:i18n && npm run check:fixtures && npm run check:no-network && npm test",
-    "prepare": "git config core.hooksPath .githooks"
+    "check": "npm run typecheck && npm run lint && npm run check:schema && npm run check:i18n && npm run check:fixtures && npm run check:no-network && npm run check:source-chars && npm test",
+    "prepare": "git config core.hooksPath .githooks",
+    "gen:schema": "tsx tools/gen-schema.ts write",
+    "check:schema": "tsx tools/gen-schema.ts check",
+    "check:source-chars": "tsx tools/check-source-chars.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

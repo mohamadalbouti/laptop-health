@@ -57,6 +57,7 @@
 |---|---|
 | `typescript` | مدقق الأنواع |
 | `vitest` | إطار الاختبار |
+| `@types/node` | أنواع Node لأدوات `tools/` |
 | `tsx` | تشغيل أدوات `tools/*.ts` في Node بلا خطوة بناء |
 | `eslint`، `@eslint/js`، `typescript-eslint` | قواعد الأمن §5 وفحص الكود |
 
