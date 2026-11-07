@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { normalizeSnapshot } from '../../src/engine/normalize.ts';
 import { findKeyLeaks, findTextLeaks } from './leak-patterns.ts';
-import { SanitizeError, extractV3Payload, sanitizeV3Report, scrubString } from './sanitize.ts';
+import { SanitizeError, extractV3Payload, refuseLeaks, sanitizeV3Report, scrubString } from './sanitize.ts';
 import { FIXED_INSTALL_DATE } from './v3-to-snapshot.ts';
 
 // A hostile v3 payload: every field ADR 0006 says must not survive is
@@ -143,10 +143,13 @@ describe('sanitizeV3Report', () => {
   it('refuses to write when a leak survives', () => {
     const leaky = structuredClone(PLANTED);
     leaky.cpu.name = 'CPU at 185.199.108.153';
-    // IPv4 is scrubbed to REDACTED_IP, so this one passes...
+    // IPv4 and IPv6 are both scrubbed (same parser as the leak guard)...
     expect(() => sanitizeV3Report(html(leaky))).not.toThrow();
-    // ...but an IPv6 in a carried-over field is not scrubbed, so it is caught.
     leaky.cpu.name = 'CPU fe80::1c2b:3a4d';
-    expect(() => sanitizeV3Report(html(leaky))).toThrow(SanitizeError);
+    expect(sanitizeV3Report(html(leaky)).json).not.toContain('fe80');
+    // ...and anything the scrub misses is refused before writing.
+    expect(() => refuseLeaks({}, '{"name":"CPU fe80::1c2b:3a4d"}')).toThrow(SanitizeError);
+    expect(() => refuseLeaks({ computerName: 'DESKTOP-REAL' }, '{}')).toThrow(SanitizeError);
+    expect(() => refuseLeaks({}, '{"at":"12:34:56","mac":"aa:bb:cc:dd:ee:ff"}')).not.toThrow();
   });
 });

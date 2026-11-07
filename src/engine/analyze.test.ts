@@ -22,7 +22,7 @@ function golden(a: Analysis) {
     age: age && (age.status === 'ok' ? { date: age.date, basis: age.basis, confidence: age.confidence } : { status: age.status, raw: age.rawCpuName }),
     ai:
       ai && ai.status === 'ok'
-        ? { tiers: ai.tiers.map((t) => `${t.key}=${t.status}/${t.level}`), memory: ai.modelMemory, copilotPlus: ai.npu.copilotPlus }
+        ? { tiers: ai.tiers.map((t) => `${t.key}:${t.status}:${t.level}`), memory: ai.modelMemory, copilotPlus: ai.npu.copilotPlus }
         : ai,
     risk:
       risk && risk.status === 'ok'
@@ -35,13 +35,13 @@ function golden(a: Analysis) {
               score: p.score,
               hits: Object.entries(p.indicators).filter(([, i]) => i.status === 'hit').map(([k]) => k),
             })),
-            persistence: risk.persistence.map((x) => `${x.kind}=${x.matched.join('+')}`),
+            persistence: risk.persistence.map((x) => `${x.kind}:${x.matched.join('+')}`),
             limitedWithoutAdmin: risk.limitedWithoutAdmin,
           }
         : risk,
     verdict:
       v && v.status === 'ok'
-        ? { label: v.label, scorePct: v.scorePct, rows: v.rows.map((r) => `${r.key}=${r.status}/${r.level}`), issues: v.issues.map((i) => i.key) }
+        ? { label: v.label, scorePct: v.scorePct, rows: v.rows.map((r) => `${r.key}:${r.status}:${r.level}`), issues: v.issues.map((i) => i.key) }
         : v,
     reco: reco && reco.status === 'ok' ? { inside: reco.inside.map((m) => m.key), ceiling: reco.ceiling.level, tier: reco.recommendedTier } : reco,
     diagnostics: diag && { counts: diag.counts, issues: diag.issues.length },

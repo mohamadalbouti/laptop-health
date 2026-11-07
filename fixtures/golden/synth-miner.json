@@ -8,9 +8,9 @@
   },
   "ai": {
     "tiers": [
-      "cloud=ok/1",
-      "agents=ok/0",
-      "local=ok/0"
+      "cloud:ok:1",
+      "agents:ok:0",
+      "local:ok:0"
     ],
     "memory": {
       "status": "ok",
@@ -44,7 +44,7 @@
       }
     ],
     "persistence": [
-      "task=suspicious_dir"
+      "task:suspicious_dir"
     ],
     "limitedWithoutAdmin": true
   },
@@ -52,11 +52,11 @@
     "label": "insufficient",
     "scorePct": 30,
     "rows": [
-      "cpu=ok/0",
-      "ram=ok/0",
-      "threads=ok/1",
-      "storage_type=ok/1",
-      "storage_size=ok/1"
+      "cpu:ok:0",
+      "ram:ok:0",
+      "threads:ok:1",
+      "storage_type:ok:1",
+      "storage_size:ok:1"
     ],
     "issues": [
       "verdict.issue.cpu_age",

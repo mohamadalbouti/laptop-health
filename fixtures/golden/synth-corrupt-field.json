@@ -8,9 +8,9 @@
   },
   "ai": {
     "tiers": [
-      "cloud=ok/2",
-      "agents=ok/1",
-      "local=ok/1"
+      "cloud:ok:2",
+      "agents:ok:1",
+      "local:ok:1"
     ],
     "memory": {
       "status": "ok",
@@ -32,11 +32,11 @@
     "label": "fit",
     "scorePct": 90,
     "rows": [
-      "cpu=ok/2",
-      "ram=ok/1",
-      "threads=ok/2",
-      "storage_type=ok/2",
-      "storage_size=ok/2"
+      "cpu:ok:2",
+      "ram:ok:1",
+      "threads:ok:2",
+      "storage_type:ok:2",
+      "storage_size:ok:2"
     ],
     "issues": [
       "verdict.issue.none"

@@ -9,6 +9,7 @@
 // Pure, never throws.
 
 import { msg, type Msg } from './fields.ts';
+import { replaceIps } from './ip-address.ts';
 
 export const USER_PLACEHOLDER = 'USER';
 export const REDACTED = 'REDACTED';
@@ -24,25 +25,17 @@ export const USER_DIR_SOURCE = String.raw`([A-Za-z]:[\\/]Users[\\/])([^\\/"\r\n]
 const USER_DIR = new RegExp(USER_DIR_SOURCE, 'gi');
 const SHARED_PROFILES = /^(Public|Default|Default User|All Users)$/i;
 
-/** Dotted quad, not part of a longer dotted number. Shared with tools/lib/sanitize.ts. */
-export const IPV4_SOURCE = String.raw`(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])`;
-const IPV4 = new RegExp(IPV4_SOURCE, 'g');
-
-/** Full 8-group IPv6, or any compressed form containing "::" with at least one group. */
-const IPV6 =
-  /(?<![0-9a-f:])(?:(?:[0-9a-f]{1,4}:){7}[0-9a-f]{1,4}|(?:[0-9a-f]{1,4}:){1,6}:(?:[0-9a-f]{1,4}(?::[0-9a-f]{1,4}){0,5})?|::(?:[0-9a-f]{1,4}(?::[0-9a-f]{1,4}){0,6}))(?![0-9a-f:])/gi;
-
 const DEVICE_KEYS = /^(computer|computerName|hostname|hostName|deviceName|machineName|user|userName|owner)$/i;
 const SERIAL_KEYS = /serial/i;
 
+/** IPv4 and IPv6 are recognised by parsing, not by a loose pattern: see ip-address.ts. */
+
 export function redactText(s: string): string {
   try {
-    return s
-      .replace(USER_DIR, (_m, prefix: string, name: string) =>
-        SHARED_PROFILES.test(name) ? `${prefix}${name}` : `${prefix}${USER_PLACEHOLDER}`,
-      )
-      .replace(IPV4, REDACTED_IP)
-      .replace(IPV6, REDACTED_IP);
+    const noUser = s.replace(USER_DIR, (_m, prefix: string, name: string) =>
+      SHARED_PROFILES.test(name) ? `${prefix}${name}` : `${prefix}${USER_PLACEHOLDER}`,
+    );
+    return replaceIps(noUser, () => REDACTED_IP);
   } catch {
     return REDACTED;
   }

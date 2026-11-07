@@ -3,6 +3,7 @@
 // tests, so the sanitizer is held to exactly the rule CI enforces.
 
 import { hostname, userInfo } from 'node:os';
+import { findIps } from '../../src/engine/ip-address.ts';
 
 export const USER_PLACEHOLDER = 'USER';
 export const DEVICE_PLACEHOLDER = 'DEVICE';
@@ -10,13 +11,9 @@ export const DEVICE_PLACEHOLDER = 'DEVICE';
 /** C:\Users\<anything but USER>\ — in raw text or JSON-escaped (\\). */
 const USER_PATH = /[A-Za-z]:(?:\\\\|\\|\/)Users(?:\\\\|\\|\/)(?!USER(?:\\\\|\\|\/|"|$))([^\\/"\s]+)/gi;
 
-/** IPv4 with every octet 0–255, not part of a longer dotted number. */
-const IPV4 =
-  /(?<![\d.])(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?![\d.])/g;
-
-/** IPv6: full 8-group form, or any compressed form containing "::". */
-const IPV6 =
-  /(?<![0-9a-f:])(?:(?:[0-9a-f]{1,4}:){7}[0-9a-f]{1,4}|(?:[0-9a-f]{1,4}:){0,6}:(?::?[0-9a-f]{1,4}){1,7}|::1?)(?![0-9a-f:])/gi;
+// IP addresses are found by parsing (src/engine/ip-address.ts), the same
+// code the product's redaction uses. A loose IPv6 pattern matched
+// timestamps, MAC addresses and "key:value:1" text.
 
 /**
  * The ONLY addresses a fixture may contain: the ranges reserved for
@@ -42,11 +39,9 @@ export interface Leak {
 export function findTextLeaks(text: string): Leak[] {
   const leaks: Leak[] = [];
   for (const m of text.matchAll(USER_PATH)) leaks.push({ kind: 'user-path', detail: m[0] });
-  for (const m of text.matchAll(IPV4)) {
-    if (!DOCUMENTATION_IPV4.test(m[0])) leaks.push({ kind: 'ipv4', detail: m[0] });
-  }
-  for (const m of text.matchAll(IPV6)) {
-    if (!DOCUMENTATION_IPV6.test(m[0])) leaks.push({ kind: 'ipv6', detail: m[0] });
+  for (const ip of findIps(text)) {
+    const allowed = ip.kind === 'ipv4' ? DOCUMENTATION_IPV4.test(ip.value) : DOCUMENTATION_IPV6.test(ip.value);
+    if (!allowed) leaks.push({ kind: ip.kind, detail: ip.value });
   }
 
   // The identity of whoever runs the check: catches a real fixture taken

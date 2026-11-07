@@ -8,9 +8,9 @@
   },
   "ai": {
     "tiers": [
-      "cloud=ok/1",
-      "agents=ok/0",
-      "local=ok/0"
+      "cloud:ok:1",
+      "agents:ok:0",
+      "local:ok:0"
     ],
     "memory": {
       "status": "ok",
@@ -32,11 +32,11 @@
     "label": "insufficient",
     "scorePct": 30,
     "rows": [
-      "cpu=ok/0",
-      "ram=ok/0",
-      "threads=ok/1",
-      "storage_type=ok/0",
-      "storage_size=ok/2"
+      "cpu:ok:0",
+      "ram:ok:0",
+      "threads:ok:1",
+      "storage_type:ok:0",
+      "storage_size:ok:2"
     ],
     "issues": [
       "verdict.issue.cpu_age",
