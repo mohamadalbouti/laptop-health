@@ -1,0 +1,58 @@
+{
+  "description": "Reference data for the mining and stealth indicators (SPEC-WINDOWS-V1 5.6, ADR 0010). Carried over from v3 (reference/laptop-health.ps1 section 7b). Every match is case-insensitive and runs on safeText-cleaned strings with backslashes as separators. These are indicators worth review, not detections.",
+  "reviewedAt": "2026-11",
+  "minerNames": [
+    "xmrig", "nicehash", "phoenixminer", "lolminer", "cgminer", "bfgminer", "ethminer", "nbminer", "gminer",
+    "srbminer", "cpuminer", "minerd", "xmr-stak", "claymore", "teamredminer", "t-rex", "trex", "nanominer",
+    "rigel", "onezerominer", "winring0", "miner64", "sgminer", "ccminer", "zealot", "kryptex"
+  ],
+  "poolPorts": [3333, 3334, 3335, 3336, 4444, 4445, 5555, 5556, 6666, 7777, 8888, 9999, 14433, 14444, 17777, 45560, 45700],
+  "tcpEstablishedState": 5,
+  "systemProcesses": {
+    "defaultAllowedPaths": [
+      "^[a-z]:\\\\windows\\\\system32\\\\[^\\\\]+$",
+      "^[a-z]:\\\\windows\\\\syswow64\\\\[^\\\\]+$",
+      "^[a-z]:\\\\windows\\\\winsxs\\\\"
+    ],
+    "names": {
+      "svchost": [], "csrss": [], "lsass": [], "services": [], "winlogon": [], "smss": [], "wininit": [],
+      "spoolsv": [], "taskhostw": [], "dwm": [], "conhost": [], "rundll32": [], "ctfmon": [], "sihost": [],
+      "fontdrvhost": [], "dllhost": [], "runtimebroker": [], "audiodg": [], "taskmgr": [], "wuauclt": [],
+      "explorer": ["^[a-z]:\\\\windows\\\\explorer\\.exe$"],
+      "searchindexer": [],
+      "searchhost": ["^[a-z]:\\\\windows\\\\systemapps\\\\microsoftwindows\\.client\\.cbs_[^\\\\]+\\\\searchhost\\.exe$"]
+    }
+  },
+  "suspiciousDirs": [
+    "\\temp\\", "\\tmp\\", "\\programdata\\", "\\users\\public\\", "\\$recycle.bin\\",
+    "\\windows\\fonts\\", "\\windows\\help\\", "\\windows\\debug\\"
+  ],
+  "suspiciousCommandPatterns": [
+    "powershell(?:\\.exe)?\\b.*\\s-e(?:nc(?:odedcommand)?)?\\s",
+    "\\bmshta(?:\\.exe)?\\b",
+    "\\bwscript(?:\\.exe)?\\b.*\\.vbs\\b",
+    "\\bcscript(?:\\.exe)?\\b.*\\.vbs\\b",
+    "\\s-w(?:indowstyle)?\\s+hidden\\b"
+  ],
+  "signature": {
+    "trusted": ["0x00000000"],
+    "unsigned": ["0x800B0100"],
+    "invalid": ["0x80096010", "0x80096004", "0x800B0111", "0x800B010C", "0x800B0109", "0x800B010A"]
+  },
+  "lifetimeCpu": { "minLifetimeSeconds": 60, "elevatedPct": 25, "highPct": 50 },
+  "gpuNoWindowPct": 50,
+  "weights": {
+    "minerName": 60,
+    "masquerade": 35,
+    "hiddenCharacters": 35,
+    "suspiciousPath": 22,
+    "unsigned": 15,
+    "invalidSignature": 30,
+    "lifetimeCpuElevated": 16,
+    "lifetimeCpuHigh": 28,
+    "gpuNoWindow": 22,
+    "poolPort": 38,
+    "backgroundUnsignedNetwork": 12
+  },
+  "levels": { "review": 25, "strong": 60 }
+}

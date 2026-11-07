@@ -15,3 +15,4 @@
 | [0007](0007-history-snapshots-jsonl.md) | لقطات السجل بصيغة JSONL | مقبول |
 | [0008](0008-tauri-hardening-and-supply-chain.md) | تقوية Tauri وسلسلة التوريد وسجل التبعيات | مقبول |
 | [0009](0009-dll-hijacking-and-elevated-launch.md) | حماية DLL ورفض التشغيل المرتفع من مجلد قابل للكتابة | مقبول |
+| [0010](0010-engine-results-and-indicators.md) | نتائج المحرك: مفاتيح ترجمة، حالة لكل نتيجة، مؤشرات لكل عملية، تنقية افتراضية | مقبول |

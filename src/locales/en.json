@@ -10,5 +10,72 @@
     "memory_soldered_lpddr_only": "This processor only supports soldered low-power memory, so the memory cannot be upgraded.",
     "unified_memory": "Memory is shared between the processor and graphics, which lets large local AI models use most of it.",
     "npu_varies_by_model": "NPU performance differs between models in this family; the exact value is not listed for this model."
+  },
+  "ai": {
+    "tier": {
+      "missing_inputs": "Not enough data to judge this level. The missing readings are listed in the Diagnostics tab.",
+      "cloud": {
+        "good": "Runs smoothly. These apps are thin clients; the real work happens on the provider's servers.",
+        "ok": "Works, but with {ramGB} GB of memory you will feel the pressure next to a browser with many tabs. Each of these apps uses 300 to 800 MB.",
+        "bad": "{ramGB} GB of memory is too little. The app runs, but together with a browser Windows starts paging to disk and the interface stutters."
+      },
+      "agents": {
+        "good": "Suitable. Agents start many helper processes (terminal, file indexing, containers, browser), and {ramGB} GB with a fast disk can hold them.",
+        "ok": "Works, at the limit. When the agent indexes a large project or runs a build it competes with your other apps for memory. A fast disk matters as much as memory here.",
+        "bad": "Not enough. Agents run parallel processes and read thousands of files, and {ramGB} GB of memory fills up quickly.",
+        "bad_hdd": "Not enough. Agents read thousands of files, and a mechanical hard disk chokes them."
+      },
+      "local": {
+        "good": "Very good. {memoryGB} GB is available to the model, enough for mid-size and large models at a reasonable speed.",
+        "ok": "Limited. {memoryGB} GB is available: small compressed models only, and the speed will be modest.",
+        "bad": "Not practical. Only {memoryGB} GB is available to the model. You can try 1 to 3 billion parameter models, with weak quality and slow speed.",
+        "vram_unreadable": "The graphics card's memory could not be read, so local models cannot be judged. Cloud apps and agents above are not affected.",
+        "ram_unreadable": "System memory could not be read, so the memory available to a local model cannot be estimated.",
+        "gpu_unreadable": "The graphics adapters could not be read, so the memory available to a local model cannot be determined."
+      }
+    },
+    "note": {
+      "npu_not_for_local_models": "An NPU does not make Ollama or LM Studio faster. Today the NPU is used by built-in Windows features (camera effects, live captions, some Copilot features) and a few dedicated apps. Open models still run on the graphics card or the processor. Do not buy a laptop for its TOPS number if your goal is running open models locally: graphics memory comes first.",
+      "memory_discrete": "You have a dedicated graphics card with {memoryGB} GB of its own memory. That is the real ceiling for a model.",
+      "memory_integrated_estimate": "There is no graphics card with its own memory, so a model runs in shared system memory. Estimate: about half of it ({memoryGB} GB), because Windows and your apps need the rest.",
+      "memory_unified_estimate": "This platform has unified memory that the graphics part can address in large amounts. Estimate: about {memoryGB} GB for a model.",
+      "quantized_sizes": "Sizes are for 4-bit quantized models, the default format in Ollama and LM Studio."
+    },
+    "model_size": {
+      "b1_3": "1 to 3 billion parameters",
+      "b7_8": "7 to 8 billion parameters",
+      "b13_14": "13 to 14 billion parameters",
+      "b20_30": "20 to 30 billion parameters",
+      "b70_plus": "70 billion parameters or more"
+    }
+  },
+  "risk": {
+    "reason": {
+      "miner_name": "The program name matches a known mining program ({match}).",
+      "masquerade": "Uses the name of a Windows system process ({name}) but runs from outside the system folder.",
+      "hidden_characters": "The name or path contains hidden or text-direction characters, which can disguise a file's real name or extension.",
+      "suspicious_path": "Runs from a temporary folder or a folder installed programs do not normally run from.",
+      "unsigned": "The executable has no digital signature.",
+      "invalid_signature": "The executable's digital signature is invalid or damaged.",
+      "lifetime_cpu_high": "Used {pct}% of the processor on average over the whole {hours} hours it has been running.",
+      "lifetime_cpu_elevated": "Used {pct}% of the processor on average over {hours} hours: high for a background program.",
+      "gpu_no_window": "Uses {pct}% of the graphics card with no open window.",
+      "pool_port": "Connected to a port commonly used by mining pools: {ports}.",
+      "background_unsigned_network": "Runs in the background with no window, is unsigned, and has active network connections."
+    },
+    "banner": {
+      "processes_unavailable": "The list of running programs could not be read, so the per-program indicators are not available. Startup entries and scheduled tasks are still checked below.",
+      "strong": "Strong indicators worth review. Programs: {count}. Review the table below.",
+      "pool_port": "Connections to mining-pool ports worth review. Programs: {count}.",
+      "review": "Some indicators worth review. Items: {count}. This is not a verdict that anything is malicious.",
+      "none": "No indicators worth review were found in what this scan can see."
+    },
+    "note": {
+      "not_antivirus": "This is a triage tool, not an antivirus. It shows indicators worth review; it cannot confirm or rule out malware.",
+      "unlock_adds_paths": "Some program paths and signatures need administrator rights. Unlock adds them; the other indicators are already computed.",
+      "signature_partial": "The signature could not be checked for some programs (count: {count}). Their other indicators are still computed.",
+      "gpu_unavailable": "Graphics card usage per program could not be read, so that indicator is not available.",
+      "network_unavailable": "Network connections could not be read, so the mining-pool port indicator is not available."
+    }
   }
 }

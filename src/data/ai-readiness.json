@@ -1,0 +1,23 @@
+{
+  "description": "AI readiness thresholds (SPEC-WINDOWS-V1 5.5, ADR 0010). Three independent tiers. Levels: 0 below min, 1 meets min, 2 good. Values carried over from v3 renderAI. Model sizes are for 4-bit quantized models, the default in Ollama and LM Studio.",
+  "reviewedAt": "2026-11",
+  "tiers": {
+    "cloud": { "ramGB": { "min": 8, "good": 16 } },
+    "agents": { "ramGB": { "min": 16, "good": 32 }, "threadsGood": 8, "needsSsd": true },
+    "local": { "modelMemoryGB": { "min": 8, "good": 24 } }
+  },
+  "modelMemory": {
+    "sharedFraction": 0.5,
+    "sharedNote": "Integrated graphics share system memory; about half is left after Windows and open apps (v3 estimate).",
+    "unifiedFraction": 0.75,
+    "unifiedNote": "Unified-memory platforms let the GPU address most of system memory. AMD documents up to 96 GB of 128 GB (75%) as GPU memory on Ryzen AI Max; used as an estimate, shown as such."
+  },
+  "copilotPlusMinTops": 40,
+  "modelSizes": [
+    { "key": "b1_3", "memoryGB": 4 },
+    { "key": "b7_8", "memoryGB": 8 },
+    { "key": "b13_14", "memoryGB": 12 },
+    { "key": "b20_30", "memoryGB": 24 },
+    { "key": "b70_plus", "memoryGB": 48 }
+  ]
+}

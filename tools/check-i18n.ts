@@ -45,6 +45,22 @@ for (const file of walk('src/data')) {
   }
 }
 
+// Message keys emitted by the engine (ADR 0010) must exist. A literal key
+// must exist exactly; a template key with a dynamic tail
+// (`ai.tier.cloud.${level}`) must match at least one key with that prefix.
+// The runtime test src/engine/i18n-keys.test.ts covers the dynamic tails.
+const ENGINE_KEY = /['"`]((?:ai|risk|verdict|reco|diag)\.[a-z0-9_.]*?)(\$\{|['"`])/g;
+for (const file of walk('src/engine')) {
+  if (!file.endsWith('.ts') || file.endsWith('.test.ts')) continue;
+  const text = readFileSync(file, 'utf8');
+  for (const m of text.matchAll(ENGINE_KEY)) {
+    const key = m[1] ?? '';
+    const dynamic = m[2] === '${';
+    const ok = dynamic ? [...en.keys()].some((k) => k.startsWith(key)) : en.has(key);
+    if (!ok) problems.push(`${rel(file)}: message key "${key}${dynamic ? '…' : ''}" has no en.json entry`);
+  }
+}
+
 function collectNotes(v: unknown, into: Set<string>): void {
   if (Array.isArray(v)) v.forEach((x) => collectNotes(x, into));
   else if (v && typeof v === 'object') {

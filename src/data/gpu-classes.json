@@ -1,0 +1,36 @@
+{
+  "description": "Classifies GPUs reported by the collector as integrated or discrete (ADR 0010). Names are matched case-insensitively after safeText. Order: ignore, integrated, discrete name, discrete vendor, then dedicated memory size. Integrated graphics report a small carve-out as 'dedicated' memory (e.g. 512 MB on Ryzen APUs), so memory alone is the last resort, not the first.",
+  "reviewedAt": "2026-11",
+  "ignorePatterns": [
+    "Microsoft Basic Display Adapter",
+    "Microsoft Basic Render Driver",
+    "Microsoft Remote Display Adapter",
+    "\\bVirtual Display\\b",
+    "\\bIndirect Display\\b",
+    "Parsec Virtual"
+  ],
+  "integratedPatterns": [
+    "\\bIris\\b",
+    "\\bUHD Graphics\\b",
+    "\\bHD Graphics\\b",
+    "^Intel\\(R\\) Graphics$",
+    "^Intel\\(R\\) Arc\\(TM\\) Graphics$",
+    "\\bArc\\(TM\\) \\d{3}V\\b",
+    "^AMD Radeon(?:\\(TM\\))? Graphics$",
+    "\\bRadeon(?:\\(TM\\))? Vega \\d+ Graphics\\b",
+    "\\bRadeon(?:\\(TM\\))? \\d{3,4}[MS]\\b",
+    "\\bAdreno\\b",
+    "\\bQualcomm\\b"
+  ],
+  "discreteNamePatterns": [
+    "\\bGeForce\\b",
+    "\\bRTX\\b",
+    "\\bQuadro\\b",
+    "\\bTesla\\b",
+    "\\bRadeon(?:\\(TM\\))? (?:RX|Pro)\\b",
+    "\\bArc(?:\\(TM\\))? A\\d{3}M?\\b",
+    "\\bArc(?:\\(TM\\))? B\\d{3}\\b"
+  ],
+  "discreteVendorIds": ["0x10DE"],
+  "discreteMinDedicatedGiB": 2
+}

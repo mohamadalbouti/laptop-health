@@ -1,0 +1,425 @@
+// Mining and stealth indicators (SPEC-WINDOWS-V1 5.6, ADR 0010).
+//
+// "Indicators worth review", never "threat detected". Each process (by
+// PID, not by name: v3 merged a fake svchost with the real ones) gets one
+// independent status per indicator: hit / clear / unavailable / needs_admin.
+// A missing signature, GPU counter or TCP table makes only that indicator
+// unavailable; the others are still computed.
+//
+// The key indicator is CPU use averaged over the process's whole lifetime:
+// it exposes a miner that throttles itself while Task Manager is open.
+//
+// All matching runs on safeText-cleaned, lower-cased strings, so invisible
+// characters cannot slip "svc<ZWSP>host.exe" past the masquerade check; their
+// presence is itself an indicator. Reference data: mining-indicators.json.
+// Pure, never throws.
+
+import data from '../data/mining-indicators.json' with { type: 'json' };
+import { at, finite, hresult, listField, msg, numField, own, round1, toEpochMs, type FactStatus, type Msg } from './fields.ts';
+import { safeText } from './safe-text.ts';
+import { BIDI_RANGES, CONTROL_RANGES, INVISIBLE_RANGES, charClass } from './unicode-classes.ts';
+
+export type IndicatorStatus = 'hit' | 'clear' | 'unavailable' | 'needs_admin';
+export interface Indicator {
+  status: IndicatorStatus;
+  detail?: Record<string, string | number | number[]>;
+}
+
+export const INDICATORS = [
+  'minerName',
+  'masquerade',
+  'hiddenCharacters',
+  'suspiciousPath',
+  'signature',
+  'lifetimeCpu',
+  'gpuNoWindow',
+  'poolPort',
+] as const;
+export type IndicatorKey = (typeof INDICATORS)[number];
+
+export type RiskLevel = 'none' | 'review' | 'strong';
+
+export interface ProcessRisk {
+  pid: number;
+  /** Display-safe (safeText). */
+  name: string;
+  path: string | null;
+  score: number;
+  level: RiskLevel;
+  indicators: Record<IndicatorKey, Indicator>;
+  reasons: Msg[];
+}
+
+export interface PersistenceItem {
+  kind: 'startup' | 'task';
+  name: string;
+  detail: string;
+  matched: Array<'suspicious_dir' | 'miner_name' | 'script_command'>;
+}
+
+export type Coverage = Record<IndicatorKey, { evaluated: number; unavailable: number; needsAdmin: number }>;
+
+export type RiskReport =
+  | {
+      status: 'ok';
+      processesStatus: FactStatus;
+      scanned: number;
+      flagged: ProcessRisk[];
+      counts: { review: number; strong: number; poolPort: number };
+      persistence: PersistenceItem[];
+      persistenceStatus: { startup: FactStatus; tasks: FactStatus };
+      coverage: Coverage;
+      /** True when some indicators need the elevated helper (Unlock). */
+      limitedWithoutAdmin: boolean;
+      banner: Msg;
+      notes: Msg[];
+    }
+  | { status: 'unknown'; reason: 'internal_error' };
+
+// ---------------------------------------------------------------------------
+
+const MATCH_LIMIT = 32_768;
+const HIDDEN = new RegExp(`[${charClass([...BIDI_RANGES, ...INVISIBLE_RANGES, ...CONTROL_RANGES])}]`);
+
+const compile = (patterns: string[]): RegExp[] =>
+  patterns.flatMap((p) => {
+    try {
+      return [new RegExp(p, 'i')];
+    } catch {
+      return [];
+    }
+  });
+
+const MINER_NAMES = data.minerNames.map((s) => s.toLowerCase());
+const POOL_PORTS = new Set(data.poolPorts);
+const DEFAULT_ALLOWED = compile(data.systemProcesses.defaultAllowedPaths);
+const SYSTEM = new Map<string, RegExp[]>(
+  Object.entries(data.systemProcesses.names).map(([k, extra]) => [k.toLowerCase(), [...DEFAULT_ALLOWED, ...compile(extra)]]),
+);
+const SUSPICIOUS_DIRS = data.suspiciousDirs.map((s) => s.toLowerCase());
+const SCRIPT_COMMANDS = compile(data.suspiciousCommandPatterns);
+const SIG_TRUSTED = new Set(data.signature.trusted.map(hresult));
+const SIG_UNSIGNED = new Set(data.signature.unsigned.map(hresult));
+const SIG_INVALID = new Set(data.signature.invalid.map(hresult));
+const W = data.weights;
+
+/** Lower-case, invisible-free, backslash-separated, no \\?\ prefix. */
+export function matchText(v: unknown): string {
+  return safeText(v, MATCH_LIMIT)
+    .toLowerCase()
+    .replace(/\//g, '\\')
+    .replace(/^\\\\\?\\/, '');
+}
+
+/** Process image name without directory and without ".exe". */
+const baseName = (name: string): string => (name.split('\\').pop() ?? '').replace(/\.exe$/, '').trim();
+
+const hasMinerName = (text: string): string | null => MINER_NAMES.find((m) => text.includes(m)) ?? null;
+
+const inSuspiciousDir = (path: string): string | null => {
+  const withSep = path.endsWith('\\') ? path : `${path}\\`;
+  return SUSPICIOUS_DIRS.find((d) => withSep.includes(d)) ?? null;
+};
+
+const hasHidden = (v: unknown): boolean => typeof v === 'string' && HIDDEN.test(v);
+
+const pathUnreadable = (proc: unknown): IndicatorStatus =>
+  own(proc, 'pathStatus') === 'needs_admin' ? 'needs_admin' : 'unavailable';
+
+const listStatusAsIndicator = (s: FactStatus): IndicatorStatus => (s === 'needs_admin' ? 'needs_admin' : 'unavailable');
+
+type SigState = 'valid' | 'unsigned' | 'invalid' | 'skipped_system_dir' | 'skipped_budget' | 'unknown_code' | 'no_path' | 'error';
+
+function signatureOf(proc: unknown): { indicator: Indicator; state: SigState } {
+  const check = at(proc, 'signature', 'check');
+  const code = finite(at(proc, 'signature', 'trustResult'));
+  if (check === 'checked') {
+    if (code !== null && SIG_TRUSTED.has(code | 0)) return { indicator: { status: 'clear', detail: { state: 'valid' } }, state: 'valid' };
+    if (code !== null && SIG_UNSIGNED.has(code | 0)) return { indicator: { status: 'hit', detail: { state: 'unsigned' } }, state: 'unsigned' };
+    if (code !== null && SIG_INVALID.has(code | 0)) return { indicator: { status: 'hit', detail: { state: 'invalid' } }, state: 'invalid' };
+    return { indicator: { status: 'unavailable', detail: { state: 'unknown_code' } }, state: 'unknown_code' };
+  }
+  if (check === 'skipped_system_dir') {
+    return { indicator: { status: 'clear', detail: { state: 'skipped_system_dir' } }, state: 'skipped_system_dir' };
+  }
+  if (check === 'skipped_budget') {
+    return { indicator: { status: 'unavailable', detail: { state: 'skipped_budget' } }, state: 'skipped_budget' };
+  }
+  if (check === 'no_path') return { indicator: { status: pathUnreadable(proc), detail: { state: 'no_path' } }, state: 'no_path' };
+  return { indicator: { status: 'unavailable', detail: { state: 'error' } }, state: 'error' };
+}
+
+interface Ctx {
+  collectedAt: number | null;
+  threads: number | null;
+  gpu: { status: FactStatus; byPid: Map<number, number> };
+  tcp: { status: FactStatus; byPid: Map<number, Set<number>> };
+}
+
+function lifetimeCpu(proc: unknown, ctx: Ctx): Indicator {
+  const cfg = data.lifetimeCpu;
+  const start = toEpochMs(own(proc, 'startTime'));
+  const total = finite(own(proc, 'cpuTimeTotalMs'));
+  if (start === null) return { status: 'unavailable', detail: { reason: 'no_start_time' } };
+  if (total === null || total < 0) return { status: 'unavailable', detail: { reason: 'no_cpu_time' } };
+  if (ctx.collectedAt === null) return { status: 'unavailable', detail: { reason: 'no_collection_time' } };
+  if (ctx.threads === null || ctx.threads < 1) return { status: 'unavailable', detail: { reason: 'no_thread_count' } };
+  const lifeSec = (ctx.collectedAt - start) / 1000;
+  if (!(lifeSec >= cfg.minLifetimeSeconds)) return { status: 'unavailable', detail: { reason: 'too_young' } };
+  const pct = round1((total / 1000 / lifeSec / ctx.threads) * 100);
+  const hours = round1(lifeSec / 3600);
+  return { status: pct >= cfg.elevatedPct ? 'hit' : 'clear', detail: { pct, hours } };
+}
+
+export function scoreProcess(proc: unknown, ctx: Ctx): ProcessRisk {
+  const pid = finite(own(proc, 'pid')) ?? -1;
+  const rawName = own(proc, 'name');
+  const rawPath = own(proc, 'path');
+  const name = matchText(rawName);
+  const path = typeof rawPath === 'string' && rawPath !== '' ? matchText(rawPath) : null;
+  const base = baseName(name);
+  const description = matchText(own(proc, 'description'));
+  const windowed = own(proc, 'hasVisibleWindow') === true;
+
+  const reasons: Msg[] = [];
+  let score = 0;
+  const add = (weight: number, reason: Msg) => {
+    score += weight;
+    reasons.push(reason);
+  };
+
+  // 1. Known miner name (process name or description).
+  const miner = hasMinerName(`${base} ${description}`);
+  const minerName: Indicator = miner ? { status: 'hit', detail: { match: miner } } : { status: 'clear' };
+  if (miner) add(W.minerName, msg('risk.reason.miner_name', { match: miner }));
+
+  // 2. System process name running from the wrong place.
+  const allowed = SYSTEM.get(base);
+  let masquerade: Indicator;
+  if (!allowed) masquerade = { status: 'clear' };
+  else if (path === null) masquerade = { status: pathUnreadable(proc) };
+  else if (allowed.some((re) => re.test(path))) masquerade = { status: 'clear' };
+  else {
+    masquerade = { status: 'hit' };
+    add(W.masquerade, msg('risk.reason.masquerade', { name: base }));
+  }
+
+  // 3. Bidi, invisible or control characters in the name or path.
+  const hidden = hasHidden(rawName) || hasHidden(rawPath);
+  const hiddenCharacters: Indicator = hidden ? { status: 'hit' } : { status: 'clear' };
+  if (hidden) add(W.hiddenCharacters, msg('risk.reason.hidden_characters'));
+
+  // 4. Running from a temp or otherwise unusual directory.
+  let suspiciousPath: Indicator;
+  if (path === null) suspiciousPath = { status: pathUnreadable(proc) };
+  else {
+    const dir = inSuspiciousDir(path);
+    suspiciousPath = dir ? { status: 'hit', detail: { dir } } : { status: 'clear' };
+    if (dir) add(W.suspiciousPath, msg('risk.reason.suspicious_path'));
+  }
+
+  // 5. Digital signature.
+  const sig = signatureOf(proc);
+  if (sig.state === 'unsigned') add(W.unsigned, msg('risk.reason.unsigned'));
+  if (sig.state === 'invalid') add(W.invalidSignature, msg('risk.reason.invalid_signature'));
+
+  // 6. CPU averaged over the process lifetime.
+  const life = lifetimeCpu(proc, ctx);
+  if (life.status === 'hit') {
+    const pct = life.detail?.pct as number;
+    const hours = life.detail?.hours as number;
+    if (pct >= data.lifetimeCpu.highPct) add(W.lifetimeCpuHigh, msg('risk.reason.lifetime_cpu_high', { pct, hours }));
+    else add(W.lifetimeCpuElevated, msg('risk.reason.lifetime_cpu_elevated', { pct, hours }));
+  }
+
+  // 7. Heavy GPU use with no window.
+  let gpuNoWindow: Indicator;
+  if (ctx.gpu.status !== 'ok') gpuNoWindow = { status: listStatusAsIndicator(ctx.gpu.status) };
+  else {
+    const pct = round1(ctx.gpu.byPid.get(pid) ?? 0);
+    const hit = pct >= data.gpuNoWindowPct && !windowed;
+    gpuNoWindow = { status: hit ? 'hit' : 'clear', detail: { pct } };
+    if (hit) add(W.gpuNoWindow, msg('risk.reason.gpu_no_window', { pct }));
+  }
+
+  // 8. Connected to a common mining-pool port.
+  let poolPort: Indicator;
+  const ports = ctx.tcp.byPid.get(pid) ?? new Set<number>();
+  if (ctx.tcp.status !== 'ok') poolPort = { status: listStatusAsIndicator(ctx.tcp.status) };
+  else {
+    const hits = [...ports].filter((p) => POOL_PORTS.has(p)).sort((a, b) => a - b);
+    poolPort = hits.length ? { status: 'hit', detail: { ports: hits } } : { status: 'clear' };
+    if (hits.length) add(W.poolPort, msg('risk.reason.pool_port', { ports: hits.join(', ') }));
+  }
+
+  // Combination: background, unsigned, with live connections.
+  if (!windowed && sig.state === 'unsigned' && ctx.tcp.status === 'ok' && ports.size > 0) {
+    add(W.backgroundUnsignedNetwork, msg('risk.reason.background_unsigned_network'));
+  }
+
+  const level: RiskLevel = score >= data.levels.strong ? 'strong' : score >= data.levels.review ? 'review' : 'none';
+  return {
+    pid,
+    name: safeText(rawName, 120),
+    path: typeof rawPath === 'string' && rawPath !== '' ? safeText(rawPath, 300) : null,
+    score,
+    level,
+    indicators: {
+      minerName,
+      masquerade,
+      hiddenCharacters,
+      suspiciousPath,
+      signature: sig.indicator,
+      lifetimeCpu: life,
+      gpuNoWindow,
+      poolPort,
+    },
+    reasons,
+  };
+}
+
+function persistenceMatch(text: string): PersistenceItem['matched'] {
+  const out: PersistenceItem['matched'] = [];
+  if (inSuspiciousDir(text)) out.push('suspicious_dir');
+  if (hasMinerName(text)) out.push('miner_name');
+  if (SCRIPT_COMMANDS.some((re) => re.test(text))) out.push('script_command');
+  return out;
+}
+
+function persistence(snapshot: unknown): {
+  items: PersistenceItem[];
+  status: { startup: FactStatus; tasks: FactStatus };
+} {
+  const items: PersistenceItem[] = [];
+  const startup = listField(at(snapshot, 'autostart', 'startupEntries'));
+  if (startup.status === 'ok') {
+    for (const e of startup.value) {
+      const matched = persistenceMatch(matchText(own(e, 'command')));
+      if (matched.length) {
+        items.push({ kind: 'startup', name: safeText(own(e, 'name'), 120), detail: safeText(own(e, 'command'), 300), matched });
+      }
+    }
+  }
+  // Tasks under \Microsoft\ are NOT skipped: the task path is chosen by
+  // whoever created the task (the v3 exclusion hid exactly this case).
+  const tasks = listField(at(snapshot, 'autostart', 'scheduledTasks'));
+  if (tasks.status === 'ok') {
+    for (const t of tasks.value) {
+      const actionsRaw = own(t, 'actions');
+      const actions = Array.isArray(actionsRaw) ? actionsRaw.filter((a): a is string => typeof a === 'string') : [];
+      const joined = actions.join(' ');
+      const matched = persistenceMatch(matchText(joined));
+      if (matched.length) {
+        const name = `${typeof own(t, 'path') === 'string' ? (own(t, 'path') as string) : ''}${typeof own(t, 'name') === 'string' ? (own(t, 'name') as string) : ''}`;
+        items.push({ kind: 'task', name: safeText(name, 200), detail: safeText(joined, 300), matched });
+      }
+    }
+  }
+  return { items, status: { startup: startup.status, tasks: tasks.status } };
+}
+
+function buildContext(snapshot: unknown): Ctx {
+  const gpuList = listField(at(snapshot, 'sample', 'gpuEngineUsage'));
+  const gpuByPid = new Map<number, number>();
+  if (gpuList.status === 'ok') {
+    for (const g of gpuList.value) {
+      const pid = finite(own(g, 'pid'));
+      const pct = finite(own(g, 'utilizationPct'));
+      if (pid !== null && pct !== null && pct > 0) gpuByPid.set(pid, (gpuByPid.get(pid) ?? 0) + pct);
+    }
+  }
+  const tcpList = listField(at(snapshot, 'sample', 'tcpConnections'));
+  const tcpByPid = new Map<number, Set<number>>();
+  if (tcpList.status === 'ok') {
+    for (const c of tcpList.value) {
+      const pid = finite(own(c, 'pid'));
+      const port = finite(own(c, 'remotePort'));
+      if (pid === null || pid <= 0 || port === null || own(c, 'state') !== data.tcpEstablishedState) continue;
+      const set = tcpByPid.get(pid) ?? new Set<number>();
+      set.add(port);
+      tcpByPid.set(pid, set);
+    }
+  }
+  const threads = numField(at(snapshot, 'cpu', 'threads'));
+  return {
+    collectedAt: toEpochMs(own(snapshot, 'collectedAt')),
+    threads: threads.status === 'ok' ? threads.value : null,
+    gpu: { status: gpuList.status, byPid: gpuByPid },
+    tcp: { status: tcpList.status, byPid: tcpByPid },
+  };
+}
+
+const emptyCoverage = (): Coverage =>
+  Object.fromEntries(INDICATORS.map((k) => [k, { evaluated: 0, unavailable: 0, needsAdmin: 0 }])) as Coverage;
+
+export function riskReport(snapshot: unknown): RiskReport {
+  try {
+    const ctx = buildContext(snapshot);
+    const procs = listField(at(snapshot, 'sample', 'processes'));
+    const coverage = emptyCoverage();
+    const all: ProcessRisk[] = [];
+
+    if (procs.status === 'ok') {
+      for (const p of procs.value) {
+        const pid = finite(own(p, 'pid'));
+        if (pid === null || pid <= 4) continue; // Idle and System
+        let r: ProcessRisk;
+        try {
+          r = scoreProcess(p, ctx);
+        } catch {
+          continue;
+        }
+        all.push(r);
+        for (const k of INDICATORS) {
+          const s = r.indicators[k].status;
+          if (s === 'hit' || s === 'clear') coverage[k].evaluated++;
+          else if (s === 'needs_admin') coverage[k].needsAdmin++;
+          else coverage[k].unavailable++;
+        }
+      }
+    }
+
+    const flagged = all.filter((r) => r.level !== 'none').sort((a, b) => b.score - a.score || a.pid - b.pid);
+    const counts = {
+      review: flagged.filter((r) => r.level === 'review').length,
+      strong: flagged.filter((r) => r.level === 'strong').length,
+      poolPort: all.filter((r) => r.indicators.poolPort.status === 'hit').length,
+    };
+    const pers = persistence(snapshot);
+    const limitedWithoutAdmin =
+      procs.status === 'needs_admin' || INDICATORS.some((k) => coverage[k].needsAdmin > 0);
+
+    const banner =
+      procs.status !== 'ok'
+        ? msg('risk.banner.processes_unavailable')
+        : counts.strong > 0
+          ? msg('risk.banner.strong', { count: counts.strong })
+          : counts.poolPort > 0
+            ? msg('risk.banner.pool_port', { count: counts.poolPort })
+            : counts.review > 0 || pers.items.length > 0
+              ? msg('risk.banner.review', { count: counts.review + pers.items.length })
+              : msg('risk.banner.none');
+
+    const notes: Msg[] = [msg('risk.note.not_antivirus')];
+    if (limitedWithoutAdmin) notes.push(msg('risk.note.unlock_adds_paths'));
+    if (coverage.signature.unavailable > 0) notes.push(msg('risk.note.signature_partial', { count: coverage.signature.unavailable }));
+    if (ctx.gpu.status !== 'ok') notes.push(msg('risk.note.gpu_unavailable'));
+    if (ctx.tcp.status !== 'ok') notes.push(msg('risk.note.network_unavailable'));
+
+    return {
+      status: 'ok',
+      processesStatus: procs.status,
+      scanned: all.length,
+      flagged,
+      counts,
+      persistence: pers.items,
+      persistenceStatus: pers.status,
+      coverage,
+      limitedWithoutAdmin,
+      banner,
+      notes,
+    };
+  } catch {
+    return { status: 'unknown', reason: 'internal_error' };
+  }
+}
