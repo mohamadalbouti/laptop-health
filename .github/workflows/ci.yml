@@ -1,0 +1,81 @@
+# NOTE: this workflow has NOT been run yet. The repository has no GitHub
+# remote by choice (see CLAUDE.md / ADR 0008). The first push will likely
+# surface YAML or environment mistakes; that is expected and cheap to fix.
+#
+# All check logic lives in npm scripts (package.json) so the same checks
+# run locally via `npm run check` and the pre-commit hook. Keep logic out
+# of this file.
+
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install (from lockfile)
+        run: npm ci
+
+      - name: Checks (types, security lint, cpudb, schema drift, i18n, fixtures, no-network, tests)
+        run: npm run check
+
+      - name: npm audit (fail on high)
+        run: npm audit --audit-level=high
+
+      # ---- Rust / Tauri (skipped until src-tauri exists) ----
+      - name: Detect Rust workspace
+        id: rust
+        shell: bash
+        run: |
+          if [ -f src-tauri/Cargo.toml ]; then echo "present=true" >> "$GITHUB_OUTPUT"; else echo "present=false" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Cache cargo registry and target
+        if: steps.rust.outputs.present == 'true'
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cargo/bin
+            src-tauri/target
+          key: cargo-${{ runner.os }}-${{ hashFiles('src-tauri/Cargo.lock') }}
+          restore-keys: cargo-${{ runner.os }}-
+
+      - name: Rust toolchain
+        if: steps.rust.outputs.present == 'true'
+        run: rustup toolchain install stable --profile minimal --component clippy
+
+      - name: cargo clippy (deny warnings)
+        if: steps.rust.outputs.present == 'true'
+        working-directory: src-tauri
+        run: cargo clippy --all-targets --locked -- -D warnings
+
+      - name: cargo test
+        if: steps.rust.outputs.present == 'true'
+        working-directory: src-tauri
+        run: cargo test --locked
+
+      - name: cargo audit (fail on vulnerabilities)
+        if: steps.rust.outputs.present == 'true'
+        working-directory: src-tauri
+        run: |
+          cargo install cargo-audit --locked
+          cargo audit
+
+      - name: Tauri build
+        if: steps.rust.outputs.present == 'true'
+        run: npm run tauri -- build

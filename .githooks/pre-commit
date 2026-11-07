@@ -1,0 +1,4 @@
+#!/bin/sh
+# Local gate (CLAUDE.md): fast checks only, target < 20 s.
+# The Tauri/Rust build runs in CI, never here.
+exec npm run --silent check
