@@ -23,12 +23,15 @@ import {
 import { memoryType, type MemoryTypeResult } from './memory-type.ts';
 import { safeText } from './safe-text.ts';
 
-export type StorageKind = 'nvme' | 'sata_ssd' | 'ssd_other' | 'hdd';
+export type StorageKind = 'nvme' | 'sata_ssd' | 'ssd_other' | 'emmc' | 'hdd';
 export interface StorageFact {
   /** The best internal disk's class. */
   best: StorageKind;
   hasHdd: boolean;
+  /** A real SSD (NVMe, SATA or other bus). eMMC is NOT counted here. */
   hasSsd: boolean;
+  /** eMMC / SD storage (BusType 12 or 13): solid state, but far slower than an SSD. */
+  hasEmmc: boolean;
   hasNvme: boolean;
   /** Size of the largest internal disk, GB (decimal-free GiB). */
   largestGB: number | null;
@@ -110,6 +113,7 @@ function storageFact(snapshot: unknown): Fact<StorageFact> {
   let hasHdd = false;
   let hasSsd = false;
   let hasNvme = false;
+  let hasEmmc = false;
   let other = false;
   let largest: number | null = null;
   for (const d of disks.value) {
@@ -118,7 +122,10 @@ function storageFact(snapshot: unknown): Fact<StorageFact> {
     const media = finite(own(d, 'mediaType'));
     const size = finite(own(d, 'sizeBytes'));
     if (size !== null && size > 0) largest = Math.max(largest ?? 0, size);
-    if (media === 3) hasHdd = true;
+    // Schema contract on Disk.busType: eMMC is told apart by bus alone,
+    // because Windows usually reports it as MediaType 4 ("SSD") as well.
+    if (bus === 12 || bus === 13) hasEmmc = true;
+    else if (media === 3) hasHdd = true;
     else if (bus === 17) {
       hasSsd = true;
       hasNvme = true;
@@ -127,9 +134,9 @@ function storageFact(snapshot: unknown): Fact<StorageFact> {
       if (bus !== 11) other = true;
     }
   }
-  if (!hasHdd && !hasSsd) return missing('unknown');
-  const best: StorageKind = hasNvme ? 'nvme' : hasSsd ? (other ? 'ssd_other' : 'sata_ssd') : 'hdd';
-  return fact({ best, hasHdd, hasSsd, hasNvme, largestGB: largest === null ? null : Math.round(largest / GiB) });
+  if (!hasHdd && !hasSsd && !hasEmmc) return missing('unknown');
+  const best: StorageKind = hasNvme ? 'nvme' : hasSsd ? (other ? 'ssd_other' : 'sata_ssd') : hasEmmc ? 'emmc' : 'hdd';
+  return fact({ best, hasHdd, hasSsd, hasEmmc, hasNvme, largestGB: largest === null ? null : Math.round(largest / GiB) });
 }
 
 function ramFacts(snapshot: unknown): { ramGB: Fact<number>; basis: 'modules' | 'visible' | null } {

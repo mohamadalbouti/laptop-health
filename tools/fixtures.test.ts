@@ -83,7 +83,7 @@ describe('fixture content matches its purpose', () => {
     expect(m.signature.trustResult).toBe(TRUST_E_NOSIGNATURE);
     expect(s.sample.tcpConnections.value[0]?.remotePort).toBe(3333);
     const threads = s.cpu.threads.value!;
-    const lifeMs = Date.parse(s.collectedAt) - Date.parse(m.startTime!);
+    const lifeMs = Date.parse(s.collectedAt!) - Date.parse(m.startTime!);
     expect(Math.round((m.cpuTimeTotalMs! / lifeMs / threads) * 100)).toBe(74);
     expect(lifeMs / 3_600_000).toBe(60);
   });

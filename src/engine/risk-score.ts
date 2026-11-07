@@ -15,7 +15,20 @@
 // Pure, never throws.
 
 import data from '../data/mining-indicators.json' with { type: 'json' };
-import { at, finite, hresult, listField, msg, numField, own, round1, toEpochMs, type FactStatus, type Msg } from './fields.ts';
+import {
+  EARLIEST_PLAUSIBLE_MS,
+  at,
+  finite,
+  hresult,
+  listField,
+  msg,
+  numField,
+  own,
+  round1,
+  toEpochMs,
+  type FactStatus,
+  type Msg,
+} from './fields.ts';
 import { safeText } from './safe-text.ts';
 import { BIDI_RANGES, CONTROL_RANGES, INVISIBLE_RANGES, charClass } from './unicode-classes.ts';
 
@@ -126,6 +139,21 @@ const hasHidden = (v: unknown): boolean => typeof v === 'string' && HIDDEN.test(
 const pathUnreadable = (proc: unknown): IndicatorStatus =>
   own(proc, 'pathStatus') === 'needs_admin' ? 'needs_admin' : 'unavailable';
 
+/**
+ * Guard for the schema contract on Process.path: an absolute Win32 path,
+ * drive or UNC. The allowed-path rules are drive-letter rules, so an NT
+ * device path (\Device\HarddiskVolume3\...), a \\?\ or \\.\ prefix or a
+ * relative path cannot be judged and is treated as unreadable, never as
+ * "outside System32".
+ */
+const WIN32_PATH = /^(?:[a-z]:\\|\\\\[^\\?.])/i;
+
+/** Indicator for a path check that could not run. */
+const noPath = (proc: unknown, rawPath: unknown): Indicator =>
+  typeof rawPath === 'string' && rawPath !== ''
+    ? { status: 'unavailable', detail: { reason: 'not_win32_path' } }
+    : { status: pathUnreadable(proc) };
+
 const listStatusAsIndicator = (s: FactStatus): IndicatorStatus => (s === 'needs_admin' ? 'needs_admin' : 'unavailable');
 
 type SigState = 'valid' | 'unsigned' | 'invalid' | 'skipped_system_dir' | 'skipped_budget' | 'unknown_code' | 'no_path' | 'error';
@@ -164,9 +192,19 @@ function lifetimeCpu(proc: unknown, ctx: Ctx): Indicator {
   if (total === null || total < 0) return { status: 'unavailable', detail: { reason: 'no_cpu_time' } };
   if (ctx.collectedAt === null) return { status: 'unavailable', detail: { reason: 'no_collection_time' } };
   if (ctx.threads === null || ctx.threads < 1) return { status: 'unavailable', detail: { reason: 'no_thread_count' } };
+  // Guard for the schema contract on startTime: a zero FILETIME (1601) or a
+  // start after the sample would spread CPU time over centuries, or over a
+  // negative span, and read as a confident "clear".
+  if (start < EARLIEST_PLAUSIBLE_MS || start > ctx.collectedAt) {
+    return { status: 'unavailable', detail: { reason: 'implausible_start_time' } };
+  }
   const lifeSec = (ctx.collectedAt - start) / 1000;
   if (!(lifeSec >= cfg.minLifetimeSeconds)) return { status: 'unavailable', detail: { reason: 'too_young' } };
   const pct = round1((total / 1000 / lifeSec / ctx.threads) * 100);
+  // Guard for the contract on cpu.threads: one process cannot average more
+  // than every logical processor. Above that (with 10% slack for timer
+  // granularity) the thread count or the CPU time is wrong.
+  if (pct > cfg.maxPlausiblePct) return { status: 'unavailable', detail: { reason: 'implausible_average' } };
   const hours = round1(lifeSec / 3600);
   return { status: pct >= cfg.elevatedPct ? 'hit' : 'clear', detail: { pct, hours } };
 }
@@ -176,7 +214,7 @@ export function scoreProcess(proc: unknown, ctx: Ctx): ProcessRisk {
   const rawName = own(proc, 'name');
   const rawPath = own(proc, 'path');
   const name = matchText(rawName);
-  const path = typeof rawPath === 'string' && rawPath !== '' ? matchText(rawPath) : null;
+  const path = typeof rawPath === 'string' && WIN32_PATH.test(rawPath) ? matchText(rawPath) : null;
   const base = baseName(name);
   const description = matchText(own(proc, 'description'));
   const windowed = own(proc, 'hasVisibleWindow') === true;
@@ -197,7 +235,7 @@ export function scoreProcess(proc: unknown, ctx: Ctx): ProcessRisk {
   const allowed = SYSTEM.get(base);
   let masquerade: Indicator;
   if (!allowed) masquerade = { status: 'clear' };
-  else if (path === null) masquerade = { status: pathUnreadable(proc) };
+  else if (path === null) masquerade = noPath(proc, rawPath);
   else if (allowed.some((re) => re.test(path))) masquerade = { status: 'clear' };
   else {
     masquerade = { status: 'hit' };
@@ -211,7 +249,7 @@ export function scoreProcess(proc: unknown, ctx: Ctx): ProcessRisk {
 
   // 4. Running from a temp or otherwise unusual directory.
   let suspiciousPath: Indicator;
-  if (path === null) suspiciousPath = { status: pathUnreadable(proc) };
+  if (path === null) suspiciousPath = noPath(proc, rawPath);
   else {
     const dir = inSuspiciousDir(path);
     suspiciousPath = dir ? { status: 'hit', detail: { dir } } : { status: 'clear' };

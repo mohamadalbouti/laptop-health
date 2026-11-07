@@ -84,9 +84,19 @@ export function toMonths(v: unknown): number | null {
   return y * 12 + (mo - 1);
 }
 
-/** Parse an ISO date-time to epoch ms, or null. */
+/**
+ * ISO 8601 date-time with an explicit zone (schema IsoDateTime). Date.parse
+ * reads a zone-less date-time as LOCAL time, so "2026-01-01T10:00:00"
+ * would mean different instants on different machines.
+ */
+const ZONED_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
+
+/** Engine guard for the schema contract: dates before this are sentinels, not facts. */
+export const EARLIEST_PLAUSIBLE_MS = Date.UTC(1990, 0, 1);
+
+/** Parse a zoned ISO date-time to epoch ms, or null (zone-less input included). */
 export function toEpochMs(v: unknown): number | null {
-  if (typeof v !== 'string' || v.length > 64) return null;
+  if (typeof v !== 'string' || v.length > 64 || !ZONED_DATE_TIME.test(v)) return null;
   const t = Date.parse(v);
   return Number.isFinite(t) ? t : null;
 }

@@ -119,10 +119,29 @@ describe('Field: per-field status, never a blanket rejection', () => {
 // ---------------------------------------------------------------------------
 // The real contract.
 
+/**
+ * Copy of a schema without `pattern`, keeping TypeBox's symbol keys.
+ * Value.Create cannot invent a string that matches a pattern, and the
+ * contract deliberately gives dates no default (a default date would be a
+ * sentinel). The test fills the fields it needs with real values.
+ */
+function withoutPatterns<T>(schema: T): T {
+  if (Array.isArray(schema)) return schema.map(withoutPatterns) as T;
+  if (schema === null || typeof schema !== 'object') return schema;
+  const out: Record<PropertyKey, unknown> = {};
+  for (const k of Reflect.ownKeys(schema)) {
+    if (k === 'pattern') continue;
+    out[k] = withoutPatterns((schema as Record<PropertyKey, unknown>)[k]);
+  }
+  return out as T;
+}
+
 function validSnapshot() {
-  const s = Value.Create(Snapshot);
+  const s = Value.Create(withoutPatterns(Snapshot));
   s.schemaVersion = SCHEMA_VERSION;
   s.collectedAt = '2026-11-07T19:35:00Z';
+  s.system.installDate = { value: '2024-03-01', status: 'ok', source: 'wmi:Win32_OperatingSystem.InstallDate' };
+  s.system.biosReleaseDate = { value: '2023-11-20', status: 'ok', source: 'wmi:Win32_BIOS.ReleaseDate' };
   s.cpu.name = { value: 'AMD Ryzen 7 4700U with Radeon Graphics', status: 'ok', source: 'wmi:Win32_Processor.Name' };
   s.cpu.threads = { value: 8, status: 'ok', source: 'wmi:Win32_Processor.NumberOfLogicalProcessors' };
   s.memory.modules = {

@@ -26,8 +26,17 @@
       "type": "integer"
     },
     "collectedAt": {
-      "description": "ISO 8601 date-time",
-      "type": "string"
+      "default": null,
+      "anyOf": [
+        {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|[+-]\\d{2}:\\d{2})$",
+          "description": "CONTRACT: ISO 8601 date-time WITH a zone (Z or +hh:mm). Engine guard: a date-time without a zone is treated as unreadable.",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "collector": {
       "type": "object",
@@ -54,7 +63,7 @@
         },
         "stageTimings": {
           "x-lh-kind": "list",
-          "description": "Duration of each collection stage.",
+          "description": "Duration of each collection stage in milliseconds, in the order the stages ran.",
           "type": "object",
           "required": [
             "value",
@@ -76,6 +85,7 @@
                     "type": "string"
                   },
                   "ms": {
+                    "minimum": 0,
                     "type": "number"
                   }
                 }
@@ -302,7 +312,8 @@
             "value": {
               "anyOf": [
                 {
-                  "description": "YYYY-MM-DD",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                  "description": "CONTRACT: YYYY-MM-DD. An unknown date is reported as a non-ok status (or null), never as a sentinel such as 1601-01-01 or 1970-01-01. Engine guard: dates before 1990 are ignored.",
                   "type": "string"
                 },
                 {
@@ -621,7 +632,8 @@
             "value": {
               "anyOf": [
                 {
-                  "description": "YYYY-MM-DD",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                  "description": "CONTRACT: YYYY-MM-DD. An unknown date is reported as a non-ok status (or null), never as a sentinel such as 1601-01-01 or 1970-01-01. Engine guard: dates before 1990 are ignored.",
                   "type": "string"
                 },
                 {
@@ -675,6 +687,7 @@
             "value": {
               "anyOf": [
                 {
+                  "minimum": 0,
                   "type": "number"
                 },
                 {
@@ -736,7 +749,7 @@
       "properties": {
         "name": {
           "x-lh-kind": "field",
-          "description": "Processor name exactly as Windows reports it.",
+          "description": "CONTRACT: Win32_Processor.Name exactly as Windows reports it. Not trimmed, not cleaned of (R)/(TM) or \"with Radeon Graphics\": the engine cleans it.",
           "type": "object",
           "required": [
             "value",
@@ -853,6 +866,7 @@
             "value": {
               "anyOf": [
                 {
+                  "minimum": 1,
                   "type": "integer"
                 },
                 {
@@ -896,6 +910,7 @@
         },
         "threads": {
           "x-lh-kind": "field",
+          "description": "CONTRACT: logical processors the OS schedules on, all sockets (Win32_ComputerSystem.NumberOfLogicalProcessors). Engine guard: a lifetime CPU average above 110% is treated as unreadable.",
           "type": "object",
           "required": [
             "value",
@@ -906,6 +921,7 @@
             "value": {
               "anyOf": [
                 {
+                  "minimum": 1,
                   "type": "integer"
                 },
                 {
@@ -1214,6 +1230,7 @@
         },
         "virtualizationFirmwareEnabled": {
           "x-lh-kind": "field",
+          "description": "CONTRACT: Win32_Processor.VirtualizationFirmwareEnabled exactly as reported, not corrected for a running hypervisor.",
           "type": "object",
           "required": [
             "value",
@@ -1267,6 +1284,7 @@
         },
         "hypervisorPresent": {
           "x-lh-kind": "field",
+          "description": "Win32_ComputerSystem.HypervisorPresent.",
           "type": "object",
           "required": [
             "value",
@@ -1334,6 +1352,7 @@
       "properties": {
         "totalVisibleBytes": {
           "x-lh-kind": "field",
+          "description": "Bytes (Win32_OperatingSystem reports KB; the collector converts).",
           "type": "object",
           "required": [
             "value",
@@ -1344,6 +1363,7 @@
             "value": {
               "anyOf": [
                 {
+                  "minimum": 0,
                   "type": "number"
                 },
                 {
@@ -1387,6 +1407,7 @@
         },
         "availableBytes": {
           "x-lh-kind": "field",
+          "description": "Bytes.",
           "type": "object",
           "required": [
             "value",
@@ -1397,6 +1418,7 @@
             "value": {
               "anyOf": [
                 {
+                  "minimum": 0,
                   "type": "number"
                 },
                 {
@@ -1548,6 +1570,7 @@
         },
         "modules": {
           "x-lh-kind": "list",
+          "description": "CONTRACT: one item per Win32_PhysicalMemory instance, soldered banks included. ok with an empty list means Windows reported none; the engine then treats soldering as unknown, not as soldered.",
           "type": "object",
           "required": [
             "value",
@@ -1598,6 +1621,7 @@
                     "default": null,
                     "anyOf": [
                       {
+                        "minimum": 0,
                         "type": "number"
                       },
                       {
@@ -1815,6 +1839,7 @@
     },
     "gpus": {
       "x-lh-kind": "list",
+      "description": "CONTRACT: every adapter DXGI enumerates, Microsoft Basic Display included (the engine ignores it by name).",
       "type": "object",
       "required": [
         "value",
@@ -1858,6 +1883,7 @@
                 "default": null,
                 "anyOf": [
                   {
+                    "minimum": 0,
                     "type": "number"
                   },
                   {
@@ -1869,6 +1895,7 @@
                 "default": null,
                 "anyOf": [
                   {
+                    "minimum": 0,
                     "type": "number"
                   },
                   {
@@ -1880,6 +1907,7 @@
                 "default": null,
                 "anyOf": [
                   {
+                    "minimum": 0,
                     "type": "number"
                   },
                   {
@@ -1902,7 +1930,8 @@
                 "default": null,
                 "anyOf": [
                   {
-                    "description": "YYYY-MM-DD",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                    "description": "CONTRACT: YYYY-MM-DD. An unknown date is reported as a non-ok status (or null), never as a sentinel such as 1601-01-01 or 1970-01-01. Engine guard: dates before 1990 are ignored.",
                     "type": "string"
                   },
                   {
@@ -1979,6 +2008,7 @@
     },
     "computeAccelerators": {
       "x-lh-kind": "list",
+      "description": "CONTRACT: only PnP devices whose device class is ComputeAccelerator (ClassGuid {F01A9D53-3FF6-48D2-9F97-C8A7004BE10C}), selected by class, never by matching names. ok with an empty list means none present.",
       "type": "object",
       "required": [
         "value",
@@ -2270,6 +2300,7 @@
                 "default": null,
                 "anyOf": [
                   {
+                    "minimum": 0,
                     "type": "number"
                   },
                   {
@@ -2540,6 +2571,7 @@
     },
     "volumes": {
       "x-lh-kind": "list",
+      "description": "CONTRACT: local fixed volumes only (Win32_Volume DriveType 3); no removable, network or optical drives. The engine flags any listed volume at or above 85% used.",
       "type": "object",
       "required": [
         "value",
@@ -2589,6 +2621,7 @@
                 "default": null,
                 "anyOf": [
                   {
+                    "minimum": 0,
                     "type": "number"
                   },
                   {
@@ -2600,6 +2633,7 @@
                 "default": null,
                 "anyOf": [
                   {
+                    "minimum": 0,
                     "type": "number"
                   },
                   {
@@ -2867,7 +2901,7 @@
         },
         "designCapacityMWh": {
           "x-lh-kind": "field",
-          "description": "powercfg /batteryreport",
+          "description": "mWh, from powercfg /batteryreport. Same unit as fullChargeCapacityMWh: the engine divides one by the other.",
           "type": "object",
           "required": [
             "value",
@@ -2878,6 +2912,7 @@
             "value": {
               "anyOf": [
                 {
+                  "minimum": 0,
                   "type": "number"
                 },
                 {
@@ -2921,7 +2956,7 @@
         },
         "fullChargeCapacityMWh": {
           "x-lh-kind": "field",
-          "description": "powercfg /batteryreport",
+          "description": "mWh, from powercfg /batteryreport.",
           "type": "object",
           "required": [
             "value",
@@ -2932,6 +2967,7 @@
             "value": {
               "anyOf": [
                 {
+                  "minimum": 0,
                   "type": "number"
                 },
                 {
@@ -3050,6 +3086,7 @@
             "value": {
               "anyOf": [
                 {
+                  "minimum": 0,
                   "type": "number"
                 },
                 {
@@ -3123,6 +3160,7 @@
                 ],
                 "properties": {
                   "pid": {
+                    "minimum": 0,
                     "type": "integer"
                   },
                   "parentPid": {
@@ -3143,6 +3181,8 @@
                     "default": null,
                     "anyOf": [
                       {
+                        "pattern": "^(?:[A-Za-z]:\\\\|\\\\\\\\[^\\\\?.])",
+                        "description": "CONTRACT: absolute Win32 path, drive (C:\\...) or UNC (\\\\server\\share\\...), as QueryFullProcessImageNameW returns with dwFlags = 0. Long (not 8.3) names. Never an NT device path (\\Device\\...) and never the \\\\?\\ or \\\\.\\ prefix. Engine guard: any other shape is treated as an unreadable path.",
                         "type": "string"
                       },
                       {
@@ -3193,6 +3233,7 @@
                     "default": null,
                     "anyOf": [
                       {
+                        "minimum": 0,
                         "type": "number"
                       },
                       {
@@ -3204,6 +3245,7 @@
                     "default": null,
                     "anyOf": [
                       {
+                        "minimum": 0,
                         "type": "number"
                       },
                       {
@@ -3215,6 +3257,7 @@
                     "default": null,
                     "anyOf": [
                       {
+                        "minimum": 0,
                         "type": "number"
                       },
                       {
@@ -3226,6 +3269,7 @@
                     "default": null,
                     "anyOf": [
                       {
+                        "minimum": 0,
                         "type": "number"
                       },
                       {
@@ -3237,7 +3281,8 @@
                     "default": null,
                     "anyOf": [
                       {
-                        "description": "ISO 8601 date-time",
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|[+-]\\d{2}:\\d{2})$",
+                        "description": "CONTRACT: ISO 8601 date-time WITH a zone (Z or +hh:mm). Engine guard: a date-time without a zone is treated as unreadable.",
                         "type": "string"
                       },
                       {
@@ -3330,7 +3375,7 @@
         },
         "gpuEngineUsage": {
           "x-lh-kind": "list",
-          "description": "PDH \\GPU Engine(*)\\Utilization Percentage, summed per pid.",
+          "description": "CONTRACT: PDH \\GPU Engine(*)\\Utilization Percentage summed over every engine instance of the pid, not capped at 100. One item per pid is preferred; the engine sums duplicates.",
           "type": "object",
           "required": [
             "value",
@@ -3349,9 +3394,11 @@
                 ],
                 "properties": {
                   "pid": {
+                    "minimum": 0,
                     "type": "integer"
                   },
                   "utilizationPct": {
+                    "minimum": 0,
                     "type": "number"
                   }
                 }
@@ -3390,7 +3437,7 @@
         },
         "tcpConnections": {
           "x-lh-kind": "list",
-          "description": "GetExtendedTcpTable",
+          "description": "CONTRACT: GetExtendedTcpTable with TCP_TABLE_OWNER_PID_ALL, IPv4 and IPv6, all states (the engine filters). Ports in host byte order.",
           "type": "object",
           "required": [
             "value",
@@ -3412,18 +3459,27 @@
                 ],
                 "properties": {
                   "pid": {
+                    "minimum": 0,
                     "type": "integer"
                   },
                   "remoteAddress": {
                     "type": "string"
                   },
                   "remotePort": {
+                    "minimum": 0,
+                    "maximum": 65535,
+                    "description": "CONTRACT: host byte order (the collector applies ntohs to the MIB_TCPROW values).",
                     "type": "integer"
                   },
                   "localPort": {
+                    "minimum": 0,
+                    "maximum": 65535,
+                    "description": "CONTRACT: host byte order (the collector applies ntohs to the MIB_TCPROW values).",
                     "type": "integer"
                   },
                   "state": {
+                    "minimum": 1,
+                    "maximum": 12,
                     "type": "integer"
                   }
                 }
@@ -3563,6 +3619,7 @@
         },
         "scheduledTasks": {
           "x-lh-kind": "list",
+          "description": "CONTRACT: every scheduled task, including those under \\Microsoft\\. The collector does not filter by path or author.",
           "type": "object",
           "required": [
             "value",
@@ -3611,7 +3668,8 @@
                     "default": null,
                     "anyOf": [
                       {
-                        "description": "ISO 8601 date-time",
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|[+-]\\d{2}:\\d{2})$",
+                        "description": "CONTRACT: ISO 8601 date-time WITH a zone (Z or +hh:mm). Engine guard: a date-time without a zone is treated as unreadable.",
                         "type": "string"
                       },
                       {

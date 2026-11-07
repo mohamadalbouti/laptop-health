@@ -12,6 +12,17 @@
 //   name, no serial numbers.
 // - Bump SCHEMA_VERSION on any breaking change; the engine degrades
 //   gracefully for older and newer versions.
+//
+// COLLECTOR CONTRACT. A description that starts with "CONTRACT:" states
+// behaviour the engine relies on and the collector must provide. The
+// collector will be written later, without the context in which the engine
+// was written, so each such assumption lives here, next to its field, and
+// never only in engine code. Where JSON Schema can enforce the rule
+// (format, range, path shape) it does: a violating value then becomes
+// parse_failed or a normalizer repair, visible in Diagnostics, instead of
+// silently skewing a verdict. A rule the schema cannot enforce is also
+// guarded in the engine, and the description names the guard.
+// The full list, with the reason for each, is in the ADR 0004 addendum.
 
 import { Type, type Static } from '@sinclair/typebox';
 import { Field, List, ListField, Maybe } from './field.ts';
@@ -26,8 +37,45 @@ const Str = Type.String();
 const Num = Type.Number();
 const Int = Type.Integer();
 const Bool = Type.Boolean();
-const IsoDate = Type.String({ description: 'YYYY-MM-DD' });
-const IsoDateTime = Type.String({ description: 'ISO 8601 date-time' });
+const NonNeg = Type.Number({ minimum: 0 });
+
+// Why: the engine compares dates (platform age, process lifetime). A
+// sentinel such as 1601-01-01 (zero FILETIME) or 1970-01-01 looks like a
+// real, very old date and produces a confident wrong answer.
+const IsoDate = Type.String({
+  pattern: String.raw`^\d{4}-\d{2}-\d{2}$`,
+  description:
+    'CONTRACT: YYYY-MM-DD. An unknown date is reported as a non-ok status (or null), never as a sentinel such as 1601-01-01 or 1970-01-01. Engine guard: dates before 1990 are ignored.',
+});
+
+// Why: Date.parse reads a zone-less date-time as LOCAL time. Process
+// lifetimes would then shift by the UTC offset of whichever machine runs
+// the engine, and a process started minutes ago could look hours old.
+const IsoDateTime = Type.String({
+  pattern: String.raw`^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$`,
+  description:
+    'CONTRACT: ISO 8601 date-time WITH a zone (Z or +hh:mm). Engine guard: a date-time without a zone is treated as unreadable.',
+});
+
+// Why: GetExtendedTcpTable stores ports in network byte order in the low
+// 16 bits of a DWORD. Without ntohs, pool port 3333 arrives as 1293 and the
+// pool-port indicator silently never fires. A range check cannot catch
+// that (1293 is a valid port), so it is spelled out here.
+const Port = Type.Integer({
+  minimum: 0,
+  maximum: 65535,
+  description: 'CONTRACT: host byte order (the collector applies ntohs to the MIB_TCPROW values).',
+});
+
+// Why: the engine's allowed-path rules for system processes are written
+// for drive-letter paths (c:\windows\system32\svchost.exe). An NT device
+// path (\Device\HarddiskVolume3\Windows\...) would make every svchost.exe
+// look like a masquerade, and a relative or short path cannot be judged.
+const Win32Path = Type.String({
+  pattern: String.raw`^(?:[A-Za-z]:\\|\\\\[^\\?.])`,
+  description:
+    'CONTRACT: absolute Win32 path, drive (C:\\...) or UNC (\\\\server\\share\\...), as QueryFullProcessImageNameW returns with dwFlags = 0. Long (not 8.3) names. Never an NT device path (\\Device\\...) and never the \\\\?\\ or \\\\.\\ prefix. Engine guard: any other shape is treated as an unreadable path.',
+});
 
 // ---------------------------------------------------------------------------
 
@@ -37,7 +85,10 @@ export const CollectorInfo = Type.Object({
   platform: Type.Literal('windows'),
   /** True if the process that collected this snapshot ran elevated. */
   elevated: Bool,
-  stageTimings: ListField(Type.Object({ stage: Str, ms: Num }), 'Duration of each collection stage.'),
+  stageTimings: ListField(
+    Type.Object({ stage: Str, ms: NonNeg }),
+    'Duration of each collection stage in milliseconds, in the order the stages ran.',
+  ),
 });
 
 export const System = Type.Object({
@@ -51,43 +102,70 @@ export const System = Type.Object({
   biosVendor: Field(Str),
   biosVersion: Field(Str),
   biosReleaseDate: Field(IsoDate),
-  uptimeHours: Field(Num),
+  uptimeHours: Field(NonNeg),
 });
 
 export const Cpu = Type.Object({
-  name: Field(Str, 'Processor name exactly as Windows reports it.'),
+  // Why: the CPU database patterns (src/data/cpus.json) are written against
+  // the raw Windows string; the engine does its own cleaning.
+  name: Field(
+    Str,
+    'CONTRACT: Win32_Processor.Name exactly as Windows reports it. Not trimmed, not cleaned of (R)/(TM) or "with Radeon Graphics": the engine cleans it.',
+  ),
   manufacturer: Field(Str),
-  cores: Field(Int),
-  threads: Field(Int),
+  cores: Field(Type.Integer({ minimum: 1 })),
+  // Why: lifetime CPU % = CPU time / lifetime / threads. A per-socket or
+  // physical-core count inflates every process's average.
+  threads: Field(
+    Type.Integer({ minimum: 1 }),
+    'CONTRACT: logical processors the OS schedules on, all sockets (Win32_ComputerSystem.NumberOfLogicalProcessors). Engine guard: a lifetime CPU average above 110% is treated as unreadable.',
+  ),
   maxClockMHz: Field(Int),
   currentClockMHz: Field(Int),
   l2CacheKB: Field(Int),
   l3CacheKB: Field(Int),
   loadPct: Field(Num),
-  virtualizationFirmwareEnabled: Field(Bool),
-  hypervisorPresent: Field(Bool),
+  // Why: Windows reports false while a hypervisor (Hyper-V, WSL2, VBS) owns
+  // VT-x. The engine reads "available" as firmware OR hypervisorPresent; if
+  // the collector "fixed" this field the logic would double-count.
+  virtualizationFirmwareEnabled: Field(
+    Bool,
+    'CONTRACT: Win32_Processor.VirtualizationFirmwareEnabled exactly as reported, not corrected for a running hypervisor.',
+  ),
+  hypervisorPresent: Field(Bool, 'Win32_ComputerSystem.HypervisorPresent.'),
 });
 
 export const MemoryModule = Type.Object({
   slot: Maybe(Str),
   bank: Maybe(Str),
-  capacityBytes: Maybe(Num),
+  /** Bytes. The engine sums module capacities to get installed RAM. */
+  capacityBytes: Maybe(NonNeg),
   speedMTs: Maybe(Int),
   configuredSpeedMTs: Maybe(Int),
   /** Raw SMBIOS memory type code (e.g. 26 = DDR4, 30 = LPDDR4X). */
   smbiosMemoryType: Maybe(Int),
-  /** Raw Win32_PhysicalMemory.FormFactor code. */
+  /**
+   * CONTRACT: raw Win32_PhysicalMemory.FormFactor, null or 0 when unknown,
+   * never guessed. Why: the engine reads 8 (DIMM) and 12 (SODIMM) as
+   * socketed and decides whether to offer a RAM upgrade from it.
+   */
   formFactor: Maybe(Int),
   manufacturer: Maybe(Str),
   partNumber: Maybe(Str),
 });
 
 export const Memory = Type.Object({
-  totalVisibleBytes: Field(Num),
-  availableBytes: Field(Num),
+  totalVisibleBytes: Field(NonNeg, 'Bytes (Win32_OperatingSystem reports KB; the collector converts).'),
+  availableBytes: Field(NonNeg, 'Bytes.'),
   arraySlots: Field(Int, 'Win32_PhysicalMemoryArray.MemoryDevices'),
   arrayMaxCapacityKB: Field(Num, 'Win32_PhysicalMemoryArray.MaxCapacityEx'),
-  modules: ListField(MemoryModule),
+  // Why: installed RAM is the sum of these. A missing soldered bank makes
+  // the engine under-count RAM; it then prefers totalVisibleBytes only when
+  // a module has no capacity.
+  modules: ListField(
+    MemoryModule,
+    'CONTRACT: one item per Win32_PhysicalMemory instance, soldered banks included. ok with an empty list means Windows reported none; the engine then treats soldering as unknown, not as soldered.',
+  ),
   pagefileAllocatedMB: Field(Num),
   pagefileCurrentUsageMB: Field(Num),
 });
@@ -96,12 +174,17 @@ export const Gpu = Type.Object({
   name: Str,
   /** PCI vendor id, e.g. 0x10DE NVIDIA, 0x1002 AMD, 0x8086 Intel. */
   vendorId: Maybe(Int),
-  /** DXGI_ADAPTER_DESC.DedicatedVideoMemory. */
-  dedicatedVideoMemoryBytes: Maybe(Num),
+  /**
+   * CONTRACT: DXGI_ADAPTER_DESC.DedicatedVideoMemory in bytes, null when not
+   * read (never 0 for "unknown"). Why: integrated adapters report a BIOS
+   * carve-out here, so the engine classifies by name and vendor first and
+   * uses this only as a last resort (>= 2 GiB = discrete).
+   */
+  dedicatedVideoMemoryBytes: Maybe(NonNeg),
   /** DXGI_ADAPTER_DESC.SharedSystemMemory. */
-  sharedSystemMemoryBytes: Maybe(Num),
+  sharedSystemMemoryBytes: Maybe(NonNeg),
   /** Registry HardwareInformation.qwMemorySize. */
-  registryMemoryBytes: Maybe(Num),
+  registryMemoryBytes: Maybe(NonNeg),
   driverVersion: Maybe(Str),
   driverDate: Maybe(IsoDate),
   horizontalResolution: Maybe(Int),
@@ -110,7 +193,6 @@ export const Gpu = Type.Object({
 });
 
 export const ComputeAccelerator = Type.Object({
-  /** PnP devices in the "ComputeAccelerator" class (NPUs). */
   name: Str,
   manufacturer: Maybe(Str),
 });
@@ -125,9 +207,14 @@ export const Disk = Type.Object({
   friendlyName: Maybe(Str),
   /** Raw MSFT_PhysicalDisk.MediaType (3 HDD, 4 SSD, 5 SCM, 0 unspecified). */
   mediaType: Maybe(Int),
-  /** Raw MSFT_PhysicalDisk.BusType (e.g. 17 NVMe, 11 SATA, 7 USB). */
+  /**
+   * CONTRACT: raw MSFT_PhysicalDisk.BusType, not interpreted: 17 NVMe,
+   * 11 SATA, 7 USB, 12 SD, 13 MMC. Why: eMMC storage usually also reports
+   * MediaType 4 ("SSD"); the engine tells eMMC from a real SSD by BusType
+   * 12/13 alone, and skips USB (7) as external. Do not map eMMC to SSD.
+   */
   busType: Maybe(Int),
-  sizeBytes: Maybe(Num),
+  sizeBytes: Maybe(NonNeg),
   /** Raw MSFT_PhysicalDisk.HealthStatus (0 healthy, 1 warning, 2 unhealthy). */
   healthStatus: Maybe(Int),
   wearPct: elevated(Type.Optional(Field(Num))),
@@ -140,8 +227,8 @@ export const Volume = Type.Object({
   deviceId: Str,
   label: Maybe(Str),
   fileSystem: Maybe(Str),
-  sizeBytes: Maybe(Num),
-  freeBytes: Maybe(Num),
+  sizeBytes: Maybe(NonNeg),
+  freeBytes: Maybe(NonNeg),
 });
 
 export const Battery = Type.Object({
@@ -150,32 +237,53 @@ export const Battery = Type.Object({
   chargePct: Field(Num),
   /** Raw Win32_Battery.BatteryStatus code. */
   statusCode: Field(Int),
-  designCapacityMWh: Field(Num, 'powercfg /batteryreport'),
-  fullChargeCapacityMWh: Field(Num, 'powercfg /batteryreport'),
+  designCapacityMWh: Field(NonNeg, 'mWh, from powercfg /batteryreport. Same unit as fullChargeCapacityMWh: the engine divides one by the other.'),
+  fullChargeCapacityMWh: Field(NonNeg, 'mWh, from powercfg /batteryreport.'),
   cycleCount: Field(Int, 'powercfg /batteryreport'),
 });
 
 export const Process = Type.Object({
-  pid: Int,
+  /** PIDs 0 (Idle) and 4 (System) may be included; the engine skips them. */
+  pid: Type.Integer({ minimum: 0 }),
   parentPid: Maybe(Int),
+  /**
+   * CONTRACT: the image file name as the OS reports it (e.g. "svchost.exe"),
+   * raw. Why: the engine reports bidi and invisible characters in the name
+   * as an indicator; a collector that strips them hides exactly that.
+   */
   name: Str,
-  /** Null when the path cannot be read at this privilege level. */
-  path: Maybe(Str),
+  /** Null when the path cannot be read; pathStatus then says why. */
+  path: Maybe(Win32Path),
   pathStatus: Type.Union([Type.Literal('ok'), Type.Literal('needs_admin'), Type.Literal('unavailable')], {
     default: 'unavailable',
   }),
   company: Maybe(Str),
   description: Maybe(Str),
-  workingSetBytes: Maybe(Num),
+  workingSetBytes: Maybe(NonNeg),
   /** CPU time consumed during the sample window. */
-  cpuTimeDeltaMs: Maybe(Num),
-  ioBytesDelta: Maybe(Num),
-  /** Total CPU time since the process started (GetProcessTimes). */
-  cpuTimeTotalMs: Maybe(Num),
-  /** Null when the start time cannot be read; lifetime CPU is then unavailable. */
+  cpuTimeDeltaMs: Maybe(NonNeg),
+  ioBytesDelta: Maybe(NonNeg),
+  /**
+   * CONTRACT: kernel + user time of all threads over the whole process
+   * lifetime, in ms (GetProcessTimes). Why: the engine divides it by the
+   * lifetime and by cpu.threads to get the lifetime average.
+   */
+  cpuTimeTotalMs: Maybe(NonNeg),
+  /**
+   * CONTRACT: creation time from GetProcessTimes, on the same clock as
+   * collectedAt, with a zone; null when it cannot be read. Never a zero
+   * FILETIME (1601-01-01): divided over four centuries, any miner's CPU
+   * time averages to 0% and the indicator reads "clear". Engine guard: a
+   * start before 1990 or after collectedAt makes lifetime CPU unavailable.
+   */
   startTime: Maybe(IsoDateTime),
+  /** CONTRACT: true if the process owns at least one visible top-level window. Used by the GPU-without-window indicator. */
   hasVisibleWindow: Type.Boolean({ default: false }),
   signature: Type.Object({
+    /**
+     * CONTRACT: "skipped_system_dir" only for files under %SystemRoot%;
+     * the engine counts it as clear.
+     */
     check: Type.Union(
       [
         Type.Literal('checked'),
@@ -186,28 +294,35 @@ export const Process = Type.Object({
       ],
       { default: 'no_path' },
     ),
-    /** Raw WinVerifyTrust HRESULT when checked (0 = trusted). */
+    /**
+     * Raw WinVerifyTrust HRESULT when checked (0 = trusted). Signed 32-bit
+     * (0x800B0100 = -2146762496); the unsigned form is accepted too, the
+     * engine normalizes both.
+     */
     trustResult: Maybe(Int),
   }),
 });
 
 export const Sample = Type.Object({
-  durationMs: Field(Num),
+  durationMs: Field(NonNeg),
   processes: ListField(Process),
+  // Why: the GPU-without-window indicator compares this to a threshold
+  // (src/data/mining-indicators.json gpuNoWindowPct). One engine instance
+  // alone understates a miner that loads several engines.
   gpuEngineUsage: ListField(
-    Type.Object({ pid: Int, utilizationPct: Num }),
-    'PDH \\GPU Engine(*)\\Utilization Percentage, summed per pid.',
+    Type.Object({ pid: Type.Integer({ minimum: 0 }), utilizationPct: NonNeg }),
+    'CONTRACT: PDH \\GPU Engine(*)\\Utilization Percentage summed over every engine instance of the pid, not capped at 100. One item per pid is preferred; the engine sums duplicates.',
   ),
   tcpConnections: ListField(
     Type.Object({
-      pid: Int,
+      pid: Type.Integer({ minimum: 0 }),
       remoteAddress: Str,
-      remotePort: Int,
-      localPort: Int,
-      /** Raw MIB_TCP_STATE (5 = ESTABLISHED). */
-      state: Int,
+      remotePort: Port,
+      localPort: Port,
+      /** Raw MIB_TCP_STATE 1-12 (5 = ESTABLISHED). The engine filters on 5 itself. */
+      state: Type.Integer({ minimum: 1, maximum: 12 }),
     }),
-    'GetExtendedTcpTable',
+    'CONTRACT: GetExtendedTcpTable with TCP_TABLE_OWNER_PID_ALL, IPv4 and IPv6, all states (the engine filters). Ports in host byte order.',
   ),
 });
 
@@ -215,14 +330,18 @@ export const Autostart = Type.Object({
   startupEntries: ListField(
     Type.Object({ name: Str, command: Maybe(Str), location: Maybe(Str), user: Maybe(Str) }),
   ),
+  // Why: the task path is chosen by whoever created the task. v3 skipped
+  // \Microsoft\ and so hid any miner that registered itself there.
   scheduledTasks: ListField(
     Type.Object({
       path: Str,
       name: Str,
       state: Maybe(Str),
+      /** One string per exec action: Execute and Arguments joined by one space. */
       actions: List(Str),
       lastRunTime: Maybe(IsoDateTime),
     }),
+    'CONTRACT: every scheduled task, including those under \\Microsoft\\. The collector does not filter by path or author.',
   ),
   services: ListField(
     Type.Object({
@@ -243,16 +362,32 @@ export const Perf = Type.Object({
 export const Snapshot = Type.Object(
   {
     schemaVersion: Type.Integer({ minimum: 1 }),
-    collectedAt: IsoDateTime,
+    /**
+     * CONTRACT: when the process sample ended, same clock as startTime.
+     * The collector always sends it. Why: the engine never reads the clock;
+     * this is its only "now" for platform age and process lifetimes.
+     * Nullable only so that a normalized snapshot stays complete when the
+     * input lacked it or sent a malformed value (no invented date); ages
+     * and lifetimes are then unavailable.
+     */
+    collectedAt: Maybe(IsoDateTime),
     collector: CollectorInfo,
     system: System,
     cpu: Cpu,
     memory: Memory,
-    gpus: ListField(Gpu),
-    computeAccelerators: ListField(ComputeAccelerator),
+    gpus: ListField(Gpu, 'CONTRACT: every adapter DXGI enumerates, Microsoft Basic Display included (the engine ignores it by name).'),
+    // Why: the engine counts every item as an NPU, with no name filter. v3
+    // matched "NPU" in all PnP device names and counted "USB Input Device".
+    computeAccelerators: ListField(
+      ComputeAccelerator,
+      'CONTRACT: only PnP devices whose device class is ComputeAccelerator (ClassGuid {F01A9D53-3FF6-48D2-9F97-C8A7004BE10C}), selected by class, never by matching names. ok with an empty list means none present.',
+    ),
     tpm: Tpm,
     disks: ListField(Disk),
-    volumes: ListField(Volume),
+    volumes: ListField(
+      Volume,
+      'CONTRACT: local fixed volumes only (Win32_Volume DriveType 3); no removable, network or optical drives. The engine flags any listed volume at or above 85% used.',
+    ),
     battery: Battery,
     sample: Sample,
     autostart: Autostart,

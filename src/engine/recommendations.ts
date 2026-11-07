@@ -81,6 +81,7 @@ function insideUpgrades(f: HardwareFacts, profileKey: string, aiKey: string): Ms
 
   if (f.storage.status === 'ok') {
     if (f.storage.value.hasHdd) out.push(msg('reco.inside.storage_hdd_to_ssd'));
+    else if (f.storage.value.hasEmmc && !f.storage.value.hasSsd) out.push(msg('reco.inside.storage_emmc'));
     else if (!f.storage.value.hasNvme) out.push(msg('reco.inside.storage_sata_to_nvme'));
   }
   if (f.lowSpaceVolumes.status === 'ok' && f.lowSpaceVolumes.value.length > 0) {

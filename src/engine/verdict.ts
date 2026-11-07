@@ -129,7 +129,7 @@ export function verdict(f: HardwareFacts, profileKey: string, aiKey: string): Ve
       const s = f.storage.value;
       const l: Level = s.hasSsd && !s.hasHdd ? (s.hasNvme ? 2 : 1) : s.hasSsd ? 1 : 0;
       rows.push({ key: 'storage_type', status: 'ok', level: l, have: { kind: s.best, hdd: s.hasHdd ? 1 : 0 }, need: { fast: needs.fastStorage ? 1 : 0 } });
-      if (l === 0) issues.push(msg('verdict.issue.storage_hdd'));
+      if (l === 0) issues.push(msg(s.hasEmmc && !s.hasHdd ? 'verdict.issue.storage_emmc' : 'verdict.issue.storage_hdd'));
       if (s.largestGB !== null) {
         const size = judge(s.largestGB, needs.storageFloorGB / 2, needs.storageFloorGB);
         rows.push({ key: 'storage_size', status: 'ok', level: size, have: { gb: s.largestGB }, need: { gb: needs.storageFloorGB } });

@@ -39,7 +39,7 @@
     "unsigned": ["0x800B0100"],
     "invalid": ["0x80096010", "0x80096004", "0x800B0111", "0x800B010C", "0x800B0109", "0x800B010A"]
   },
-  "lifetimeCpu": { "minLifetimeSeconds": 60, "elevatedPct": 25, "highPct": 50 },
+  "lifetimeCpu": { "minLifetimeSeconds": 60, "elevatedPct": 25, "highPct": 50, "maxPlausiblePct": 110 },
   "gpuNoWindowPct": 50,
   "weights": {
     "minerName": 60,

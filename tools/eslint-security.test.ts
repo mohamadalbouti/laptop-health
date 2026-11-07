@@ -2,9 +2,17 @@
 // eslint.config.js, this test fails before the weakened config can merge.
 
 import { ESLint } from 'eslint';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 
 const eslint = new ESLint({ cwd: process.cwd() });
+
+// The first lintText call builds the type-aware TypeScript program, which
+// takes several seconds on a cold, loaded machine and used to time out the
+// first case. Warm it once here, with a generous limit, so every case below
+// measures only the rule check.
+beforeAll(async () => {
+  await eslint.lintText('export {};\n', { filePath: 'src/ui/probe.tsx' });
+}, 60_000);
 
 async function ruleIdsFor(code: string, filePath = 'src/ui/probe.tsx'): Promise<string[]> {
   const [result] = await eslint.lintText(code, { filePath });
