@@ -18,6 +18,16 @@ const IPV4 =
 const IPV6 =
   /(?<![0-9a-f:])(?:(?:[0-9a-f]{1,4}:){7}[0-9a-f]{1,4}|(?:[0-9a-f]{1,4}:){0,6}:(?::?[0-9a-f]{1,4}){1,7}|::1?)(?![0-9a-f:])/gi;
 
+/**
+ * The ONLY addresses a fixture may contain: the ranges reserved for
+ * documentation. RFC 5737: 192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24.
+ * RFC 3849: 2001:db8::/32. No other exception — not even 0.0.0.0 or
+ * loopback — because a broad allowance would pass the first real address
+ * that arrives from a real machine.
+ */
+const DOCUMENTATION_IPV4 = /^(?:192\.0\.2|198\.51\.100|203\.0\.113)\.\d{1,3}$/;
+const DOCUMENTATION_IPV6 = /^2001:0{0,4}db8(?::|$)/i;
+
 /** Keys whose values identify a device or a person. */
 const DEVICE_KEYS = /^(computer|computerName|hostname|hostName|deviceName|machineName)$/;
 const SERIAL_KEYS = /serial/i;
@@ -32,8 +42,12 @@ export interface Leak {
 export function findTextLeaks(text: string): Leak[] {
   const leaks: Leak[] = [];
   for (const m of text.matchAll(USER_PATH)) leaks.push({ kind: 'user-path', detail: m[0] });
-  for (const m of text.matchAll(IPV4)) leaks.push({ kind: 'ipv4', detail: m[0] });
-  for (const m of text.matchAll(IPV6)) leaks.push({ kind: 'ipv6', detail: m[0] });
+  for (const m of text.matchAll(IPV4)) {
+    if (!DOCUMENTATION_IPV4.test(m[0])) leaks.push({ kind: 'ipv4', detail: m[0] });
+  }
+  for (const m of text.matchAll(IPV6)) {
+    if (!DOCUMENTATION_IPV6.test(m[0])) leaks.push({ kind: 'ipv6', detail: m[0] });
+  }
 
   // The identity of whoever runs the check: catches a real fixture taken
   // from this very machine even if it slipped past the patterns above.

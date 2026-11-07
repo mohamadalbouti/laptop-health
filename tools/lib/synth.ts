@@ -1,0 +1,406 @@
+// Synthetic fixtures (ADR 0006). Every value here is invented; nothing is
+// copied from a real machine except where `realHardware` is passed in,
+// which must come from the sanitizer.
+//
+// Raw codes used below (the engine maps them via src/data):
+//   SMBIOSMemoryType 24 DDR3, 26 DDR4, 30 LPDDR4 (LPDDR4X reports as 30),
+//                    34 DDR5, 35 LPDDR5
+//   FormFactor 12 SODIMM, 1 Other (typical for soldered LPDDR)
+//   MSFT_PhysicalDisk MediaType 3 HDD, 4 SSD; BusType 11 SATA, 17 NVMe
+//   WinVerifyTrust 0 trusted, -2146762496 (0x800B0100) TRUST_E_NOSIGNATURE
+
+import { SCHEMA_VERSION, type Snapshot } from '../../schema/src/snapshot.ts';
+import type { FieldStatus } from '../../schema/src/field.ts';
+import { CH } from '../../tests/helpers/chars.ts';
+
+type Proc = Snapshot['sample']['processes']['value'][number];
+type Tcp = Snapshot['sample']['tcpConnections']['value'][number];
+type Module = Snapshot['memory']['modules']['value'][number];
+type Gpu = Snapshot['gpus']['value'][number];
+type Disk = Snapshot['disks']['value'][number];
+
+export const COLLECTED_AT = '2026-06-01T12:00:00Z';
+const SRC = 'synthetic';
+const GiB = 1024 ** 3;
+export const TRUST_E_NOSIGNATURE = -2146762496;
+
+const ok = <T>(value: T, source = SRC) => ({ value, status: 'ok' as FieldStatus, source });
+const na = (source = 'elevated_helper') => ({ value: null, status: 'needs_admin' as FieldStatus, source });
+const un = (source = SRC) => ({ value: null, status: 'unavailable' as FieldStatus, source });
+const list = <T>(value: T[], source = SRC) => ({ value, status: 'ok' as FieldStatus, source });
+
+const hoursBefore = (iso: string, h: number) => new Date(Date.parse(iso) - h * 3_600_000).toISOString();
+
+export interface HardwareSpec {
+  cpuName: string;
+  cpuManufacturer: string;
+  cores: number;
+  threads: number;
+  maxClockMHz: number;
+  model: string;
+  biosDate: string;
+  installDate: string;
+  memoryGB: number;
+  modules: Module[];
+  slots: number;
+  gpus: Gpu[];
+  npu?: string;
+  disk: { mediaType: number; busType: number; sizeGB: number };
+  /** Present only in fixtures collected with the elevated helper. */
+  elevated?: { tpm: boolean; tpmVersion?: string; wearPct: number; powerOnHours: number };
+  battery: { designMWh: number; fullMWh: number; cycles: number } | null;
+}
+
+export const module = (sizeGB: number, smbiosMemoryType: number, speed: number, formFactor = 12, slot = 'DIMM 0'): Module => ({
+  slot,
+  bank: 'BANK 0',
+  capacityBytes: sizeGB * GiB,
+  speedMTs: speed,
+  configuredSpeedMTs: speed,
+  smbiosMemoryType,
+  formFactor,
+  manufacturer: 'Synthetic',
+  partNumber: 'SYN-MEM',
+});
+
+export const gpu = (name: string, vendorId: number, dedicatedGB: number): Gpu => ({
+  name,
+  vendorId,
+  dedicatedVideoMemoryBytes: dedicatedGB * GiB,
+  sharedSystemMemoryBytes: 8 * GiB,
+  registryMemoryBytes: dedicatedGB > 0 ? dedicatedGB * GiB : null,
+  driverVersion: '31.0.101.5186',
+  driverDate: '2025-01-15',
+  horizontalResolution: 1920,
+  verticalResolution: 1080,
+  refreshRateHz: 60,
+});
+
+export function hardware(spec: HardwareSpec): Snapshot {
+  const e = spec.elevated;
+  const disk: Disk = {
+    friendlyName: 'Synthetic Disk',
+    mediaType: spec.disk.mediaType,
+    busType: spec.disk.busType,
+    sizeBytes: spec.disk.sizeGB * GiB,
+    healthStatus: 0,
+    wearPct: e ? ok(e.wearPct, 'elevated_helper') : na(),
+    temperatureC: e ? ok(38, 'elevated_helper') : na(),
+    powerOnHours: e ? ok(e.powerOnHours, 'elevated_helper') : na(),
+    readErrorsTotal: e ? ok(0, 'elevated_helper') : na(),
+  };
+  const b = spec.battery;
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    collectedAt: COLLECTED_AT,
+    collector: {
+      name: 'synthetic',
+      version: '0',
+      platform: 'windows',
+      elevated: e !== undefined,
+      stageTimings: list([
+        { stage: 'hardware', ms: 900 },
+        { stage: 'sample', ms: 3000 },
+      ]),
+    },
+    system: {
+      osCaption: ok('Microsoft Windows 11 Home'),
+      osBuild: ok('26100'),
+      osArchitecture: ok('64-bit'),
+      installDate: ok(spec.installDate),
+      systemManufacturer: ok('Contoso'),
+      systemModel: ok(spec.model),
+      motherboard: ok(`${spec.model} Board`),
+      biosVendor: ok('Contoso Firmware'),
+      biosVersion: ok('1.00'),
+      biosReleaseDate: ok(spec.biosDate),
+      uptimeHours: ok(30),
+    },
+    cpu: {
+      name: ok(spec.cpuName),
+      manufacturer: ok(spec.cpuManufacturer),
+      cores: ok(spec.cores),
+      threads: ok(spec.threads),
+      maxClockMHz: ok(spec.maxClockMHz),
+      currentClockMHz: ok(spec.maxClockMHz),
+      l2CacheKB: ok(spec.cores * 512),
+      l3CacheKB: ok(8192),
+      loadPct: ok(12),
+      virtualizationFirmwareEnabled: ok(true),
+      hypervisorPresent: ok(false),
+    },
+    memory: {
+      totalVisibleBytes: ok(Math.round(spec.memoryGB * 0.97 * GiB)),
+      availableBytes: ok(Math.round(spec.memoryGB * 0.5 * GiB)),
+      arraySlots: ok(spec.slots),
+      arrayMaxCapacityKB: ok(64 * 1024 * 1024),
+      modules: list(spec.modules),
+      pagefileAllocatedMB: ok(4096),
+      pagefileCurrentUsageMB: ok(200),
+    },
+    gpus: list(spec.gpus),
+    computeAccelerators: list(spec.npu ? [{ name: spec.npu, manufacturer: spec.cpuManufacturer }] : []),
+    tpm: e
+      ? {
+          present: ok(e.tpm, 'elevated_helper'),
+          enabled: ok(e.tpm, 'elevated_helper'),
+          specVersion: e.tpm && e.tpmVersion ? ok(e.tpmVersion, 'elevated_helper') : un('elevated_helper'),
+        }
+      : { present: na(), enabled: na(), specVersion: na() },
+    disks: list([disk]),
+    volumes: list([{ deviceId: 'C:', label: null, fileSystem: 'NTFS', sizeBytes: spec.disk.sizeGB * GiB, freeBytes: 100 * GiB }]),
+    battery: b
+      ? {
+          present: ok(true),
+          name: ok('Synthetic Battery'),
+          chargePct: ok(80),
+          statusCode: ok(2),
+          designCapacityMWh: ok(b.designMWh, 'powercfg'),
+          fullChargeCapacityMWh: ok(b.fullMWh, 'powercfg'),
+          cycleCount: ok(b.cycles, 'powercfg'),
+        }
+      : { present: ok(false), name: un(), chargePct: un(), statusCode: un(), designCapacityMWh: un(), fullChargeCapacityMWh: un(), cycleCount: un() },
+    sample: { durationMs: ok(3000), processes: list(ordinaryProcesses()), gpuEngineUsage: list([]), tcpConnections: list([]) },
+    autostart: {
+      startupEntries: list([{ name: 'SecurityHealth', command: '%windir%\\system32\\SecurityHealthSystray.exe', location: 'HKLM Run', user: null }]),
+      scheduledTasks: list([]),
+      services: list([]),
+    },
+    perf: { diskBusyPct: ok(3), diskQueueLength: ok(0) },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Processes
+
+let nextPid = 1000;
+export function proc(p: Partial<Proc> & { name: string }): Proc {
+  return {
+    pid: p.pid ?? nextPid++,
+    parentPid: p.parentPid ?? null,
+    name: p.name,
+    path: p.path ?? null,
+    pathStatus: p.pathStatus ?? (p.path ? 'ok' : 'needs_admin'),
+    company: p.company ?? null,
+    description: p.description ?? null,
+    workingSetBytes: p.workingSetBytes ?? 50 * 1024 * 1024,
+    cpuTimeDeltaMs: p.cpuTimeDeltaMs ?? 10,
+    ioBytesDelta: p.ioBytesDelta ?? 0,
+    cpuTimeTotalMs: p.cpuTimeTotalMs ?? 5_000,
+    startTime: p.startTime ?? hoursBefore(COLLECTED_AT, 2),
+    hasVisibleWindow: p.hasVisibleWindow ?? false,
+    signature: p.signature ?? { check: p.path ? 'checked' : 'no_path', trustResult: p.path ? 0 : null },
+  };
+}
+
+export function ordinaryProcesses(): Proc[] {
+  nextPid = 1000;
+  return [
+    proc({ pid: 4, name: 'System', pathStatus: 'unavailable', signature: { check: 'no_path', trustResult: null } }),
+    proc({ name: 'svchost.exe', pathStatus: 'needs_admin' }),
+    proc({
+      name: 'explorer.exe',
+      path: 'C:\\Windows\\explorer.exe',
+      company: 'Microsoft Corporation',
+      description: 'Windows Explorer',
+      hasVisibleWindow: true,
+      signature: { check: 'skipped_system_dir', trustResult: null },
+    }),
+    proc({
+      name: 'msedge.exe',
+      path: 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+      company: 'Microsoft Corporation',
+      description: 'Microsoft Edge',
+      workingSetBytes: 400 * 1024 * 1024,
+      cpuTimeDeltaMs: 300,
+      hasVisibleWindow: true,
+    }),
+    proc({
+      name: 'Code.exe',
+      path: 'C:\\Users\\USER\\AppData\\Local\\Programs\\Microsoft VS Code\\Code.exe',
+      company: 'Microsoft Corporation',
+      description: 'Visual Studio Code',
+      workingSetBytes: 600 * 1024 * 1024,
+      hasVisibleWindow: true,
+    }),
+  ];
+}
+
+// ---------------------------------------------------------------------------
+// Fixture definitions
+
+const intel = 'GenuineIntel';
+const amd = 'AuthenticAMD';
+
+export const i7_1360p = (): Snapshot =>
+  hardware({
+    cpuName: 'Intel(R) Core(TM) i7-1360P',
+    cpuManufacturer: intel,
+    cores: 12,
+    threads: 16,
+    maxClockMHz: 2200,
+    model: 'Synthetic 14 (2023)',
+    biosDate: '2023-03-10',
+    installDate: '2023-04-01',
+    memoryGB: 16,
+    slots: 2,
+    modules: [module(8, 35, 5200, 1, 'Controller0-ChannelA'), module(8, 35, 5200, 1, 'Controller1-ChannelA')],
+    gpus: [gpu('Intel(R) Iris(R) Xe Graphics', 0x8086, 0)],
+    disk: { mediaType: 4, busType: 17, sizeGB: 512 },
+    battery: { designMWh: 66000, fullMWh: 61000, cycles: 120 },
+  });
+
+export const i7_3630qm_2012 = (): Snapshot =>
+  hardware({
+    cpuName: 'Intel(R) Core(TM) i7-3630QM CPU @ 2.40GHz',
+    cpuManufacturer: intel,
+    cores: 4,
+    threads: 8,
+    maxClockMHz: 2400,
+    model: 'Synthetic 15 (2012)',
+    biosDate: '2012-11-05',
+    installDate: '2020-02-01',
+    memoryGB: 8,
+    slots: 2,
+    modules: [module(4, 24, 1600, 12, 'DIMM 0'), module(4, 24, 1600, 12, 'DIMM 1')],
+    gpus: [gpu('Intel(R) HD Graphics 4000', 0x8086, 0), gpu('NVIDIA GeForce GT 650M', 0x10de, 2)],
+    disk: { mediaType: 3, busType: 11, sizeGB: 750 },
+    elevated: { tpm: false, wearPct: 0, powerOnHours: 21000 },
+    battery: { designMWh: 48000, fullMWh: 19000, cycles: 900 },
+  });
+
+export const i7_8550u_2018 = (): Snapshot =>
+  hardware({
+    cpuName: 'Intel(R) Core(TM) i7-8550U CPU @ 1.80GHz',
+    cpuManufacturer: intel,
+    cores: 4,
+    threads: 8,
+    maxClockMHz: 1992,
+    model: 'Synthetic 13 (2018)',
+    biosDate: '2018-02-20',
+    installDate: '2022-08-01',
+    memoryGB: 8,
+    slots: 1,
+    modules: [module(8, 26, 2400, 12)],
+    gpus: [gpu('Intel(R) UHD Graphics 620', 0x8086, 0)],
+    disk: { mediaType: 4, busType: 11, sizeGB: 256 },
+    elevated: { tpm: true, tpmVersion: '2.0, 0, 1.38', wearPct: 12, powerOnHours: 9000 },
+    battery: { designMWh: 50000, fullMWh: 36000, cycles: 450 },
+  });
+
+export const ryzen_ai_7_350_2025 = (): Snapshot =>
+  hardware({
+    cpuName: 'AMD Ryzen AI 7 350 w/ Radeon 860M',
+    cpuManufacturer: amd,
+    cores: 8,
+    threads: 16,
+    maxClockMHz: 2000,
+    model: 'Synthetic 16 (2025)',
+    biosDate: '2025-04-15',
+    installDate: '2025-05-01',
+    memoryGB: 32,
+    slots: 2,
+    modules: [module(16, 34, 5600, 12, 'DIMM 0'), module(16, 34, 5600, 12, 'DIMM 1')],
+    gpus: [gpu('AMD Radeon(TM) 860M Graphics', 0x1002, 0), gpu('NVIDIA GeForce RTX 5060 Laptop GPU', 0x10de, 8)],
+    npu: 'NPU Compute Accelerator Device',
+    disk: { mediaType: 4, busType: 17, sizeGB: 1024 },
+    elevated: { tpm: true, tpmVersion: '2.0, 0, 1.59', wearPct: 1, powerOnHours: 300 },
+    battery: { designMWh: 80000, fullMWh: 79500, cycles: 20 },
+  });
+
+/** Every elevated field absent: what the standard collector sends. */
+export const noAdmin = (): Snapshot => {
+  const s = i7_1360p();
+  const strip = s as unknown as { tpm: Record<string, unknown>; disks: { value: Record<string, unknown>[] } };
+  strip.tpm = {};
+  for (const d of strip.disks.value) {
+    delete d.wearPct;
+    delete d.temperatureC;
+    delete d.powerOnHours;
+    delete d.readErrorsTotal;
+  }
+  return s;
+};
+
+/** Exactly one corrupted field; the rest of the report must survive. */
+export const corruptField = (): Snapshot => {
+  const s = i7_1360p() as unknown as { cpu: Record<string, unknown> };
+  s.cpu.cores = { value: 'twelve', status: 'ok', source: 'wmi' };
+  return s as unknown as Snapshot;
+};
+
+/**
+ * A miner disguised as svchost: user-writable Temp path, unsigned, a
+ * Stratum pool port, and 74% average CPU over a 60-hour lifetime
+ * (lifetime % = cpuTotal / lifetime / threads, as in v3).
+ */
+export const miner = (realHardware?: Snapshot): Snapshot => {
+  const s = structuredClone(realHardware ?? i7_8550u_2018());
+  const threads = s.cpu.threads.value ?? 8;
+  const lifetimeH = 60;
+  const m = proc({
+    pid: 6666,
+    name: 'svchost.exe',
+    path: 'C:\\Users\\USER\\AppData\\Local\\Temp\\svchost.exe',
+    company: null,
+    description: null,
+    workingSetBytes: 2 * GiB,
+    cpuTimeDeltaMs: 0.74 * 3000 * threads,
+    cpuTimeTotalMs: Math.round(0.74 * lifetimeH * 3_600_000 * threads),
+    startTime: hoursBefore(COLLECTED_AT, lifetimeH),
+    signature: { check: 'checked', trustResult: TRUST_E_NOSIGNATURE },
+  });
+  s.sample.processes.value.push(m);
+  const conn: Tcp = { pid: 6666, remoteAddress: '203.0.113.50', remotePort: 3333, localPort: 51000, state: 5 };
+  s.sample.tcpConnections.value.push(conn);
+  s.sample.gpuEngineUsage.value.push({ pid: 6666, utilizationPct: 95 });
+  s.autostart.scheduledTasks.value.push({
+    path: '\\Microsoft\\Windows\\Update\\',
+    name: 'WindowsUpdateCheck',
+    state: 'Ready',
+    actions: ['C:\\Users\\USER\\AppData\\Local\\Temp\\svchost.exe --donate-level 1'],
+    lastRunTime: hoursBefore(COLLECTED_AT, lifetimeH),
+  });
+  return s;
+};
+
+/** Hostile strings everywhere a system string reaches the UI (SPEC-SECURITY §5). */
+export const injection = (): Snapshot => {
+  const s = i7_1360p();
+  const script = '<script>alert(1)</script>';
+  const img = '<img src=x onerror=alert(1)>';
+  const spoof = `invoice${CH.RLO}fdp.exe`; // displays as "invoiceexe.pdf"
+  const long = 'A'.repeat(10_000);
+  s.sample.processes.value.push(
+    proc({ pid: 7001, name: `${script}.exe`, path: `C:\\Users\\USER\\${img}\\x.exe`, description: script, company: img }),
+    proc({ pid: 7002, name: spoof, path: `C:\\Users\\USER\\Downloads\\${spoof}`, description: `${CH.ZWSP}${CH.BOM}hidden${CH.NUL}` }),
+    proc({ pid: 7003, name: long, path: `C:\\${long}`, description: long }),
+  );
+  s.autostart.startupEntries.value.push(
+    { name: script, command: `cmd /c ${img}`, location: 'HKCU Run', user: null },
+    { name: spoof, command: long, location: 'HKCU Run', user: null },
+  );
+  s.autostart.services.value.push({ name: img, displayName: `${CH.RLO}${script}`, startMode: 'Auto', state: 'Running', pathName: long });
+  s.cpu.name = ok(`${script} ${CH.RLO}U0631-i7`);
+  return s;
+};
+
+export const SYNTHETIC: Record<string, () => Snapshot> = {
+  'synth-i7-1360p': i7_1360p,
+  'synth-2012-i7-3630qm': i7_3630qm_2012,
+  'synth-2018-i7-8550u': i7_8550u_2018,
+  'synth-2025-ryzen-ai-7-350': ryzen_ai_7_350_2025,
+  'synth-no-admin': noAdmin,
+  'synth-corrupt-field': corruptField,
+  'synth-miner': () => miner(),
+  'synth-injection': injection,
+};
+
+/** Real sanitized hardware + synthetic processes (ADR 0006). */
+export function withSyntheticProcesses(realHardware: Snapshot): Snapshot {
+  const s = structuredClone(realHardware);
+  s.sample.processes = list(ordinaryProcesses());
+  s.sample.gpuEngineUsage = list([]);
+  s.sample.tcpConnections = list([]);
+  return s;
+}

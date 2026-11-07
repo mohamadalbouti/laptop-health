@@ -1,0 +1,463 @@
+{
+  "schemaVersion": 1,
+  "collectedAt": "2026-01-01T00:00:00Z",
+  "collector": {
+    "name": "v3-report-import",
+    "version": "v3",
+    "platform": "windows",
+    "elevated": false,
+    "stageTimings": {
+      "value": [],
+      "status": "unavailable",
+      "source": "removed_by_sanitizer"
+    }
+  },
+  "system": {
+    "osCaption": {
+      "value": "Microsoft Windows 11 Home",
+      "status": "ok",
+      "source": "v3_report"
+    },
+    "osBuild": {
+      "value": "26300",
+      "status": "ok",
+      "source": "v3_report"
+    },
+    "osArchitecture": {
+      "value": "64-bit",
+      "status": "ok",
+      "source": "v3_report"
+    },
+    "installDate": {
+      "value": "2021-06-01",
+      "status": "ok",
+      "source": "sanitizer_placeholder"
+    },
+    "systemManufacturer": {
+      "value": null,
+      "status": "unavailable",
+      "source": "v3_combined_string",
+      "raw": "ASUSTeK COMPUTER INC. ZenBook UX425IA_UM425IA"
+    },
+    "systemModel": {
+      "value": null,
+      "status": "unavailable",
+      "source": "v3_combined_string",
+      "raw": "ASUSTeK COMPUTER INC. ZenBook UX425IA_UM425IA"
+    },
+    "motherboard": {
+      "value": "ASUSTeK COMPUTER INC. UX425IA",
+      "status": "ok",
+      "source": "v3_report"
+    },
+    "biosVendor": {
+      "value": null,
+      "status": "unavailable",
+      "source": "v3_combined_string",
+      "raw": "American Megatrends Inc. UX425IA.311"
+    },
+    "biosVersion": {
+      "value": null,
+      "status": "unavailable",
+      "source": "v3_combined_string",
+      "raw": "American Megatrends Inc. UX425IA.311"
+    },
+    "biosReleaseDate": {
+      "value": "2022-02-11",
+      "status": "ok",
+      "source": "v3_report"
+    },
+    "uptimeHours": {
+      "value": 25,
+      "status": "ok",
+      "source": "v3_report"
+    }
+  },
+  "cpu": {
+    "name": {
+      "value": "AMD Ryzen 7 4700U with Radeon Graphics",
+      "status": "ok",
+      "source": "v3_report"
+    },
+    "manufacturer": {
+      "value": null,
+      "status": "unavailable",
+      "source": "not_in_v3"
+    },
+    "cores": {
+      "value": 8,
+      "status": "ok",
+      "source": "v3_report"
+    },
+    "threads": {
+      "value": 8,
+      "status": "ok",
+      "source": "v3_report"
+    },
+    "maxClockMHz": {
+      "value": 2000,
+      "status": "ok",
+      "source": "v3_report"
+    },
+    "currentClockMHz": {
+      "value": 2000,
+      "status": "ok",
+      "source": "v3_report"
+    },
+    "l2CacheKB": {
+      "value": 4096,
+      "status": "ok",
+      "source": "v3_report"
+    },
+    "l3CacheKB": {
+      "value": 8192,
+      "status": "ok",
+      "source": "v3_report"
+    },
+    "loadPct": {
+      "value": 17,
+      "status": "ok",
+      "source": "v3_report"
+    },
+    "virtualizationFirmwareEnabled": {
+      "value": true,
+      "status": "ok",
+      "source": "v3_report"
+    },
+    "hypervisorPresent": {
+      "value": true,
+      "status": "ok",
+      "source": "v3_report"
+    }
+  },
+  "memory": {
+    "totalVisibleBytes": {
+      "value": 16535624090,
+      "status": "ok",
+      "source": "v3_report"
+    },
+    "availableBytes": {
+      "value": 6012954214,
+      "status": "ok",
+      "source": "v3_report"
+    },
+    "arraySlots": {
+      "value": 2,
+      "status": "ok",
+      "source": "v3_report"
+    },
+    "arrayMaxCapacityKB": {
+      "value": 33554432,
+      "status": "ok",
+      "source": "v3_report"
+    },
+    "modules": {
+      "status": "ok",
+      "source": "v3_report",
+      "value": [
+        {
+          "slot": "DIMM 0",
+          "bank": "P0 CHANNEL A",
+          "capacityBytes": 8589934592,
+          "speedMTs": 4266,
+          "configuredSpeedMTs": 3733,
+          "smbiosMemoryType": 30,
+          "formFactor": 1,
+          "manufacturer": "Unknown",
+          "partNumber": "K4UBE3D4AA-MGCL"
+        },
+        {
+          "slot": "DIMM 0",
+          "bank": "P0 CHANNEL B",
+          "capacityBytes": 8589934592,
+          "speedMTs": 4266,
+          "configuredSpeedMTs": 3733,
+          "smbiosMemoryType": 30,
+          "formFactor": 1,
+          "manufacturer": "Unknown",
+          "partNumber": "K4UBE3D4AA-MGCL"
+        }
+      ]
+    },
+    "pagefileAllocatedMB": {
+      "value": 3328,
+      "status": "ok",
+      "source": "v3_report"
+    },
+    "pagefileCurrentUsageMB": {
+      "value": 166,
+      "status": "ok",
+      "source": "v3_report"
+    }
+  },
+  "gpus": {
+    "status": "ok",
+    "source": "v3_report",
+    "value": [
+      {
+        "name": "AMD Radeon(TM) Graphics",
+        "vendorId": null,
+        "dedicatedVideoMemoryBytes": null,
+        "sharedSystemMemoryBytes": null,
+        "registryMemoryBytes": 536870912,
+        "driverVersion": "31.0.12042.4",
+        "driverDate": "2022-10-19",
+        "horizontalResolution": 1920,
+        "verticalResolution": 1080,
+        "refreshRateHz": 60
+      }
+    ]
+  },
+  "computeAccelerators": {
+    "value": [],
+    "status": "unavailable",
+    "source": "v3_not_comparable"
+  },
+  "tpm": {
+    "present": {
+      "value": null,
+      "status": "needs_admin",
+      "source": "elevated_helper"
+    },
+    "enabled": {
+      "value": null,
+      "status": "needs_admin",
+      "source": "elevated_helper"
+    },
+    "specVersion": {
+      "value": null,
+      "status": "needs_admin",
+      "source": "elevated_helper"
+    }
+  },
+  "disks": {
+    "status": "ok",
+    "source": "v3_report",
+    "value": [
+      {
+        "friendlyName": null,
+        "mediaType": 4,
+        "busType": 17,
+        "sizeBytes": 512174850048,
+        "healthStatus": 0,
+        "wearPct": {
+          "value": null,
+          "status": "needs_admin",
+          "source": "elevated_helper"
+        },
+        "temperatureC": {
+          "value": null,
+          "status": "needs_admin",
+          "source": "elevated_helper"
+        },
+        "powerOnHours": {
+          "value": null,
+          "status": "needs_admin",
+          "source": "elevated_helper"
+        },
+        "readErrorsTotal": {
+          "value": null,
+          "status": "needs_admin",
+          "source": "elevated_helper"
+        }
+      }
+    ]
+  },
+  "volumes": {
+    "status": "ok",
+    "source": "v3_report",
+    "value": [
+      {
+        "deviceId": "C:",
+        "label": null,
+        "fileSystem": null,
+        "sizeBytes": 510027366400,
+        "freeBytes": 89120571392
+      }
+    ]
+  },
+  "battery": {
+    "present": {
+      "value": true,
+      "status": "ok",
+      "source": "v3_report"
+    },
+    "name": {
+      "value": "UM425",
+      "status": "ok",
+      "source": "v3_report"
+    },
+    "chargePct": {
+      "value": 100,
+      "status": "ok",
+      "source": "v3_report"
+    },
+    "statusCode": {
+      "value": 2,
+      "status": "ok",
+      "source": "v3_report"
+    },
+    "designCapacityMWh": {
+      "value": 67292,
+      "status": "ok",
+      "source": "powercfg"
+    },
+    "fullChargeCapacityMWh": {
+      "value": 46084,
+      "status": "ok",
+      "source": "powercfg"
+    },
+    "cycleCount": {
+      "value": 150,
+      "status": "ok",
+      "source": "powercfg"
+    }
+  },
+  "sample": {
+    "durationMs": {
+      "value": 3000,
+      "status": "ok",
+      "source": "v3_report"
+    },
+    "processes": {
+      "value": [
+        {
+          "pid": 4,
+          "parentPid": null,
+          "name": "System",
+          "path": null,
+          "pathStatus": "unavailable",
+          "company": null,
+          "description": null,
+          "workingSetBytes": 52428800,
+          "cpuTimeDeltaMs": 10,
+          "ioBytesDelta": 0,
+          "cpuTimeTotalMs": 5000,
+          "startTime": "2026-06-01T10:00:00.000Z",
+          "hasVisibleWindow": false,
+          "signature": {
+            "check": "no_path",
+            "trustResult": null
+          }
+        },
+        {
+          "pid": 1000,
+          "parentPid": null,
+          "name": "svchost.exe",
+          "path": null,
+          "pathStatus": "needs_admin",
+          "company": null,
+          "description": null,
+          "workingSetBytes": 52428800,
+          "cpuTimeDeltaMs": 10,
+          "ioBytesDelta": 0,
+          "cpuTimeTotalMs": 5000,
+          "startTime": "2026-06-01T10:00:00.000Z",
+          "hasVisibleWindow": false,
+          "signature": {
+            "check": "no_path",
+            "trustResult": null
+          }
+        },
+        {
+          "pid": 1001,
+          "parentPid": null,
+          "name": "explorer.exe",
+          "path": "C:\\Windows\\explorer.exe",
+          "pathStatus": "ok",
+          "company": "Microsoft Corporation",
+          "description": "Windows Explorer",
+          "workingSetBytes": 52428800,
+          "cpuTimeDeltaMs": 10,
+          "ioBytesDelta": 0,
+          "cpuTimeTotalMs": 5000,
+          "startTime": "2026-06-01T10:00:00.000Z",
+          "hasVisibleWindow": true,
+          "signature": {
+            "check": "skipped_system_dir",
+            "trustResult": null
+          }
+        },
+        {
+          "pid": 1002,
+          "parentPid": null,
+          "name": "msedge.exe",
+          "path": "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
+          "pathStatus": "ok",
+          "company": "Microsoft Corporation",
+          "description": "Microsoft Edge",
+          "workingSetBytes": 419430400,
+          "cpuTimeDeltaMs": 300,
+          "ioBytesDelta": 0,
+          "cpuTimeTotalMs": 5000,
+          "startTime": "2026-06-01T10:00:00.000Z",
+          "hasVisibleWindow": true,
+          "signature": {
+            "check": "checked",
+            "trustResult": 0
+          }
+        },
+        {
+          "pid": 1003,
+          "parentPid": null,
+          "name": "Code.exe",
+          "path": "C:\\Users\\USER\\AppData\\Local\\Programs\\Microsoft VS Code\\Code.exe",
+          "pathStatus": "ok",
+          "company": "Microsoft Corporation",
+          "description": "Visual Studio Code",
+          "workingSetBytes": 629145600,
+          "cpuTimeDeltaMs": 10,
+          "ioBytesDelta": 0,
+          "cpuTimeTotalMs": 5000,
+          "startTime": "2026-06-01T10:00:00.000Z",
+          "hasVisibleWindow": true,
+          "signature": {
+            "check": "checked",
+            "trustResult": 0
+          }
+        }
+      ],
+      "status": "ok",
+      "source": "synthetic"
+    },
+    "gpuEngineUsage": {
+      "value": [],
+      "status": "ok",
+      "source": "synthetic"
+    },
+    "tcpConnections": {
+      "value": [],
+      "status": "ok",
+      "source": "synthetic"
+    }
+  },
+  "autostart": {
+    "startupEntries": {
+      "value": [],
+      "status": "unavailable",
+      "source": "removed_by_sanitizer"
+    },
+    "scheduledTasks": {
+      "value": [],
+      "status": "unavailable",
+      "source": "removed_by_sanitizer"
+    },
+    "services": {
+      "value": [],
+      "status": "unavailable",
+      "source": "removed_by_sanitizer"
+    }
+  },
+  "perf": {
+    "diskBusyPct": {
+      "value": 0,
+      "status": "ok",
+      "source": "v3_report"
+    },
+    "diskQueueLength": {
+      "value": 0,
+      "status": "ok",
+      "source": "v3_report"
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "description": "SMBIOS Memory Device Type (Type 17, offset 12h) as reported by Win32_PhysicalMemory.SMBIOSMemoryType. Codes not listed here are reported as unknown with the raw code.",
+  "source": "https://www.dmtf.org/standards/smbios",
+  "sourceDocument": "DMTF DSP0134 SMBIOS Reference Specification, 7.18.2 Memory Device - Type",
+  "reviewedAt": "2026-11",
+  "types": {
+    "3": { "name": "DRAM", "family": "legacy", "generation": null, "lowPower": false },
+    "15": { "name": "SDRAM", "family": "legacy", "generation": null, "lowPower": false },
+    "18": { "name": "DDR", "family": "DDR", "generation": 1, "lowPower": false },
+    "19": { "name": "DDR2", "family": "DDR", "generation": 2, "lowPower": false },
+    "20": { "name": "DDR2 FB-DIMM", "family": "DDR", "generation": 2, "lowPower": false },
+    "24": { "name": "DDR3", "family": "DDR", "generation": 3, "lowPower": false },
+    "25": { "name": "FBD2", "family": "DDR", "generation": 3, "lowPower": false },
+    "26": { "name": "DDR4", "family": "DDR", "generation": 4, "lowPower": false },
+    "27": { "name": "LPDDR", "family": "LPDDR", "generation": 1, "lowPower": true },
+    "28": { "name": "LPDDR2", "family": "LPDDR", "generation": 2, "lowPower": true },
+    "29": { "name": "LPDDR3", "family": "LPDDR", "generation": 3, "lowPower": true },
+    "30": { "name": "LPDDR4", "family": "LPDDR", "generation": 4, "lowPower": true, "alsoReportedAs": ["LPDDR4X"] },
+    "32": { "name": "HBM", "family": "HBM", "generation": 1, "lowPower": false },
+    "33": { "name": "HBM2", "family": "HBM", "generation": 2, "lowPower": false },
+    "34": { "name": "DDR5", "family": "DDR", "generation": 5, "lowPower": false },
+    "35": { "name": "LPDDR5", "family": "LPDDR", "generation": 5, "lowPower": true, "alsoReportedAs": ["LPDDR5X"] },
+    "36": { "name": "HBM3", "family": "HBM", "generation": 3, "lowPower": false }
+  }
+}

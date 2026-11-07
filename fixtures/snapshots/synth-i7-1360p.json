@@ -1,0 +1,475 @@
+{
+  "schemaVersion": 1,
+  "collectedAt": "2026-06-01T12:00:00Z",
+  "collector": {
+    "name": "synthetic",
+    "version": "0",
+    "platform": "windows",
+    "elevated": false,
+    "stageTimings": {
+      "value": [
+        {
+          "stage": "hardware",
+          "ms": 900
+        },
+        {
+          "stage": "sample",
+          "ms": 3000
+        }
+      ],
+      "status": "ok",
+      "source": "synthetic"
+    }
+  },
+  "system": {
+    "osCaption": {
+      "value": "Microsoft Windows 11 Home",
+      "status": "ok",
+      "source": "synthetic"
+    },
+    "osBuild": {
+      "value": "26100",
+      "status": "ok",
+      "source": "synthetic"
+    },
+    "osArchitecture": {
+      "value": "64-bit",
+      "status": "ok",
+      "source": "synthetic"
+    },
+    "installDate": {
+      "value": "2023-04-01",
+      "status": "ok",
+      "source": "synthetic"
+    },
+    "systemManufacturer": {
+      "value": "Contoso",
+      "status": "ok",
+      "source": "synthetic"
+    },
+    "systemModel": {
+      "value": "Synthetic 14 (2023)",
+      "status": "ok",
+      "source": "synthetic"
+    },
+    "motherboard": {
+      "value": "Synthetic 14 (2023) Board",
+      "status": "ok",
+      "source": "synthetic"
+    },
+    "biosVendor": {
+      "value": "Contoso Firmware",
+      "status": "ok",
+      "source": "synthetic"
+    },
+    "biosVersion": {
+      "value": "1.00",
+      "status": "ok",
+      "source": "synthetic"
+    },
+    "biosReleaseDate": {
+      "value": "2023-03-10",
+      "status": "ok",
+      "source": "synthetic"
+    },
+    "uptimeHours": {
+      "value": 30,
+      "status": "ok",
+      "source": "synthetic"
+    }
+  },
+  "cpu": {
+    "name": {
+      "value": "Intel(R) Core(TM) i7-1360P",
+      "status": "ok",
+      "source": "synthetic"
+    },
+    "manufacturer": {
+      "value": "GenuineIntel",
+      "status": "ok",
+      "source": "synthetic"
+    },
+    "cores": {
+      "value": 12,
+      "status": "ok",
+      "source": "synthetic"
+    },
+    "threads": {
+      "value": 16,
+      "status": "ok",
+      "source": "synthetic"
+    },
+    "maxClockMHz": {
+      "value": 2200,
+      "status": "ok",
+      "source": "synthetic"
+    },
+    "currentClockMHz": {
+      "value": 2200,
+      "status": "ok",
+      "source": "synthetic"
+    },
+    "l2CacheKB": {
+      "value": 6144,
+      "status": "ok",
+      "source": "synthetic"
+    },
+    "l3CacheKB": {
+      "value": 8192,
+      "status": "ok",
+      "source": "synthetic"
+    },
+    "loadPct": {
+      "value": 12,
+      "status": "ok",
+      "source": "synthetic"
+    },
+    "virtualizationFirmwareEnabled": {
+      "value": true,
+      "status": "ok",
+      "source": "synthetic"
+    },
+    "hypervisorPresent": {
+      "value": false,
+      "status": "ok",
+      "source": "synthetic"
+    }
+  },
+  "memory": {
+    "totalVisibleBytes": {
+      "value": 16664473108,
+      "status": "ok",
+      "source": "synthetic"
+    },
+    "availableBytes": {
+      "value": 8589934592,
+      "status": "ok",
+      "source": "synthetic"
+    },
+    "arraySlots": {
+      "value": 2,
+      "status": "ok",
+      "source": "synthetic"
+    },
+    "arrayMaxCapacityKB": {
+      "value": 67108864,
+      "status": "ok",
+      "source": "synthetic"
+    },
+    "modules": {
+      "value": [
+        {
+          "slot": "Controller0-ChannelA",
+          "bank": "BANK 0",
+          "capacityBytes": 8589934592,
+          "speedMTs": 5200,
+          "configuredSpeedMTs": 5200,
+          "smbiosMemoryType": 35,
+          "formFactor": 1,
+          "manufacturer": "Synthetic",
+          "partNumber": "SYN-MEM"
+        },
+        {
+          "slot": "Controller1-ChannelA",
+          "bank": "BANK 0",
+          "capacityBytes": 8589934592,
+          "speedMTs": 5200,
+          "configuredSpeedMTs": 5200,
+          "smbiosMemoryType": 35,
+          "formFactor": 1,
+          "manufacturer": "Synthetic",
+          "partNumber": "SYN-MEM"
+        }
+      ],
+      "status": "ok",
+      "source": "synthetic"
+    },
+    "pagefileAllocatedMB": {
+      "value": 4096,
+      "status": "ok",
+      "source": "synthetic"
+    },
+    "pagefileCurrentUsageMB": {
+      "value": 200,
+      "status": "ok",
+      "source": "synthetic"
+    }
+  },
+  "gpus": {
+    "value": [
+      {
+        "name": "Intel(R) Iris(R) Xe Graphics",
+        "vendorId": 32902,
+        "dedicatedVideoMemoryBytes": 0,
+        "sharedSystemMemoryBytes": 8589934592,
+        "registryMemoryBytes": null,
+        "driverVersion": "31.0.101.5186",
+        "driverDate": "2025-01-15",
+        "horizontalResolution": 1920,
+        "verticalResolution": 1080,
+        "refreshRateHz": 60
+      }
+    ],
+    "status": "ok",
+    "source": "synthetic"
+  },
+  "computeAccelerators": {
+    "value": [],
+    "status": "ok",
+    "source": "synthetic"
+  },
+  "tpm": {
+    "present": {
+      "value": null,
+      "status": "needs_admin",
+      "source": "elevated_helper"
+    },
+    "enabled": {
+      "value": null,
+      "status": "needs_admin",
+      "source": "elevated_helper"
+    },
+    "specVersion": {
+      "value": null,
+      "status": "needs_admin",
+      "source": "elevated_helper"
+    }
+  },
+  "disks": {
+    "value": [
+      {
+        "friendlyName": "Synthetic Disk",
+        "mediaType": 4,
+        "busType": 17,
+        "sizeBytes": 549755813888,
+        "healthStatus": 0,
+        "wearPct": {
+          "value": null,
+          "status": "needs_admin",
+          "source": "elevated_helper"
+        },
+        "temperatureC": {
+          "value": null,
+          "status": "needs_admin",
+          "source": "elevated_helper"
+        },
+        "powerOnHours": {
+          "value": null,
+          "status": "needs_admin",
+          "source": "elevated_helper"
+        },
+        "readErrorsTotal": {
+          "value": null,
+          "status": "needs_admin",
+          "source": "elevated_helper"
+        }
+      }
+    ],
+    "status": "ok",
+    "source": "synthetic"
+  },
+  "volumes": {
+    "value": [
+      {
+        "deviceId": "C:",
+        "label": null,
+        "fileSystem": "NTFS",
+        "sizeBytes": 549755813888,
+        "freeBytes": 107374182400
+      }
+    ],
+    "status": "ok",
+    "source": "synthetic"
+  },
+  "battery": {
+    "present": {
+      "value": true,
+      "status": "ok",
+      "source": "synthetic"
+    },
+    "name": {
+      "value": "Synthetic Battery",
+      "status": "ok",
+      "source": "synthetic"
+    },
+    "chargePct": {
+      "value": 80,
+      "status": "ok",
+      "source": "synthetic"
+    },
+    "statusCode": {
+      "value": 2,
+      "status": "ok",
+      "source": "synthetic"
+    },
+    "designCapacityMWh": {
+      "value": 66000,
+      "status": "ok",
+      "source": "powercfg"
+    },
+    "fullChargeCapacityMWh": {
+      "value": 61000,
+      "status": "ok",
+      "source": "powercfg"
+    },
+    "cycleCount": {
+      "value": 120,
+      "status": "ok",
+      "source": "powercfg"
+    }
+  },
+  "sample": {
+    "durationMs": {
+      "value": 3000,
+      "status": "ok",
+      "source": "synthetic"
+    },
+    "processes": {
+      "value": [
+        {
+          "pid": 4,
+          "parentPid": null,
+          "name": "System",
+          "path": null,
+          "pathStatus": "unavailable",
+          "company": null,
+          "description": null,
+          "workingSetBytes": 52428800,
+          "cpuTimeDeltaMs": 10,
+          "ioBytesDelta": 0,
+          "cpuTimeTotalMs": 5000,
+          "startTime": "2026-06-01T10:00:00.000Z",
+          "hasVisibleWindow": false,
+          "signature": {
+            "check": "no_path",
+            "trustResult": null
+          }
+        },
+        {
+          "pid": 1000,
+          "parentPid": null,
+          "name": "svchost.exe",
+          "path": null,
+          "pathStatus": "needs_admin",
+          "company": null,
+          "description": null,
+          "workingSetBytes": 52428800,
+          "cpuTimeDeltaMs": 10,
+          "ioBytesDelta": 0,
+          "cpuTimeTotalMs": 5000,
+          "startTime": "2026-06-01T10:00:00.000Z",
+          "hasVisibleWindow": false,
+          "signature": {
+            "check": "no_path",
+            "trustResult": null
+          }
+        },
+        {
+          "pid": 1001,
+          "parentPid": null,
+          "name": "explorer.exe",
+          "path": "C:\\Windows\\explorer.exe",
+          "pathStatus": "ok",
+          "company": "Microsoft Corporation",
+          "description": "Windows Explorer",
+          "workingSetBytes": 52428800,
+          "cpuTimeDeltaMs": 10,
+          "ioBytesDelta": 0,
+          "cpuTimeTotalMs": 5000,
+          "startTime": "2026-06-01T10:00:00.000Z",
+          "hasVisibleWindow": true,
+          "signature": {
+            "check": "skipped_system_dir",
+            "trustResult": null
+          }
+        },
+        {
+          "pid": 1002,
+          "parentPid": null,
+          "name": "msedge.exe",
+          "path": "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
+          "pathStatus": "ok",
+          "company": "Microsoft Corporation",
+          "description": "Microsoft Edge",
+          "workingSetBytes": 419430400,
+          "cpuTimeDeltaMs": 300,
+          "ioBytesDelta": 0,
+          "cpuTimeTotalMs": 5000,
+          "startTime": "2026-06-01T10:00:00.000Z",
+          "hasVisibleWindow": true,
+          "signature": {
+            "check": "checked",
+            "trustResult": 0
+          }
+        },
+        {
+          "pid": 1003,
+          "parentPid": null,
+          "name": "Code.exe",
+          "path": "C:\\Users\\USER\\AppData\\Local\\Programs\\Microsoft VS Code\\Code.exe",
+          "pathStatus": "ok",
+          "company": "Microsoft Corporation",
+          "description": "Visual Studio Code",
+          "workingSetBytes": 629145600,
+          "cpuTimeDeltaMs": 10,
+          "ioBytesDelta": 0,
+          "cpuTimeTotalMs": 5000,
+          "startTime": "2026-06-01T10:00:00.000Z",
+          "hasVisibleWindow": true,
+          "signature": {
+            "check": "checked",
+            "trustResult": 0
+          }
+        }
+      ],
+      "status": "ok",
+      "source": "synthetic"
+    },
+    "gpuEngineUsage": {
+      "value": [],
+      "status": "ok",
+      "source": "synthetic"
+    },
+    "tcpConnections": {
+      "value": [],
+      "status": "ok",
+      "source": "synthetic"
+    }
+  },
+  "autostart": {
+    "startupEntries": {
+      "value": [
+        {
+          "name": "SecurityHealth",
+          "command": "%windir%\\system32\\SecurityHealthSystray.exe",
+          "location": "HKLM Run",
+          "user": null
+        }
+      ],
+      "status": "ok",
+      "source": "synthetic"
+    },
+    "scheduledTasks": {
+      "value": [],
+      "status": "ok",
+      "source": "synthetic"
+    },
+    "services": {
+      "value": [],
+      "status": "ok",
+      "source": "synthetic"
+    }
+  },
+  "perf": {
+    "diskBusyPct": {
+      "value": 3,
+      "status": "ok",
+      "source": "synthetic"
+    },
+    "diskQueueLength": {
+      "value": 0,
+      "status": "ok",
+      "source": "synthetic"
+    }
+  }
+}

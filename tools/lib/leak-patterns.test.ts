@@ -1,0 +1,56 @@
+import { describe, expect, it } from 'vitest';
+import { findKeyLeaks, findTextLeaks } from './leak-patterns.ts';
+
+const kinds = (text: string) => findTextLeaks(text).map((l) => l.kind);
+
+describe('findTextLeaks', () => {
+  it('flags a personal user directory, raw and JSON-escaped', () => {
+    expect(kinds('C:\\Users\\alice\\AppData')).toContain('user-path');
+    expect(kinds('"C:\\\\Users\\\\alice\\\\AppData"')).toContain('user-path');
+    expect(kinds('D:/Users/bob/x')).toContain('user-path');
+  });
+
+  it('accepts the USER placeholder', () => {
+    expect(kinds('C:\\Users\\USER\\AppData')).not.toContain('user-path');
+    expect(kinds('"C:\\\\Users\\\\USER\\\\AppData"')).not.toContain('user-path');
+  });
+
+  it('flags real IPv4 and IPv6 addresses', () => {
+    expect(kinds('peer 10.0.0.5 port')).toContain('ipv4');
+    expect(kinds('peer 185.199.108.153')).toContain('ipv4');
+    expect(kinds('fe80::1c2b:3a4d')).toContain('ipv6');
+  });
+
+  it('allows only the documentation ranges (RFC 5737, RFC 3849)', () => {
+    for (const ip of ['192.0.2.0', '192.0.2.255', '198.51.100.7', '203.0.113.200', '2001:db8::5', '2001:0db8:1:2:3:4:5:6']) {
+      expect(kinds(`addr ${ip} end`), ip).toEqual([]);
+    }
+  });
+
+  it('flags everything outside them, including loopback and neighbours of the ranges', () => {
+    for (const ip of ['0.0.0.0', '127.0.0.1', '192.0.3.1', '192.0.1.9', '198.51.101.7', '203.0.114.9', '198.18.0.1']) {
+      expect(kinds(`addr ${ip} end`), ip).toContain('ipv4');
+    }
+    for (const ip of ['::1', '2001:db9::5', '2001:4860::8888', 'fe80::1']) {
+      expect(kinds(`addr ${ip} end`), ip).toContain('ipv6');
+    }
+  });
+
+  it('does not mistake version strings for addresses', () => {
+    expect(kinds('driver 31.0.12042.4')).toEqual([]);
+  });
+});
+
+describe('findKeyLeaks', () => {
+  it('flags device names and serials, including inside Field objects', () => {
+    const leaks = findKeyLeaks({
+      computerName: { value: 'DESKTOP-REAL', status: 'ok', source: 'x' },
+      disk: { serialNumber: 'S4EVNX0N123456' },
+    });
+    expect(leaks.map((l) => l.kind).sort()).toEqual(['device-name', 'serial']);
+  });
+
+  it('accepts placeholders', () => {
+    expect(findKeyLeaks({ hostname: 'DEVICE', serial: 'REDACTED', serialNumber: '' })).toEqual([]);
+  });
+});
