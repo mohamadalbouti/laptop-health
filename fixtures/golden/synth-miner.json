@@ -46,6 +46,13 @@
     "persistence": [
       "task:suspicious_dir"
     ],
+    "lifetimeCpu": [
+      "svchost.exe:clear:1",
+      "explorer.exe:clear:0.8",
+      "msedge.exe:clear:4",
+      "Code.exe:clear:2.5",
+      "svchost.exe:hit:74"
+    ],
     "limitedWithoutAdmin": true
   },
   "verdict": {

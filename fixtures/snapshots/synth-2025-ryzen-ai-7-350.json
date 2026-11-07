@@ -354,8 +354,8 @@
           "workingSetBytes": 52428800,
           "cpuTimeDeltaMs": 10,
           "ioBytesDelta": 0,
-          "cpuTimeTotalMs": 5000,
-          "startTime": "2026-06-01T10:00:00.000Z",
+          "cpuTimeTotalMs": 8640000,
+          "startTime": "2026-05-31T06:00:00.000Z",
           "hasVisibleWindow": false,
           "signature": {
             "check": "no_path",
@@ -373,8 +373,8 @@
           "workingSetBytes": 52428800,
           "cpuTimeDeltaMs": 10,
           "ioBytesDelta": 0,
-          "cpuTimeTotalMs": 5000,
-          "startTime": "2026-06-01T10:00:00.000Z",
+          "cpuTimeTotalMs": 17280000,
+          "startTime": "2026-05-31T06:00:00.000Z",
           "hasVisibleWindow": false,
           "signature": {
             "check": "no_path",
@@ -392,7 +392,7 @@
           "workingSetBytes": 52428800,
           "cpuTimeDeltaMs": 10,
           "ioBytesDelta": 0,
-          "cpuTimeTotalMs": 5000,
+          "cpuTimeTotalMs": 921600,
           "startTime": "2026-06-01T10:00:00.000Z",
           "hasVisibleWindow": true,
           "signature": {
@@ -411,7 +411,7 @@
           "workingSetBytes": 419430400,
           "cpuTimeDeltaMs": 300,
           "ioBytesDelta": 0,
-          "cpuTimeTotalMs": 5000,
+          "cpuTimeTotalMs": 4608000,
           "startTime": "2026-06-01T10:00:00.000Z",
           "hasVisibleWindow": true,
           "signature": {
@@ -430,7 +430,7 @@
           "workingSetBytes": 629145600,
           "cpuTimeDeltaMs": 10,
           "ioBytesDelta": 0,
-          "cpuTimeTotalMs": 5000,
+          "cpuTimeTotalMs": 2880000,
           "startTime": "2026-06-01T10:00:00.000Z",
           "hasVisibleWindow": true,
           "signature": {

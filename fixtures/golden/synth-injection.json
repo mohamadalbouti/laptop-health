@@ -39,6 +39,15 @@
       }
     ],
     "persistence": [],
+    "lifetimeCpu": [
+      "svchost.exe:clear:1",
+      "explorer.exe:clear:0.8",
+      "msedge.exe:clear:4",
+      "Code.exe:clear:2.5",
+      "<script>alert(1)</script>.exe:clear:0",
+      "invoicefdp.exe:clear:0",
+      "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA:clear:0"
+    ],
     "limitedWithoutAdmin": true
   },
   "verdict": {

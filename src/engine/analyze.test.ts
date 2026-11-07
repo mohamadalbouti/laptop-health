@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { analyze, evaluate, prepare, type Analysis, type Section, type SectionError } from './analyze.ts';
 import { AI_KEYS, PROFILE_KEYS } from './verdict.ts';
 import { diagnosticsReport } from './diagnostics.ts';
+import { scoreAll } from './risk-score.ts';
 import { FIXTURE_NAMES, rawFixture } from '../../tests/helpers/fixtures.ts';
 import { junk, mutate, rng } from '../../tests/helpers/fuzz.ts';
 
@@ -36,6 +37,12 @@ function golden(a: Analysis) {
               hits: Object.entries(p.indicators).filter(([, i]) => i.status === 'hit').map(([k]) => k),
             })),
             persistence: risk.persistence.map((x) => `${x.kind}:${x.matched.join('+')}`),
+            // Every scanned process, flagged or not: name:status:pct (or :reason).
+            // A fixture whose lifetime CPU is never computed shows up here.
+            lifetimeCpu: scoreAll(a.normalized.snapshot).map((p) => {
+              const i = p.indicators.lifetimeCpu;
+              return `${p.name.slice(0, 40)}:${i.status}:${String(i.detail?.pct ?? i.detail?.reason ?? '')}`;
+            }),
             limitedWithoutAdmin: risk.limitedWithoutAdmin,
           }
         : risk,

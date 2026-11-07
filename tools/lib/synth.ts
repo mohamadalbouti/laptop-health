@@ -20,6 +20,7 @@ type Gpu = Snapshot['gpus']['value'][number];
 type Disk = Snapshot['disks']['value'][number];
 
 export const COLLECTED_AT = '2026-06-01T12:00:00Z';
+const UPTIME_HOURS = 30;
 const SRC = 'synthetic';
 const GiB = 1024 ** 3;
 export const TRUST_E_NOSIGNATURE = -2146762496;
@@ -114,7 +115,7 @@ export function hardware(spec: HardwareSpec): Snapshot {
       biosVendor: ok('Contoso Firmware'),
       biosVersion: ok('1.00'),
       biosReleaseDate: ok(spec.biosDate),
-      uptimeHours: ok(30),
+      uptimeHours: ok(UPTIME_HOURS),
     },
     cpu: {
       name: ok(spec.cpuName),
@@ -160,7 +161,12 @@ export function hardware(spec: HardwareSpec): Snapshot {
           cycleCount: ok(b.cycles, 'powercfg'),
         }
       : { present: ok(false), name: un(), chargePct: un(), statusCode: un(), designCapacityMWh: un(), fullChargeCapacityMWh: un(), cycleCount: un() },
-    sample: { durationMs: ok(3000), processes: list(ordinaryProcesses()), gpuEngineUsage: list([]), tcpConnections: list([]) },
+    sample: {
+      durationMs: ok(3000),
+      processes: list(ordinaryProcesses(COLLECTED_AT, spec.threads, UPTIME_HOURS)),
+      gpuEngineUsage: list([]),
+      tcpConnections: list([]),
+    },
     autostart: {
       startupEntries: list([{ name: 'SecurityHealth', command: '%windir%\\system32\\SecurityHealthSystray.exe', location: 'HKLM Run', user: null }]),
       scheduledTasks: list([]),
@@ -193,12 +199,36 @@ export function proc(p: Partial<Proc> & { name: string }): Proc {
   };
 }
 
-export function ordinaryProcesses(): Proc[] {
+/**
+ * CPU time for a process that averaged `pct` % of the whole machine
+ * (all logical processors) over `lifetimeH` hours. The engine's lifetime
+ * average should give back `pct`.
+ */
+export const cpuTotalFor = (pct: number, lifetimeH: number, threads: number): number =>
+  Math.round((pct / 100) * lifetimeH * 3_600_000 * threads);
+
+/**
+ * A quiet desktop. Every time is relative to the snapshot's own
+ * collectedAt, and nothing starts before boot: System at boot, the rest
+ * after it. Each process has a small, non-zero lifetime CPU average, so
+ * the lifetime indicator is actually computed (and visible in goldens).
+ */
+export function ordinaryProcesses(collectedAt: string, threads: number, uptimeHours: number): Proc[] {
   nextPid = 1000;
+  const sessionH = Math.min(2, uptimeHours);
+  const at = (h: number) => hoursBefore(collectedAt, h);
+  const busy = (pct: number, h = sessionH) => ({ startTime: at(h), cpuTimeTotalMs: cpuTotalFor(pct, h, threads) });
   return [
-    proc({ pid: 4, name: 'System', pathStatus: 'unavailable', signature: { check: 'no_path', trustResult: null } }),
-    proc({ name: 'svchost.exe', pathStatus: 'needs_admin' }),
     proc({
+      pid: 4,
+      name: 'System',
+      pathStatus: 'unavailable',
+      signature: { check: 'no_path', trustResult: null },
+      ...busy(0.5, uptimeHours),
+    }),
+    proc({ name: 'svchost.exe', pathStatus: 'needs_admin', ...busy(1, uptimeHours) }),
+    proc({
+      ...busy(0.8),
       name: 'explorer.exe',
       path: 'C:\\Windows\\explorer.exe',
       company: 'Microsoft Corporation',
@@ -207,6 +237,7 @@ export function ordinaryProcesses(): Proc[] {
       signature: { check: 'skipped_system_dir', trustResult: null },
     }),
     proc({
+      ...busy(4),
       name: 'msedge.exe',
       path: 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
       company: 'Microsoft Corporation',
@@ -216,6 +247,7 @@ export function ordinaryProcesses(): Proc[] {
       hasVisibleWindow: true,
     }),
     proc({
+      ...busy(2.5),
       name: 'Code.exe',
       path: 'C:\\Users\\USER\\AppData\\Local\\Programs\\Microsoft VS Code\\Code.exe',
       company: 'Microsoft Corporation',
@@ -337,7 +369,11 @@ export const corruptField = (): Snapshot => {
 export const miner = (realHardware?: Snapshot): Snapshot => {
   const s = structuredClone(realHardware ?? i7_8550u_2018());
   const threads = s.cpu.threads.value ?? 8;
+  const now = s.collectedAt ?? COLLECTED_AT;
   const lifetimeH = 60;
+  // The miner has run since boot: the machine must have been up at least
+  // that long (fixture-consistency.ts: no process starts before boot).
+  s.system.uptimeHours = ok(72);
   const m = proc({
     pid: 6666,
     name: 'svchost.exe',
@@ -346,8 +382,8 @@ export const miner = (realHardware?: Snapshot): Snapshot => {
     description: null,
     workingSetBytes: 2 * GiB,
     cpuTimeDeltaMs: 0.74 * 3000 * threads,
-    cpuTimeTotalMs: Math.round(0.74 * lifetimeH * 3_600_000 * threads),
-    startTime: hoursBefore(COLLECTED_AT, lifetimeH),
+    cpuTimeTotalMs: cpuTotalFor(74, lifetimeH, threads),
+    startTime: hoursBefore(now, lifetimeH),
     signature: { check: 'checked', trustResult: TRUST_E_NOSIGNATURE },
   });
   s.sample.processes.value.push(m);
@@ -359,7 +395,7 @@ export const miner = (realHardware?: Snapshot): Snapshot => {
     name: 'WindowsUpdateCheck',
     state: 'Ready',
     actions: ['C:\\Users\\USER\\AppData\\Local\\Temp\\svchost.exe --donate-level 1'],
-    lastRunTime: hoursBefore(COLLECTED_AT, lifetimeH),
+    lastRunTime: hoursBefore(now, lifetimeH),
   });
   return s;
 };
@@ -385,6 +421,38 @@ export const injection = (): Snapshot => {
   return s;
 };
 
+/**
+ * DELIBERATELY INCONSISTENT. A busy background process whose start time is
+ * after collectedAt (what a collector bug or a clock change would send).
+ * The engine guard must report its lifetime CPU as unavailable, never
+ * compute a value from a negative lifetime. Keeps the guard covered now
+ * that every other fixture is consistent.
+ */
+export const BAD_START_PID = 8100;
+export const badStartTime = (): Snapshot => {
+  const s = i7_1360p();
+  s.sample.processes.value.push(
+    proc({
+      pid: BAD_START_PID,
+      name: 'worker.exe',
+      path: 'C:\\Program Files\\Worker\\worker.exe',
+      cpuTimeTotalMs: cpuTotalFor(90, 2, 16),
+      startTime: hoursBefore(COLLECTED_AT, -1),
+    }),
+  );
+  return s;
+};
+
+/**
+ * Fixtures that break a consistency rule on purpose, with the exact
+ * problems they are allowed to have. Any other problem still fails.
+ */
+export const DELIBERATELY_INCONSISTENT: Record<string, string[]> = {
+  'synth-bad-start-time': [
+    `sample.processes[pid=${BAD_START_PID}].startTime: 2026-06-01T13:00:00.000Z is after collectedAt ${COLLECTED_AT}`,
+  ],
+};
+
 export const SYNTHETIC: Record<string, () => Snapshot> = {
   'synth-i7-1360p': i7_1360p,
   'synth-2012-i7-3630qm': i7_3630qm_2012,
@@ -394,12 +462,19 @@ export const SYNTHETIC: Record<string, () => Snapshot> = {
   'synth-corrupt-field': corruptField,
   'synth-miner': () => miner(),
   'synth-injection': injection,
+  'synth-bad-start-time': badStartTime,
 };
 
 /** Real sanitized hardware + synthetic processes (ADR 0006). */
 export function withSyntheticProcesses(realHardware: Snapshot): Snapshot {
   const s = structuredClone(realHardware);
-  s.sample.processes = list(ordinaryProcesses());
+  // Times follow the real snapshot's own clock, not the synthetic one:
+  // using COLLECTED_AT here put every process five months after this
+  // snapshot was taken, and lifetime CPU was never computed on it.
+  const collectedAt = s.collectedAt ?? COLLECTED_AT;
+  const threads = s.cpu.threads.value ?? 8;
+  const uptime = s.system.uptimeHours.status === 'ok' && s.system.uptimeHours.value !== null ? s.system.uptimeHours.value : UPTIME_HOURS;
+  s.sample.processes = list(ordinaryProcesses(collectedAt, threads, uptime));
   s.sample.gpuEngineUsage = list([]);
   s.sample.tcpConnections = list([]);
   return s;

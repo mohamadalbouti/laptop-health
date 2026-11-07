@@ -390,30 +390,45 @@ function buildContext(snapshot: unknown): Ctx {
 const emptyCoverage = (): Coverage =>
   Object.fromEntries(INDICATORS.map((k) => [k, { evaluated: 0, unavailable: 0, needsAdmin: 0 }])) as Coverage;
 
+/**
+ * Every scanned process with all its indicators, flagged or not (Idle and
+ * System skipped). riskReport keeps only the flagged ones; this full list
+ * is for tests and goldens, which need to see an indicator that was
+ * computed and came out "clear". Never throws.
+ */
+export function scoreAll(snapshot: unknown, ctx: Ctx = buildContext(snapshot)): ProcessRisk[] {
+  const all: ProcessRisk[] = [];
+  try {
+    const procs = listField(at(snapshot, 'sample', 'processes'));
+    if (procs.status !== 'ok') return all;
+    for (const p of procs.value) {
+      const pid = finite(own(p, 'pid'));
+      if (pid === null || pid <= 4) continue; // Idle and System
+      try {
+        all.push(scoreProcess(p, ctx));
+      } catch {
+        continue;
+      }
+    }
+  } catch {
+    return all;
+  }
+  return all;
+}
+
 export function riskReport(snapshot: unknown): RiskReport {
   try {
     const ctx = buildContext(snapshot);
     const procs = listField(at(snapshot, 'sample', 'processes'));
     const coverage = emptyCoverage();
-    const all: ProcessRisk[] = [];
+    const all = scoreAll(snapshot, ctx);
 
-    if (procs.status === 'ok') {
-      for (const p of procs.value) {
-        const pid = finite(own(p, 'pid'));
-        if (pid === null || pid <= 4) continue; // Idle and System
-        let r: ProcessRisk;
-        try {
-          r = scoreProcess(p, ctx);
-        } catch {
-          continue;
-        }
-        all.push(r);
-        for (const k of INDICATORS) {
-          const s = r.indicators[k].status;
-          if (s === 'hit' || s === 'clear') coverage[k].evaluated++;
-          else if (s === 'needs_admin') coverage[k].needsAdmin++;
-          else coverage[k].unavailable++;
-        }
+    for (const r of all) {
+      for (const k of INDICATORS) {
+        const s = r.indicators[k].status;
+        if (s === 'hit' || s === 'clear') coverage[k].evaluated++;
+        else if (s === 'needs_admin') coverage[k].needsAdmin++;
+        else coverage[k].unavailable++;
       }
     }
 
