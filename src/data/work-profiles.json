@@ -1,0 +1,77 @@
+{
+  "description": "Hardware thresholds per work type (SPEC-WINDOWS-V1 4.1-4.3). CPU thresholds are named reference architectures from the CPU database, compared against the CPU's effective date (ADR 0005 precedence). LINKED to the date convention: changing either requires re-running src/engine/cpu-fitness.calibration.test.ts and updating ADR 0005. v3Year records the v3 threshold each one replaces; the calibration test proves the same pass/fail as v3 except for documented, intentional differences.",
+  "reviewedAt": "2026-11",
+  "cpuThresholds": {
+    "kaby-lake-r": { "reference": "intel-kaby-lake-r", "date": "2017-08", "v3Year": 2018 },
+    "picasso": { "reference": "amd-picasso", "date": "2019-01", "v3Year": 2019 },
+    "comet-lake-u": { "reference": "intel-comet-lake-u", "date": "2019-07", "v3Year": 2020 },
+    "tiger-lake-u": { "reference": "intel-tiger-lake-u", "date": "2020-09", "v3Year": 2021 },
+    "alder-lake": { "reference": "intel-alder-lake", "date": "2022-01", "v3Year": 2022 },
+    "raptor-lake": { "reference": "intel-raptor-lake", "date": "2023-01", "v3Year": 2023 },
+    "meteor-lake": { "reference": "intel-meteor-lake", "date": "2023-12", "v3Year": 2024 }
+  },
+  "profiles": [
+    {
+      "key": "office",
+      "ram": { "min": 8, "good": 16 }, "threads": { "min": 4, "good": 8 },
+      "cpuFloor": "kaby-lake-r", "cpuGood": "comet-lake-u",
+      "tier": { "min": "budget", "good": "entry" },
+      "needsDedicatedGpu": false, "needsVirtualization": false, "needsFastStorage": false, "storageFloorGB": 256
+    },
+    {
+      "key": "general",
+      "ram": { "min": 4, "good": 8 }, "threads": { "min": 2, "good": 4 },
+      "cpuFloor": "kaby-lake-r", "cpuGood": "comet-lake-u",
+      "tier": { "min": "budget", "good": "budget" },
+      "needsDedicatedGpu": false, "needsVirtualization": false, "needsFastStorage": false, "storageFloorGB": 128
+    },
+    {
+      "key": "dev",
+      "ram": { "min": 16, "good": 32 }, "threads": { "min": 8, "good": 12 },
+      "cpuFloor": "comet-lake-u", "cpuGood": "alder-lake",
+      "tier": { "min": "entry", "good": "mainstream" },
+      "needsDedicatedGpu": false, "needsVirtualization": false, "needsFastStorage": true, "storageFloorGB": 512
+    },
+    {
+      "key": "virt_lab",
+      "ram": { "min": 16, "good": 32 }, "threads": { "min": 8, "good": 16 },
+      "cpuFloor": "comet-lake-u", "cpuGood": "alder-lake",
+      "tier": { "min": "mainstream", "good": "performance" },
+      "needsDedicatedGpu": false, "needsVirtualization": true, "needsFastStorage": true, "storageFloorGB": 512
+    },
+    {
+      "key": "media",
+      "ram": { "min": 16, "good": 32 }, "threads": { "min": 8, "good": 12 },
+      "cpuFloor": "tiger-lake-u", "cpuGood": "raptor-lake",
+      "tier": { "min": "mainstream", "good": "performance" },
+      "needsDedicatedGpu": true, "needsVirtualization": false, "needsFastStorage": true, "storageFloorGB": 1024
+    },
+    {
+      "key": "design3d",
+      "ram": { "min": 16, "good": 32 }, "threads": { "min": 6, "good": 10 },
+      "cpuFloor": "comet-lake-u", "cpuGood": "alder-lake",
+      "tier": { "min": "mainstream", "good": "performance" },
+      "needsDedicatedGpu": true, "needsVirtualization": false, "needsFastStorage": true, "storageFloorGB": 1024
+    },
+    {
+      "key": "datasci",
+      "ram": { "min": 32, "good": 64 }, "threads": { "min": 8, "good": 16 },
+      "cpuFloor": "tiger-lake-u", "cpuGood": "raptor-lake",
+      "tier": { "min": "mainstream", "good": "performance" },
+      "needsDedicatedGpu": true, "needsVirtualization": false, "needsFastStorage": true, "storageFloorGB": 1024
+    },
+    {
+      "key": "gaming",
+      "ram": { "min": 16, "good": 32 }, "threads": { "min": 6, "good": 12 },
+      "cpuFloor": "tiger-lake-u", "cpuGood": "raptor-lake",
+      "tier": { "min": "mainstream", "good": "performance" },
+      "needsDedicatedGpu": true, "needsVirtualization": false, "needsFastStorage": true, "storageFloorGB": 1024
+    }
+  ],
+  "aiUsage": [
+    { "key": "none", "ram": { "min": 0, "good": 0 }, "vramGB": 0, "cpuFloor": null, "cpuGood": null },
+    { "key": "cloud", "ram": { "min": 16, "good": 16 }, "vramGB": 0, "cpuFloor": "picasso", "cpuGood": "tiger-lake-u" },
+    { "key": "agents", "ram": { "min": 16, "good": 32 }, "vramGB": 0, "cpuFloor": "tiger-lake-u", "cpuGood": "raptor-lake" },
+    { "key": "local", "ram": { "min": 32, "good": 64 }, "vramGB": 8, "cpuFloor": "alder-lake", "cpuGood": "meteor-lake" }
+  ]
+}

@@ -1,0 +1,144 @@
+{
+  "description": "Layer 2 of the CPU database (docs/SPEC-CPU-DATABASE.md section 7). Checked BEFORE cpu-families.json. Complete records for single models whose facts differ from their family: rebadges (architectureDate older than the model's own date), a later launch than the family, or a per-model NPU value. Same record structure and rules as cpu-families.json.",
+  "reviewedAt": "2026-11",
+  "records": [
+    {
+      "id": "amd-ryzen-7-7730u",
+      "pattern": "\\bRyzen\\s+7\\s+7730U\\b",
+      "exampleModels": ["AMD Ryzen 7 7730U with Radeon Graphics"],
+      "vendor": "AMD", "family": "Ryzen 7030 Mobile", "codename": "Barcelo-R",
+      "launchDate": "2023-01",
+      "architectureDate": "2021-01",
+      "architectureSource": "https://www.amd.com/en/support/downloads/drivers.html/processors/ryzen/ryzen-5000-series/amd-ryzen-7-5800u.html",
+      "performanceTier": "mainstream", "npuTops": 0, "memorySoldered": false, "maxMemoryGB": 64, "unifiedMemory": false,
+      "notes": ["rebadged_older_architecture"],
+      "source": "https://www.amd.com/en/products/processors/laptop/ryzen/7000-series/amd-ryzen-7-7730u.html"
+    },
+    {
+      "id": "amd-ryzen-5-7530u",
+      "pattern": "\\bRyzen\\s+5\\s+7530U\\b",
+      "exampleModels": ["AMD Ryzen 5 7530U with Radeon Graphics"],
+      "vendor": "AMD", "family": "Ryzen 7030 Mobile", "codename": "Barcelo-R",
+      "launchDate": "2023-01",
+      "architectureDate": "2021-01",
+      "architectureSource": "https://www.amd.com/en/support/downloads/drivers.html/processors/ryzen/ryzen-5000-series/amd-ryzen-7-5800u.html",
+      "performanceTier": "mainstream", "npuTops": 0, "memorySoldered": false, "maxMemoryGB": 64, "unifiedMemory": false,
+      "notes": ["rebadged_older_architecture"],
+      "source": "https://www.amd.com/en/products/processors/laptop/ryzen/7000-series/amd-ryzen-5-7530u.html"
+    },
+    {
+      "id": "amd-ryzen-5-7430u",
+      "pattern": "\\bRyzen\\s+5\\s+7430U\\b",
+      "exampleModels": ["AMD Ryzen 5 7430U with Radeon Graphics"],
+      "vendor": "AMD", "family": "Ryzen 7030 Mobile", "codename": "Barcelo-R",
+      "launchDate": "2023-10",
+      "architectureDate": "2021-01",
+      "architectureSource": "https://www.amd.com/en/support/downloads/drivers.html/processors/ryzen/ryzen-5000-series/amd-ryzen-7-5800u.html",
+      "performanceTier": "mainstream", "npuTops": 0, "memorySoldered": false, "maxMemoryGB": 64, "unifiedMemory": false,
+      "notes": ["rebadged_older_architecture"],
+      "source": "https://www.amd.com/en/products/processors/laptop/ryzen/7000-series/amd-ryzen-5-7430u.html"
+    },
+    {
+      "id": "amd-ryzen-5-7520u",
+      "pattern": "\\bRyzen\\s+5\\s+7520U\\b",
+      "exampleModels": ["AMD Ryzen 5 7520U with Radeon Graphics"],
+      "vendor": "AMD", "family": "Ryzen 7020 Mobile", "codename": "Mendocino",
+      "launchDate": "2022-09",
+      "performanceTier": "entry", "npuTops": 0, "memorySoldered": true, "maxMemoryGB": 16, "unifiedMemory": false,
+      "notes": ["older_core_architecture", "memory_soldered_lpddr_only"],
+      "source": "https://www.amd.com/en/products/processors/laptop/ryzen/7000-series/amd-ryzen-5-7520u.html"
+    },
+    {
+      "id": "amd-ryzen-3-7320u",
+      "pattern": "\\bRyzen\\s+3\\s+7320U\\b",
+      "exampleModels": ["AMD Ryzen 3 7320U with Radeon Graphics"],
+      "vendor": "AMD", "family": "Ryzen 7020 Mobile", "codename": "Mendocino",
+      "launchDate": "2022-09",
+      "performanceTier": "entry", "npuTops": 0, "memorySoldered": true, "maxMemoryGB": 16, "unifiedMemory": false,
+      "notes": ["older_core_architecture", "memory_soldered_lpddr_only"],
+      "source": "https://www.amd.com/en/products/processors/laptop/ryzen/7000-series/amd-ryzen-3-7320u.html"
+    },
+    {
+      "id": "amd-ryzen-7-7735hs",
+      "pattern": "\\bRyzen\\s+7\\s+7735HS\\b",
+      "exampleModels": ["AMD Ryzen 7 7735HS with Radeon Graphics"],
+      "vendor": "AMD", "family": "Ryzen 7035 Mobile", "codename": "Rembrandt-R",
+      "launchDate": "2023-01",
+      "architectureDate": "2022-01",
+      "architectureSource": "https://www.amd.com/en/newsroom/press-releases/2022-1-4-amd-unveils-new-ryzen-mobile-processors-uniting-z.html",
+      "performanceTier": "performance", "npuTops": 0, "memorySoldered": false, "maxMemoryGB": 64, "unifiedMemory": false,
+      "notes": ["rebadged_older_architecture"],
+      "source": "https://www.amd.com/en/newsroom/press-releases/2023-1-4-amd-extends-its-leadership-with-the-introduction-o.html"
+    },
+    {
+      "id": "amd-ryzen-5-7535hs",
+      "pattern": "\\bRyzen\\s+5\\s+7535HS\\b",
+      "exampleModels": ["AMD Ryzen 5 7535HS with Radeon Graphics"],
+      "vendor": "AMD", "family": "Ryzen 7035 Mobile", "codename": "Rembrandt-R",
+      "launchDate": "2023-01",
+      "architectureDate": "2022-01",
+      "architectureSource": "https://www.amd.com/en/newsroom/press-releases/2022-1-4-amd-unveils-new-ryzen-mobile-processors-uniting-z.html",
+      "performanceTier": "performance", "npuTops": 0, "memorySoldered": false, "maxMemoryGB": 64, "unifiedMemory": false,
+      "notes": ["rebadged_older_architecture"],
+      "source": "https://www.amd.com/en/newsroom/press-releases/2023-1-4-amd-extends-its-leadership-with-the-introduction-o.html"
+    },
+    {
+      "id": "amd-ryzen-7-5825u",
+      "pattern": "\\bRyzen\\s+7\\s+5825U\\b",
+      "exampleModels": ["AMD Ryzen 7 5825U with Radeon Graphics"],
+      "vendor": "AMD", "family": "Ryzen 5000 Mobile refresh", "codename": "Barcelo",
+      "launchDate": "2022-01",
+      "architectureDate": "2021-01",
+      "architectureSource": "https://www.amd.com/en/support/downloads/drivers.html/processors/ryzen/ryzen-5000-series/amd-ryzen-7-5800u.html",
+      "performanceTier": "mainstream", "npuTops": 0, "memorySoldered": false, "maxMemoryGB": 64, "unifiedMemory": false,
+      "notes": ["rebadged_older_architecture"],
+      "source": "https://www.amd.com/en/support/downloads/drivers.html/processors/ryzen/ryzen-5000-series/amd-ryzen-7-5825u.html"
+    },
+    {
+      "id": "amd-ryzen-7-5700u",
+      "pattern": "\\bRyzen\\s+7\\s+5700U\\b",
+      "exampleModels": ["AMD Ryzen 7 5700U with Radeon Graphics"],
+      "vendor": "AMD", "family": "Ryzen 5000 Mobile (Zen 2)", "codename": "Lucienne",
+      "launchDate": "2021-01",
+      "architectureDate": "2020-01",
+      "architectureSource": "https://www.amd.com/en/support/downloads/drivers.html/processors/ryzen/ryzen-4000-series/amd-ryzen-7-4700u.html",
+      "performanceTier": "mainstream", "npuTops": 0, "memorySoldered": false, "maxMemoryGB": null, "unifiedMemory": false,
+      "notes": ["rebadged_older_architecture"],
+      "source": "https://www.amd.com/en/support/downloads/drivers.html/processors/ryzen/ryzen-5000-series/amd-ryzen-7-5700u.html"
+    },
+    {
+      "id": "amd-ryzen-5-5500u",
+      "pattern": "\\bRyzen\\s+5\\s+5500U\\b",
+      "exampleModels": ["AMD Ryzen 5 5500U with Radeon Graphics"],
+      "vendor": "AMD", "family": "Ryzen 5000 Mobile (Zen 2)", "codename": "Lucienne",
+      "launchDate": "2021-01",
+      "architectureDate": "2020-01",
+      "architectureSource": "https://www.amd.com/en/support/downloads/drivers.html/processors/ryzen/ryzen-4000-series/amd-ryzen-7-4700u.html",
+      "performanceTier": "mainstream", "npuTops": 0, "memorySoldered": false, "maxMemoryGB": null, "unifiedMemory": false,
+      "notes": ["rebadged_older_architecture"],
+      "source": "https://www.amd.com/en/support/downloads/drivers.html/processors/ryzen/ryzen-5000-series/amd-ryzen-5-5500u.html"
+    },
+    {
+      "id": "amd-ryzen-3-5300u",
+      "pattern": "\\bRyzen\\s+3\\s+5300U\\b",
+      "exampleModels": ["AMD Ryzen 3 5300U with Radeon Graphics"],
+      "vendor": "AMD", "family": "Ryzen 5000 Mobile (Zen 2)", "codename": "Lucienne",
+      "launchDate": "2021-01",
+      "architectureDate": "2020-01",
+      "architectureSource": "https://www.amd.com/en/support/downloads/drivers.html/processors/ryzen/ryzen-4000-series/amd-ryzen-7-4700u.html",
+      "performanceTier": "entry", "npuTops": 0, "memorySoldered": false, "maxMemoryGB": null, "unifiedMemory": false,
+      "notes": ["rebadged_older_architecture"],
+      "source": "https://www.amd.com/en/support/downloads/drivers.html/processors/ryzen/ryzen-5000-series/amd-ryzen-3-5300u.html"
+    },
+    {
+      "id": "intel-core-ultra-7-258v",
+      "pattern": "\\bCore\\s+Ultra\\s+7\\s+258V\\b",
+      "exampleModels": ["Intel(R) Core(TM) Ultra 7 258V"],
+      "vendor": "Intel", "family": "Core Ultra Series 2 (V)", "codename": "Lunar Lake",
+      "launchDate": "2024-09",
+      "performanceTier": "mainstream", "npuTops": 47, "memorySoldered": true, "maxMemoryGB": 32, "unifiedMemory": false,
+      "notes": ["memory_soldered_on_package"],
+      "source": "https://www.intel.com/content/www/us/en/products/sku/240957/intel-core-ultra-7-processor-258v-12m-cache-up-to-4-80-ghz/specifications.html"
+    }
+  ]
+}

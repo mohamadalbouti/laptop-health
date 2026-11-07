@@ -1,0 +1,581 @@
+{
+  "description": "Layer 1 of the CPU database (docs/SPEC-CPU-DATABASE.md). Patterns are case-insensitive regular expressions tested against the cleaned processor name (see src/engine/cpu-generation.ts cleanCpuName). A pattern lists only model numbers verified to share the family's launch date; later sub-batches are left out on purpose and fall back to the BIOS date. Dates: ADR 0005. memorySoldered = the processor itself forces soldered memory (on-package or LPDDR-only); false means it supports socketed memory, the laptop may still solder it. npuTops null = varies by model or not stated per model.",
+  "reviewedAt": "2026-11",
+  "tierRules": [
+    { "pattern": "\\bCore\\s+i3-N\\d{3}\\b|\\bCore\\s+3\\s+N\\d{3}\\b", "tier": "budget" },
+    { "pattern": "\\d{3,5}\\s*HX\\b", "tier": "high_end" },
+    { "pattern": "\\bi[3579]-\\d{4}Y\\b|\\bi[357]-\\dY\\d{2}\\b", "tier": "entry" },
+    { "pattern": "\\bi3-\\d|\\bRyzen\\s+3\\s+\\d|\\bCore\\s+3\\s+\\d", "tier": "entry" },
+    { "pattern": "\\bi9-\\d|\\bRyzen\\s+9\\s+\\d", "tier": "performance" },
+    { "pattern": "\\bi[57]-\\d{4,5}(?:H|HQ|HK|HS|MQ|QM|XM|MX)\\b|\\bRyzen\\s+[57]\\s+\\d{4}(?:H|HS)\\b", "tier": "performance" },
+    { "pattern": "\\bi[57]-\\d|\\bRyzen\\s+[57]\\s+\\d|\\bCore\\s+[57]\\s+\\d", "tier": "mainstream" }
+  ],
+  "records": [
+    {
+      "id": "intel-sandy-bridge",
+      "pattern": "\\bi[357]-2\\d{3}(?:M|QM|XM)\\b",
+      "exampleModels": ["Intel(R) Core(TM) i7-2620M CPU @ 2.70GHz", "Intel(R) Core(TM) i5-2410M CPU @ 2.30GHz"],
+      "vendor": "Intel", "family": "Core 2nd Gen", "codename": "Sandy Bridge",
+      "launchDate": "2011-01",
+      "performanceTier": "mainstream", "tierByModelNumber": true, "npuTops": 0, "memorySoldered": false, "maxMemoryGB": 16, "unifiedMemory": false,
+      "notes": [],
+      "source": "https://www.intel.com/content/www/us/en/products/sku/52231/intel-core-i72620m-processor-4m-cache-up-to-3-40-ghz/specifications.html"
+    },
+    {
+      "id": "intel-ivy-bridge",
+      "pattern": "\\bi[357]-3\\d{3}(?:M|QM|XM|U|Y)\\b",
+      "exampleModels": ["Intel(R) Core(TM) i7-3720QM CPU @ 2.60GHz", "Intel(R) Core(TM) i7-3630QM CPU @ 2.40GHz"],
+      "vendor": "Intel", "family": "Core 3rd Gen", "codename": "Ivy Bridge",
+      "launchDate": "2012-04",
+      "performanceTier": "mainstream", "tierByModelNumber": true, "npuTops": 0, "memorySoldered": false, "maxMemoryGB": 32, "unifiedMemory": false,
+      "notes": [],
+      "source": "https://www.intel.com/content/www/us/en/products/sku/64891/intel-core-i73720qm-processor-6m-cache-up-to-3-60-ghz/specifications.html"
+    },
+    {
+      "id": "intel-haswell",
+      "pattern": "\\bi[357]-4\\d{3}(?:M|MQ|MX|HQ|H|U|Y)\\b",
+      "exampleModels": ["Intel(R) Core(TM) i7-4700MQ CPU @ 2.40GHz", "Intel(R) Core(TM) i7-4700HQ CPU @ 2.40GHz"],
+      "vendor": "Intel", "family": "Core 4th Gen", "codename": "Haswell",
+      "launchDate": "2013-04",
+      "performanceTier": "mainstream", "tierByModelNumber": true, "npuTops": 0, "memorySoldered": false, "maxMemoryGB": 32, "unifiedMemory": false,
+      "notes": [],
+      "source": "https://www.intel.com/content/www/us/en/products/sku/75117/intel-core-i74700mq-processor-6m-cache-up-to-3-40-ghz/specifications.html"
+    },
+    {
+      "id": "intel-broadwell-u",
+      "pattern": "\\bi[357]-5\\d{3}U\\b",
+      "exampleModels": ["Intel(R) Core(TM) i5-5200U CPU @ 2.20GHz"],
+      "vendor": "Intel", "family": "Core 5th Gen", "codename": "Broadwell",
+      "launchDate": "2015-01",
+      "performanceTier": "mainstream", "tierByModelNumber": true, "npuTops": 0, "memorySoldered": false, "maxMemoryGB": 16, "unifiedMemory": false,
+      "notes": [],
+      "source": "https://www.intel.com/content/www/us/en/products/sku/85212/intel-core-i55200u-processor-3m-cache-up-to-2-70-ghz/specifications.html"
+    },
+    {
+      "id": "intel-skylake",
+      "pattern": "\\bi[357]-6\\d{3}(?:U|HQ|HK|H)\\b",
+      "exampleModels": ["Intel(R) Core(TM) i7-6700HQ CPU @ 2.60GHz", "Intel(R) Core(TM) i5-6200U CPU @ 2.30GHz"],
+      "vendor": "Intel", "family": "Core 6th Gen", "codename": "Skylake",
+      "launchDate": "2015-07",
+      "performanceTier": "mainstream", "tierByModelNumber": true, "npuTops": 0, "memorySoldered": false, "maxMemoryGB": 64, "unifiedMemory": false,
+      "notes": [],
+      "source": "https://www.intel.com/content/www/us/en/products/sku/88967/intel-core-i76700hq-processor-6m-cache-up-to-3-50-ghz/specifications.html"
+    },
+    {
+      "id": "intel-kaby-lake-u",
+      "pattern": "\\bi[357]-7[125]00U\\b",
+      "exampleModels": ["Intel(R) Core(TM) i7-7500U CPU @ 2.70GHz", "Intel(R) Core(TM) i5-7200U CPU @ 2.50GHz"],
+      "vendor": "Intel", "family": "Core 7th Gen U", "codename": "Kaby Lake",
+      "launchDate": "2016-07",
+      "performanceTier": "mainstream", "tierByModelNumber": true, "npuTops": 0, "memorySoldered": false, "maxMemoryGB": 32, "unifiedMemory": false,
+      "notes": [],
+      "source": "https://www.intel.com/content/www/us/en/products/sku/95451/intel-core-i77500u-processor-4m-cache-up-to-3-50-ghz/specifications.html"
+    },
+    {
+      "id": "intel-kaby-lake-h",
+      "pattern": "\\bi[57]-7\\d{3}(?:HQ|HK|H)\\b",
+      "exampleModels": ["Intel(R) Core(TM) i7-7700HQ CPU @ 2.80GHz"],
+      "vendor": "Intel", "family": "Core 7th Gen H", "codename": "Kaby Lake",
+      "launchDate": "2017-01",
+      "performanceTier": "performance", "tierByModelNumber": true, "npuTops": 0, "memorySoldered": false, "maxMemoryGB": 64, "unifiedMemory": false,
+      "notes": [],
+      "source": "https://www.intel.com/content/www/us/en/products/sku/97185/intel-core-i77700hq-processor-6m-cache-up-to-3-80-ghz/specifications.html"
+    },
+    {
+      "id": "intel-kaby-lake-r",
+      "pattern": "\\bi[357]-8[2-6]50U\\b",
+      "exampleModels": ["Intel(R) Core(TM) i7-8550U CPU @ 1.80GHz", "Intel(R) Core(TM) i5-8250U CPU @ 1.60GHz"],
+      "vendor": "Intel", "family": "Core 8th Gen U", "codename": "Kaby Lake R",
+      "launchDate": "2017-08",
+      "performanceTier": "mainstream", "tierByModelNumber": true, "npuTops": 0, "memorySoldered": false, "maxMemoryGB": 32, "unifiedMemory": false,
+      "notes": [],
+      "source": "https://www.intel.com/content/www/us/en/newsroom/news/archive-2017.html"
+    },
+    {
+      "id": "intel-coffee-lake-h",
+      "pattern": "\\bi[579]-8\\d{3}(?:H|HK)\\b",
+      "exampleModels": ["Intel(R) Core(TM) i7-8750H CPU @ 2.20GHz", "Intel(R) Core(TM) i9-8950HK CPU @ 2.90GHz"],
+      "vendor": "Intel", "family": "Core 8th Gen H", "codename": "Coffee Lake",
+      "launchDate": "2018-04",
+      "performanceTier": "performance", "tierByModelNumber": true, "npuTops": 0, "memorySoldered": false, "maxMemoryGB": 64, "unifiedMemory": false,
+      "notes": [],
+      "source": "https://download.intel.com/newsroom/2021/archive/2018-04-03-news-intel-core-i9-processor-comes-mobile-best-gaming-creation-laptop-processor-intel-ever-built.pdf"
+    },
+    {
+      "id": "intel-coffee-lake-r-h",
+      "pattern": "\\bi[579]-9\\d{3}(?:H|HK)\\b",
+      "exampleModels": ["Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz", "Intel(R) Core(TM) i9-9980HK CPU @ 2.40GHz"],
+      "vendor": "Intel", "family": "Core 9th Gen H", "codename": "Coffee Lake Refresh",
+      "launchDate": "2019-04",
+      "performanceTier": "performance", "tierByModelNumber": true, "npuTops": 0, "memorySoldered": false, "maxMemoryGB": 128, "unifiedMemory": false,
+      "notes": [],
+      "source": "https://download.intel.com/newsroom/2021/archive/2019-04-23-news-9th-gen-intel-core-mobile-h-series.pdf"
+    },
+    {
+      "id": "intel-ice-lake",
+      "pattern": "\\bi[357]-10\\d{2}G[147]\\b",
+      "exampleModels": ["Intel(R) Core(TM) i7-1065G7 CPU @ 1.30GHz", "Intel(R) Core(TM) i5-1035G1 CPU @ 1.00GHz"],
+      "vendor": "Intel", "family": "Core 10th Gen (Ice Lake)", "codename": "Ice Lake",
+      "launchDate": "2019-08",
+      "performanceTier": "mainstream", "tierByModelNumber": true, "npuTops": 0, "memorySoldered": false, "maxMemoryGB": 64, "unifiedMemory": false,
+      "notes": [],
+      "source": "https://download.intel.com/newsroom/2021/archive/2019-08-01-news-intel-launches-first-10th-gen-intel-core-processors-redefining-next-era-laptop-experiences.pdf"
+    },
+    {
+      "id": "intel-comet-lake-u",
+      "pattern": "\\bi[357]-10[1257]10U\\b",
+      "exampleModels": ["Intel(R) Core(TM) i7-10510U CPU @ 1.80GHz", "Intel(R) Core(TM) i5-10210U CPU @ 1.60GHz"],
+      "vendor": "Intel", "family": "Core 10th Gen U", "codename": "Comet Lake",
+      "launchDate": "2019-07",
+      "performanceTier": "mainstream", "tierByModelNumber": true, "npuTops": 0, "memorySoldered": false, "maxMemoryGB": 64, "unifiedMemory": false,
+      "notes": [],
+      "source": "https://www.intel.com/content/www/us/en/products/sku/196449/intel-core-i710510u-processor-8m-cache-up-to-4-90-ghz/specifications.html"
+    },
+    {
+      "id": "intel-comet-lake-h",
+      "pattern": "\\bi[579]-10(?:300|400|750|850|875)H\\b|\\bi9-10980HK\\b",
+      "exampleModels": ["Intel(R) Core(TM) i7-10750H CPU @ 2.60GHz"],
+      "vendor": "Intel", "family": "Core 10th Gen H", "codename": "Comet Lake",
+      "launchDate": "2020-04",
+      "performanceTier": "performance", "tierByModelNumber": true, "npuTops": 0, "memorySoldered": false, "maxMemoryGB": 128, "unifiedMemory": false,
+      "notes": [],
+      "source": "https://www.intel.com/content/www/us/en/newsroom/news/10th-gen-intel-core-h-series-introduces-worlds-fastest-mobile-processor-5-3-ghz.html"
+    },
+    {
+      "id": "intel-tiger-lake-u",
+      "pattern": "\\bi[357]-11(?:15|25|35|65|85)G[47]\\b",
+      "exampleModels": ["11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz", "11th Gen Intel(R) Core(TM) i7-1165G7 @ 2.80GHz"],
+      "vendor": "Intel", "family": "Core 11th Gen U", "codename": "Tiger Lake",
+      "launchDate": "2020-09",
+      "performanceTier": "mainstream", "tierByModelNumber": true, "npuTops": 0, "memorySoldered": false, "maxMemoryGB": 64, "unifiedMemory": false,
+      "notes": [],
+      "source": "https://www.intel.com/content/www/us/en/newsroom/news/11th-gen-tiger-lake-evo.html"
+    },
+    {
+      "id": "intel-tiger-lake-h35",
+      "pattern": "\\bi[57]-113(?:00|70|75)H\\b",
+      "exampleModels": ["11th Gen Intel(R) Core(TM) i7-11370H @ 3.30GHz"],
+      "vendor": "Intel", "family": "Core 11th Gen H35", "codename": "Tiger Lake",
+      "launchDate": "2021-01",
+      "architectureDate": "2020-09",
+      "architectureSource": "https://www.intel.com/content/www/us/en/newsroom/news/11th-gen-tiger-lake-evo.html",
+      "performanceTier": "performance", "tierByModelNumber": true, "npuTops": 0, "memorySoldered": false, "maxMemoryGB": 64, "unifiedMemory": false,
+      "notes": ["rebadged_older_architecture"],
+      "source": "https://www.intel.com/content/www/us/en/products/sku/196655/intel-core-i711370h-processor-12m-cache-up-to-4-80-ghz-with-ipu/specifications.html"
+    },
+    {
+      "id": "intel-tiger-lake-h45",
+      "pattern": "\\bi[579]-11(?:260|400|600|800|850|900|950)H\\b|\\bi9-11980HK\\b",
+      "exampleModels": ["11th Gen Intel(R) Core(TM) i7-11800H @ 2.30GHz", "11th Gen Intel(R) Core(TM) i5-11400H @ 2.70GHz"],
+      "vendor": "Intel", "family": "Core 11th Gen H45", "codename": "Tiger Lake-H",
+      "launchDate": "2021-05",
+      "performanceTier": "performance", "tierByModelNumber": true, "npuTops": 0, "memorySoldered": false, "maxMemoryGB": 128, "unifiedMemory": false,
+      "notes": [],
+      "source": "https://www.intel.com/content/www/us/en/newsroom/news/11th-gen-core-mobile-h.html"
+    },
+    {
+      "id": "intel-alder-lake",
+      "pattern": "\\bi[3579]-12\\d{2}[PU]\\b|\\bi[3579]-12\\d{3}HK?\\b",
+      "exampleModels": ["12th Gen Intel(R) Core(TM) i7-12700H", "12th Gen Intel(R) Core(TM) i7-1260P", "12th Gen Intel(R) Core(TM) i5-1235U"],
+      "vendor": "Intel", "family": "Core 12th Gen", "codename": "Alder Lake",
+      "launchDate": "2022-01",
+      "performanceTier": "mainstream", "tierByModelNumber": true, "npuTops": 0, "memorySoldered": false, "maxMemoryGB": 64, "unifiedMemory": false,
+      "notes": [],
+      "source": "https://download.intel.com/newsroom/archive/2025/en-us-2022-01-06-intel-at-ces-2022.pdf"
+    },
+    {
+      "id": "intel-alder-lake-hx",
+      "pattern": "\\bi[579]-12\\d{3}HX\\b",
+      "exampleModels": ["12th Gen Intel(R) Core(TM) i9-12900HX", "12th Gen Intel(R) Core(TM) i7-12800HX"],
+      "vendor": "Intel", "family": "Core 12th Gen HX", "codename": "Alder Lake",
+      "launchDate": "2022-05",
+      "performanceTier": "high_end", "tierByModelNumber": true, "npuTops": 0, "memorySoldered": false, "maxMemoryGB": null, "unifiedMemory": false,
+      "notes": [],
+      "source": "https://download.intel.com/newsroom/archive/2025/en-us-2022-05-10-12th-gen-intel-core-hx-processors-launch-as-worlds-best-mobile-workstation-platform.pdf"
+    },
+    {
+      "id": "intel-raptor-lake",
+      "pattern": "\\bi[3579]-13\\d{2}[PU]\\b|\\bi[3579]-13\\d{3}(?:HX|HK|H)\\b",
+      "exampleModels": ["13th Gen Intel(R) Core(TM) i7-1360P", "13th Gen Intel(R) Core(TM) i7-13700H", "13th Gen Intel(R) Core(TM) i5-1335U"],
+      "vendor": "Intel", "family": "Core 13th Gen", "codename": "Raptor Lake",
+      "launchDate": "2023-01",
+      "performanceTier": "mainstream", "tierByModelNumber": true, "npuTops": 0, "memorySoldered": false, "maxMemoryGB": 96, "unifiedMemory": false,
+      "notes": [],
+      "source": "https://www.intel.com/content/www/us/en/products/sku/232155/intel-core-i71360p-processor-18m-cache-up-to-5-00-ghz/specifications.html"
+    },
+    {
+      "id": "intel-raptor-lake-r-hx",
+      "pattern": "\\bi[579]-14\\d{3}HX\\b",
+      "exampleModels": ["Intel(R) Core(TM) i7-14700HX", "Intel(R) Core(TM) i9-14900HX"],
+      "vendor": "Intel", "family": "Core 14th Gen HX", "codename": "Raptor Lake Refresh",
+      "launchDate": "2024-01",
+      "architectureDate": "2023-01",
+      "architectureSource": "https://www.intel.com/content/www/us/en/products/sku/232155/intel-core-i71360p-processor-18m-cache-up-to-5-00-ghz/specifications.html",
+      "performanceTier": "high_end", "tierByModelNumber": true, "npuTops": 0, "memorySoldered": false, "maxMemoryGB": 192, "unifiedMemory": false,
+      "notes": ["rebadged_older_architecture"],
+      "source": "https://www.intel.com/content/www/us/en/newsroom/news/ces-2024-client-processor-news.html"
+    },
+    {
+      "id": "intel-core-series-1",
+      "pattern": "\\bCore\\s+[57]\\s+1(?:20|50)U\\b",
+      "exampleModels": ["Intel(R) Core(TM) 7 150U", "Intel(R) Core(TM) 5 120U"],
+      "vendor": "Intel", "family": "Core Series 1", "codename": "Raptor Lake",
+      "launchDate": "2024-01",
+      "architectureDate": "2023-01",
+      "architectureSource": "https://www.intel.com/content/www/us/en/products/sku/236795/intel-core-7-processor-150u-12m-cache-up-to-5-40-ghz/specifications.html",
+      "performanceTier": "mainstream", "tierByModelNumber": true, "npuTops": 0, "memorySoldered": false, "maxMemoryGB": null, "unifiedMemory": false,
+      "notes": ["rebadged_older_architecture"],
+      "source": "https://www.intel.com/content/www/us/en/newsroom/news/ces-2024-client-processor-news.html"
+    },
+    {
+      "id": "intel-meteor-lake",
+      "pattern": "\\bCore\\s+Ultra\\s+[579]\\s+1\\d5[HU]\\b",
+      "exampleModels": ["Intel(R) Core(TM) Ultra 7 155H", "Intel(R) Core(TM) Ultra 5 125H", "Intel(R) Core(TM) Ultra 7 155U"],
+      "vendor": "Intel", "family": "Core Ultra Series 1", "codename": "Meteor Lake",
+      "launchDate": "2023-12",
+      "performanceTier": "mainstream", "npuTops": 11, "memorySoldered": false, "maxMemoryGB": 96, "unifiedMemory": false,
+      "notes": [],
+      "source": "https://www.intel.com/content/www/us/en/newsroom/news/ai-everywhere-core-ultra-5th-gen-xeon-news.html"
+    },
+    {
+      "id": "intel-lunar-lake",
+      "pattern": "\\bCore\\s+Ultra\\s+[579]\\s+2\\d{2}V\\b",
+      "exampleModels": ["Intel(R) Core(TM) Ultra 7 258V", "Intel(R) Core(TM) Ultra 5 226V"],
+      "vendor": "Intel", "family": "Core Ultra Series 2 (V)", "codename": "Lunar Lake",
+      "launchDate": "2024-09",
+      "performanceTier": "mainstream", "npuTops": null, "memorySoldered": true, "maxMemoryGB": 32, "unifiedMemory": false,
+      "notes": ["memory_soldered_on_package", "npu_varies_by_model"],
+      "source": "https://www.intel.com/content/www/us/en/newsroom/news/power-efficient-core-ultra-200v-series-mobile.html"
+    },
+    {
+      "id": "intel-arrow-lake-h",
+      "pattern": "\\bCore\\s+Ultra\\s+[579]\\s+2\\d{2}H\\b",
+      "exampleModels": ["Intel(R) Core(TM) Ultra 9 285H", "Intel(R) Core(TM) Ultra 7 255H"],
+      "vendor": "Intel", "family": "Core Ultra Series 2 (H)", "codename": "Arrow Lake",
+      "launchDate": "2025-01",
+      "performanceTier": "performance", "npuTops": 13, "memorySoldered": false, "maxMemoryGB": 128, "unifiedMemory": false,
+      "notes": [],
+      "source": "https://www.intel.com/content/www/us/en/products/sku/241747/intel-core-ultra-9-processor-285h-24m-cache-up-to-5-40-ghz/specifications.html"
+    },
+    {
+      "id": "intel-arrow-lake-hx",
+      "pattern": "\\bCore\\s+Ultra\\s+[579]\\s+2\\d{2}HX\\b(?!\\s*Plus)",
+      "exampleModels": ["Intel(R) Core(TM) Ultra 9 275HX", "Intel(R) Core(TM) Ultra 7 255HX"],
+      "vendor": "Intel", "family": "Core Ultra Series 2 (HX)", "codename": "Arrow Lake",
+      "launchDate": "2025-01",
+      "performanceTier": "high_end", "npuTops": 13, "memorySoldered": false, "maxMemoryGB": null, "unifiedMemory": false,
+      "notes": [],
+      "source": "https://www.intel.com/content/www/us/en/products/sku/242293/intel-core-ultra-9-processor-275hx-36m-cache-up-to-5-40-ghz/specifications.html"
+    },
+    {
+      "id": "intel-arrow-lake-u",
+      "pattern": "\\bCore\\s+Ultra\\s+[579]\\s+2\\d{2}U\\b",
+      "exampleModels": ["Intel(R) Core(TM) Ultra 7 255U", "Intel(R) Core(TM) Ultra 5 225U"],
+      "vendor": "Intel", "family": "Core Ultra Series 2 (U)", "codename": "Arrow Lake",
+      "launchDate": "2025-01",
+      "performanceTier": "mainstream", "npuTops": 12, "memorySoldered": false, "maxMemoryGB": null, "unifiedMemory": false,
+      "notes": [],
+      "source": "https://www.intel.com/content/www/us/en/products/sku/241860/intel-core-ultra-7-processor-255u-12m-cache-up-to-5-20-ghz/specifications.html"
+    },
+    {
+      "id": "intel-panther-lake-x",
+      "pattern": "\\bCore\\s+Ultra\\s+X[79]\\s+3\\d{2}H\\b",
+      "exampleModels": ["Intel(R) Core(TM) Ultra X9 388H"],
+      "vendor": "Intel", "family": "Core Ultra Series 3 (X)", "codename": "Panther Lake",
+      "launchDate": "2026-01",
+      "performanceTier": "performance", "npuTops": 50, "memorySoldered": false, "maxMemoryGB": 96, "unifiedMemory": false,
+      "notes": [],
+      "source": "https://www.intel.com/content/www/us/en/products/sku/245526/intel-core-ultra-x9-processor-388h-18m-cache-up-to-5-10-ghz/specifications.html"
+    },
+    {
+      "id": "intel-panther-lake",
+      "pattern": "\\bCore\\s+Ultra\\s+[579]\\s+3\\d{2}H?\\b",
+      "exampleModels": ["Intel(R) Core(TM) Ultra 7 365"],
+      "vendor": "Intel", "family": "Core Ultra Series 3", "codename": "Panther Lake",
+      "launchDate": "2026-01",
+      "performanceTier": "mainstream", "npuTops": null, "memorySoldered": false, "maxMemoryGB": 128, "unifiedMemory": false,
+      "notes": ["npu_varies_by_model"],
+      "source": "https://www.intel.com/content/www/us/en/products/sku/245713/intel-core-ultra-7-processor-365-12m-cache-up-to-4-80-ghz/specifications.html"
+    },
+    {
+      "id": "intel-gemini-lake",
+      "pattern": "\\b(?:Celeron|Pentium(?:\\s+Silver)?)\\s+N(?:4000|4100|5000)\\b",
+      "exampleModels": ["Intel(R) Celeron(R) N4000 CPU @ 1.10GHz", "Intel(R) Pentium(R) Silver N5000 CPU @ 1.10GHz"],
+      "vendor": "Intel", "family": "Celeron / Pentium Silver", "codename": "Gemini Lake",
+      "launchDate": "2017-10",
+      "performanceTier": "budget", "npuTops": 0, "memorySoldered": false, "maxMemoryGB": 8, "unifiedMemory": false,
+      "notes": [],
+      "source": "https://www.intel.com/content/www/us/en/products/sku/128988/intel-celeron-processor-n4000-4m-cache-up-to-2-60-ghz/specifications.html"
+    },
+    {
+      "id": "intel-gemini-lake-r",
+      "pattern": "\\b(?:Celeron|Pentium(?:\\s+Silver)?)\\s+N(?:4020|4120|5030)\\b",
+      "exampleModels": ["Intel(R) Celeron(R) N4020 CPU @ 1.10GHz", "Intel(R) Pentium(R) Silver N5030 CPU @ 1.10GHz"],
+      "vendor": "Intel", "family": "Celeron / Pentium Silver", "codename": "Gemini Lake Refresh",
+      "launchDate": "2019-10",
+      "architectureDate": "2017-10",
+      "architectureSource": "https://www.intel.com/content/www/us/en/products/sku/128988/intel-celeron-processor-n4000-4m-cache-up-to-2-60-ghz/specifications.html",
+      "performanceTier": "budget", "npuTops": 0, "memorySoldered": false, "maxMemoryGB": 8, "unifiedMemory": false,
+      "notes": ["rebadged_older_architecture"],
+      "source": "https://www.intel.com/content/www/us/en/products/sku/197310/intel-celeron-processor-n4020-4m-cache-up-to-2-80-ghz/specifications.html"
+    },
+    {
+      "id": "intel-jasper-lake",
+      "pattern": "\\b(?:Celeron|Pentium(?:\\s+Silver)?)\\s+N(?:4500|5100|6000)\\b",
+      "exampleModels": ["Intel(R) Pentium(R) Silver N6000 @ 1.10GHz", "Intel(R) Celeron(R) N4500 @ 1.10GHz", "Intel(R) Celeron(R) N5100 @ 1.10GHz"],
+      "vendor": "Intel", "family": "Celeron / Pentium Silver", "codename": "Jasper Lake",
+      "launchDate": "2021-01",
+      "performanceTier": "budget", "npuTops": 0, "memorySoldered": false, "maxMemoryGB": 16, "unifiedMemory": false,
+      "notes": [],
+      "source": "https://www.intel.com/content/www/us/en/products/sku/212330/intel-pentium-silver-n6000-processor-4m-cache-up-to-3-30-ghz/specifications.html"
+    },
+    {
+      "id": "intel-alder-lake-n",
+      "pattern": "\\bIntel\\s+(?:Processor\\s+)?N(?:100|200)\\b|\\bCore\\s+i3-N30[05]\\b",
+      "exampleModels": ["Intel(R) N100", "Intel(R) N200", "Intel(R) Core(TM) i3-N305"],
+      "vendor": "Intel", "family": "Intel Processor N-series", "codename": "Alder Lake-N",
+      "launchDate": "2023-01",
+      "performanceTier": "budget", "npuTops": 0, "memorySoldered": false, "maxMemoryGB": 16, "unifiedMemory": false,
+      "notes": [],
+      "source": "https://www.intel.com/content/www/us/en/products/sku/231803/intel-processor-n100-6m-cache-up-to-3-40-ghz/specifications.html"
+    },
+    {
+      "id": "intel-twin-lake",
+      "pattern": "\\bIntel\\s+(?:Processor\\s+)?N(?:150|250)\\b|\\bCore\\s+3\\s+N355\\b",
+      "exampleModels": ["Intel(R) N150", "Intel(R) N250", "Intel(R) Core(TM) 3 N355"],
+      "vendor": "Intel", "family": "Intel Processor N-series", "codename": "Twin Lake",
+      "launchDate": "2025-01",
+      "architectureDate": "2023-01",
+      "architectureSource": "https://www.intel.com/content/www/us/en/products/sku/231803/intel-processor-n100-6m-cache-up-to-3-40-ghz/specifications.html",
+      "performanceTier": "budget", "npuTops": 0, "memorySoldered": false, "maxMemoryGB": 16, "unifiedMemory": false,
+      "notes": ["rebadged_older_architecture"],
+      "source": "https://www.intel.com/content/www/us/en/products/sku/241636/intel-processor-n150-6m-cache-up-to-3-60-ghz/specifications.html"
+    },
+    {
+      "id": "amd-raven-ridge",
+      "pattern": "\\bRyzen\\s+[57]\\s+2[57]00U\\b",
+      "exampleModels": ["AMD Ryzen 5 2500U with Radeon Vega Mobile Gfx", "AMD Ryzen 7 2700U with Radeon Vega Mobile Gfx"],
+      "vendor": "AMD", "family": "Ryzen 2000 Mobile", "codename": "Raven Ridge",
+      "launchDate": "2017-10",
+      "performanceTier": "mainstream", "tierByModelNumber": true, "npuTops": 0, "memorySoldered": false, "maxMemoryGB": null, "unifiedMemory": false,
+      "notes": [],
+      "source": "https://www.amd.com/en/newsroom/press-releases/2017-10-26-amd-introduces-new-ryzen-mobile-processors-the-wo.html"
+    },
+    {
+      "id": "amd-picasso",
+      "pattern": "\\bRyzen\\s+[357]\\s+3(?:[2357]00U|[57]50H)\\b",
+      "exampleModels": ["AMD Ryzen 5 3500U with Radeon Vega Mobile Gfx", "AMD Ryzen 7 3750H with Radeon Vega Mobile Gfx"],
+      "vendor": "AMD", "family": "Ryzen 3000 Mobile", "codename": "Picasso",
+      "launchDate": "2019-01",
+      "performanceTier": "mainstream", "tierByModelNumber": true, "npuTops": 0, "memorySoldered": false, "maxMemoryGB": null, "unifiedMemory": false,
+      "notes": [],
+      "source": "https://www.amd.com/en/newsroom/press-releases/2019-1-6-amd-kicks-off-2019-offering-complete-mobile-portfo.html"
+    },
+    {
+      "id": "amd-renoir",
+      "pattern": "\\bRyzen\\s+[3579]\\s+4[3-9]00(?:U|HS|H)\\b",
+      "exampleModels": ["AMD Ryzen 7 4700U with Radeon Graphics", "AMD Ryzen 7 4800H with Radeon Graphics"],
+      "vendor": "AMD", "family": "Ryzen 4000 Mobile", "codename": "Renoir",
+      "launchDate": "2020-01",
+      "performanceTier": "mainstream", "tierByModelNumber": true, "npuTops": 0, "memorySoldered": false, "maxMemoryGB": null, "unifiedMemory": false,
+      "notes": [],
+      "source": "https://www.amd.com/en/support/downloads/drivers.html/processors/ryzen/ryzen-4000-series/amd-ryzen-7-4700u.html"
+    },
+    {
+      "id": "amd-cezanne",
+      "pattern": "\\bRyzen\\s+[3579]\\s+5[4-9]00(?:U|HS|HX|H)\\b",
+      "exampleModels": ["AMD Ryzen 7 5800H with Radeon Graphics", "AMD Ryzen 7 5800U with Radeon Graphics", "AMD Ryzen 5 5600U with Radeon Graphics"],
+      "vendor": "AMD", "family": "Ryzen 5000 Mobile", "codename": "Cezanne",
+      "launchDate": "2021-01",
+      "performanceTier": "mainstream", "tierByModelNumber": true, "npuTops": 0, "memorySoldered": false, "maxMemoryGB": null, "unifiedMemory": false,
+      "notes": [],
+      "source": "https://www.amd.com/en/support/downloads/drivers.html/processors/ryzen/ryzen-5000-series/amd-ryzen-7-5800h.html"
+    },
+    {
+      "id": "amd-barcelo",
+      "pattern": "\\bRyzen\\s+[357]\\s+5[1-8]25U\\b",
+      "exampleModels": ["AMD Ryzen 7 5825U with Radeon Graphics", "AMD Ryzen 5 5625U with Radeon Graphics"],
+      "vendor": "AMD", "family": "Ryzen 5000 Mobile refresh", "codename": "Barcelo",
+      "launchDate": "2022-01",
+      "architectureDate": "2021-01",
+      "architectureSource": "https://www.amd.com/en/support/downloads/drivers.html/processors/ryzen/ryzen-5000-series/amd-ryzen-7-5800u.html",
+      "performanceTier": "mainstream", "tierByModelNumber": true, "npuTops": 0, "memorySoldered": false, "maxMemoryGB": 64, "unifiedMemory": false,
+      "notes": ["rebadged_older_architecture"],
+      "source": "https://www.amd.com/en/newsroom/press-releases/2022-1-4-amd-unveils-new-ryzen-mobile-processors-uniting-z.html"
+    },
+    {
+      "id": "amd-rembrandt",
+      "pattern": "\\bRyzen\\s+[3579]\\s+6[6-9]00(?:U|HS|HX|H)\\b",
+      "exampleModels": ["AMD Ryzen 7 6800H with Radeon Graphics", "AMD Ryzen 7 6800U with Radeon Graphics"],
+      "vendor": "AMD", "family": "Ryzen 6000 Mobile", "codename": "Rembrandt",
+      "launchDate": "2022-01",
+      "performanceTier": "mainstream", "tierByModelNumber": true, "npuTops": 0, "memorySoldered": false, "maxMemoryGB": 64, "unifiedMemory": false,
+      "notes": [],
+      "source": "https://www.amd.com/en/newsroom/press-releases/2022-1-4-amd-unveils-new-ryzen-mobile-processors-uniting-z.html"
+    },
+    {
+      "id": "amd-mendocino",
+      "pattern": "\\bRyzen\\s+[35]\\s+7[35]20U\\b",
+      "exampleModels": ["AMD Ryzen 5 7520U with Radeon Graphics", "AMD Ryzen 3 7320U with Radeon Graphics"],
+      "vendor": "AMD", "family": "Ryzen 7020 Mobile", "codename": "Mendocino",
+      "launchDate": "2022-09",
+      "performanceTier": "entry", "npuTops": 0, "memorySoldered": true, "maxMemoryGB": 16, "unifiedMemory": false,
+      "notes": ["older_core_architecture", "memory_soldered_lpddr_only"],
+      "source": "https://www.amd.com/en/products/processors/laptop/ryzen/7000-series/amd-ryzen-5-7520u.html"
+    },
+    {
+      "id": "amd-barcelo-r",
+      "pattern": "\\bRyzen\\s+[357]\\s+7[357]30U\\b",
+      "exampleModels": ["AMD Ryzen 7 7730U with Radeon Graphics", "AMD Ryzen 5 7530U with Radeon Graphics"],
+      "vendor": "AMD", "family": "Ryzen 7030 Mobile", "codename": "Barcelo-R",
+      "launchDate": "2023-01",
+      "architectureDate": "2021-01",
+      "architectureSource": "https://www.amd.com/en/support/downloads/drivers.html/processors/ryzen/ryzen-5000-series/amd-ryzen-7-5800u.html",
+      "performanceTier": "mainstream", "tierByModelNumber": true, "npuTops": 0, "memorySoldered": false, "maxMemoryGB": 64, "unifiedMemory": false,
+      "notes": ["rebadged_older_architecture"],
+      "source": "https://www.amd.com/en/newsroom/press-releases/2023-1-4-amd-extends-its-leadership-with-the-introduction-o.html"
+    },
+    {
+      "id": "amd-rembrandt-r",
+      "pattern": "\\bRyzen\\s+[357]\\s+7[357]35(?:U|HS|H)\\b",
+      "exampleModels": ["AMD Ryzen 7 7735HS with Radeon Graphics", "AMD Ryzen 5 7535HS with Radeon Graphics", "AMD Ryzen 5 7535U with Radeon Graphics"],
+      "vendor": "AMD", "family": "Ryzen 7035 Mobile", "codename": "Rembrandt-R",
+      "launchDate": "2023-01",
+      "architectureDate": "2022-01",
+      "architectureSource": "https://www.amd.com/en/newsroom/press-releases/2022-1-4-amd-unveils-new-ryzen-mobile-processors-uniting-z.html",
+      "performanceTier": "mainstream", "tierByModelNumber": true, "npuTops": 0, "memorySoldered": false, "maxMemoryGB": 64, "unifiedMemory": false,
+      "notes": ["rebadged_older_architecture"],
+      "source": "https://www.amd.com/en/newsroom/press-releases/2023-1-4-amd-extends-its-leadership-with-the-introduction-o.html"
+    },
+    {
+      "id": "amd-phoenix",
+      "pattern": "\\bRyzen\\s+[3579]\\s+7[4-9]40(?:U|HS|H)\\b",
+      "exampleModels": ["AMD Ryzen 7 7840HS w/ Radeon 780M Graphics", "AMD Ryzen 7 7840U w/ Radeon 780M Graphics", "AMD Ryzen 5 7640HS w/ Radeon 760M Graphics"],
+      "vendor": "AMD", "family": "Ryzen 7040 Mobile", "codename": "Phoenix",
+      "launchDate": "2023-01",
+      "performanceTier": "mainstream", "tierByModelNumber": true, "npuTops": null, "memorySoldered": false, "maxMemoryGB": 256, "unifiedMemory": false,
+      "notes": ["npu_varies_by_model"],
+      "source": "https://www.amd.com/en/newsroom/press-releases/2023-1-4-amd-extends-its-leadership-with-the-introduction-o.html"
+    },
+    {
+      "id": "amd-dragon-range",
+      "pattern": "\\bRyzen\\s+[579]\\s+7[6-9]45HX\\b",
+      "exampleModels": ["AMD Ryzen 9 7945HX with Radeon Graphics", "AMD Ryzen 9 7845HX with Radeon Graphics"],
+      "vendor": "AMD", "family": "Ryzen 7045HX Mobile", "codename": "Dragon Range",
+      "launchDate": "2023-01",
+      "performanceTier": "high_end", "tierByModelNumber": true, "npuTops": 0, "memorySoldered": false, "maxMemoryGB": 64, "unifiedMemory": false,
+      "notes": [],
+      "source": "https://www.amd.com/en/newsroom/press-releases/2023-1-4-amd-extends-its-leadership-with-the-introduction-o.html"
+    },
+    {
+      "id": "amd-hawk-point",
+      "pattern": "\\bRyzen\\s+[3579]\\s+8[4-9]4[05](?:U|HS|H)\\b",
+      "exampleModels": ["AMD Ryzen 7 8845HS w/ Radeon 780M Graphics", "AMD Ryzen 7 8840U w/ Radeon 780M Graphics"],
+      "vendor": "AMD", "family": "Ryzen 8040 Mobile", "codename": "Hawk Point",
+      "launchDate": "2023-12",
+      "architectureDate": "2023-01",
+      "architectureSource": "https://www.amd.com/en/newsroom/press-releases/2023-1-4-amd-extends-its-leadership-with-the-introduction-o.html",
+      "performanceTier": "mainstream", "tierByModelNumber": true, "npuTops": null, "memorySoldered": false, "maxMemoryGB": 256, "unifiedMemory": false,
+      "notes": ["rebadged_older_architecture", "npu_varies_by_model"],
+      "source": "https://www.amd.com/en/products/processors/laptop/ryzen/8000-series/amd-ryzen-7-8845hs.html"
+    },
+    {
+      "id": "amd-strix-point",
+      "pattern": "\\bRyzen\\s+AI\\s+9\\s+(?:HX\\s+370|365)\\b",
+      "exampleModels": ["AMD Ryzen AI 9 HX 370 w/ Radeon 890M", "AMD Ryzen AI 9 365 w/ Radeon 880M"],
+      "vendor": "AMD", "family": "Ryzen AI 300", "codename": "Strix Point",
+      "launchDate": "2024-06",
+      "performanceTier": "performance", "npuTops": 50, "memorySoldered": false, "maxMemoryGB": 256, "unifiedMemory": false,
+      "notes": [],
+      "source": "https://www.amd.com/en/newsroom/press-releases/2024-6-2-amd-unveils-next-gen-zen-5-ryzen-processors-to-p.html"
+    },
+    {
+      "id": "amd-krackan-point",
+      "pattern": "\\bRyzen\\s+AI\\s+[57]\\s+3[45]0\\b",
+      "exampleModels": ["AMD Ryzen AI 7 350 w/ Radeon 860M", "AMD Ryzen AI 5 340 w/ Radeon 840M"],
+      "vendor": "AMD", "family": "Ryzen AI 300", "codename": "Krackan Point",
+      "launchDate": "2025-01",
+      "performanceTier": "mainstream", "npuTops": 50, "memorySoldered": false, "maxMemoryGB": 256, "unifiedMemory": false,
+      "notes": [],
+      "source": "https://ir.amd.com/news-events/press-releases/detail/1232/amd-announces-expanded-consumer-and-commercial-ai-pc-portfolio-at-ces"
+    },
+    {
+      "id": "amd-strix-halo",
+      "pattern": "\\bRyzen\\s+AI\\s+Max\\+?\\s+3(?:95|90|85)\\b",
+      "exampleModels": ["AMD RYZEN AI MAX+ 395 w/ Radeon 8060S", "AMD Ryzen AI Max 390", "AMD Ryzen AI Max 385"],
+      "vendor": "AMD", "family": "Ryzen AI Max", "codename": "Strix Halo",
+      "launchDate": "2025-01",
+      "performanceTier": "high_end", "npuTops": 50, "memorySoldered": true, "maxMemoryGB": 128, "unifiedMemory": true,
+      "notes": ["unified_memory", "memory_soldered_lpddr_only"],
+      "source": "https://ir.amd.com/news-events/press-releases/detail/1232/amd-announces-expanded-consumer-and-commercial-ai-pc-portfolio-at-ces"
+    },
+    {
+      "id": "amd-gorgon-point",
+      "pattern": "\\bRyzen\\s+AI\\s+[579]\\s+(?:HX\\s+)?4[5-7][05]\\b",
+      "exampleModels": ["AMD Ryzen AI 9 HX 470", "AMD Ryzen AI 9 HX 475", "AMD Ryzen AI 9 465", "AMD Ryzen AI 7 450"],
+      "vendor": "AMD", "family": "Ryzen AI 400", "codename": "Gorgon Point",
+      "launchDate": "2026-01",
+      "architectureDate": "2024-06",
+      "architectureSource": "https://www.amd.com/en/newsroom/press-releases/2024-6-2-amd-unveils-next-gen-zen-5-ryzen-processors-to-p.html",
+      "performanceTier": "performance", "npuTops": null, "memorySoldered": false, "maxMemoryGB": 256, "unifiedMemory": false,
+      "notes": ["rebadged_older_architecture", "npu_varies_by_model"],
+      "source": "https://ir.amd.com/news-events/press-releases/detail/1270/amd-expands-ai-leadership-across-client-graphics-and-software-with-new-ryzen-ryzen-ai-and-amd-rocm-announcements-at-ces-2026"
+    },
+    {
+      "id": "qualcomm-x-elite",
+      "pattern": "\\bSnapdragon\\s+X\\s+Elite\\b|\\bX1E-?\\d{2}-?\\d{3}\\b",
+      "exampleModels": ["Snapdragon(R) X Elite - X1E78100 - Qualcomm(R) Oryon(TM) CPU", "Snapdragon X Elite X1E-80-100"],
+      "vendor": "Qualcomm", "family": "Snapdragon X Elite", "codename": "Oryon (X1)",
+      "launchDate": "2023-10",
+      "availabilityDate": "2024-06",
+      "availabilitySource": "https://blogs.microsoft.com/blog/2024/05/20/introducing-copilot-pcs/",
+      "performanceTier": "performance", "npuTops": 45, "memorySoldered": true, "maxMemoryGB": null, "unifiedMemory": false,
+      "notes": ["arm_compatibility_warning", "memory_soldered_lpddr_only"],
+      "source": "https://www.qualcomm.com/news/releases/2023/10/qualcomm-unleashes-snapdragon-x-elite--the-ai-super-charged-plat"
+    },
+    {
+      "id": "qualcomm-x-plus-8core",
+      "pattern": "\\bX1P-?4[26]-?100\\b",
+      "exampleModels": ["Snapdragon(R) X Plus - X1P42100 - Qualcomm(R) Oryon(TM) CPU", "Snapdragon X Plus - X1P46100 - Qualcomm Oryon"],
+      "vendor": "Qualcomm", "family": "Snapdragon X Plus (8-core)", "codename": "Oryon (X1)",
+      "launchDate": "2024-09",
+      "performanceTier": "mainstream", "npuTops": 45, "memorySoldered": true, "maxMemoryGB": null, "unifiedMemory": false,
+      "notes": ["arm_compatibility_warning", "memory_soldered_lpddr_only"],
+      "source": "https://www.qualcomm.com/news/releases/2024/09/qualcomm-expands-performance-leadership-to-more-copilot--pc-user"
+    },
+    {
+      "id": "qualcomm-x2-elite-18core",
+      "pattern": "\\bX2E-?(?:9[0-6]|88)-?100\\b",
+      "exampleModels": ["Snapdragon X2 Elite Extreme X2E-96-100", "Snapdragon X2 Elite - X2E88100 - Qualcomm Oryon"],
+      "vendor": "Qualcomm", "family": "Snapdragon X2 Elite (18-core)", "codename": "Oryon Gen 3 (X2)",
+      "launchDate": "2025-09",
+      "availabilityDate": "2026-04",
+      "availabilitySource": "https://www.asus.com/us/news/asus-announces-all-new-zenbook-lineup-now-available-in-the-united-states/",
+      "performanceTier": "high_end", "npuTops": null, "memorySoldered": true, "maxMemoryGB": null, "unifiedMemory": false,
+      "notes": ["arm_compatibility_warning", "memory_soldered_lpddr_only", "npu_varies_by_model"],
+      "source": "https://www.qualcomm.com/news/releases/2025/09/new-snapdragon-x2-elite-extreme-and-snapdragon-x2-elite-are-the-"
+    },
+    {
+      "id": "qualcomm-x2-elite",
+      "pattern": "\\bX2E-?(?:7\\d|8[0-4])-?100\\b|\\bSnapdragon\\s+X2\\s+Elite\\b",
+      "exampleModels": ["Snapdragon X2 Elite X2E-84-100", "Snapdragon X2 Elite X2E-80-100", "Snapdragon X2 Elite"],
+      "vendor": "Qualcomm", "family": "Snapdragon X2 Elite", "codename": "Oryon Gen 3 (X2)",
+      "launchDate": "2025-09",
+      "availabilityDate": "2026-04",
+      "availabilitySource": "https://www.asus.com/us/news/asus-announces-all-new-zenbook-lineup-now-available-in-the-united-states/",
+      "performanceTier": "performance", "npuTops": null, "memorySoldered": true, "maxMemoryGB": null, "unifiedMemory": false,
+      "notes": ["arm_compatibility_warning", "memory_soldered_lpddr_only", "npu_varies_by_model"],
+      "source": "https://www.qualcomm.com/news/releases/2025/09/new-snapdragon-x2-elite-extreme-and-snapdragon-x2-elite-are-the-"
+    },
+    {
+      "id": "qualcomm-x2-plus",
+      "pattern": "\\bSnapdragon\\s+X2\\s+Plus\\b|\\bX2P-?\\d{2}-?\\d{3}\\b",
+      "exampleModels": ["Snapdragon X2 Plus"],
+      "vendor": "Qualcomm", "family": "Snapdragon X2 Plus", "codename": "Oryon Gen 3 (X2)",
+      "launchDate": "2026-01",
+      "performanceTier": "mainstream", "npuTops": 80, "memorySoldered": true, "maxMemoryGB": null, "unifiedMemory": false,
+      "notes": ["arm_compatibility_warning", "memory_soldered_lpddr_only"],
+      "source": "https://www.qualcomm.com/news/releases/2026/01/empowering-professionals-and-aspiring-creators--snapdragon-x2-pl"
+    }
+  ]
+}

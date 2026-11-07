@@ -1,5 +1,14 @@
 {
   "app": {
     "title": "Laptop Health"
+  },
+  "notes": {
+    "rebadged_older_architecture": "The model number suggests a newer generation, but this chip is a renamed version of an older design. Its age is judged by the original design's date.",
+    "older_core_architecture": "A newer chip that still uses an older generation of processor cores, so the model number overstates its performance.",
+    "arm_compatibility_warning": "ARM processor: some virtualization tools, security tools and older apps do not run, or run only through emulation.",
+    "memory_soldered_on_package": "Memory is built into the processor package and can never be upgraded.",
+    "memory_soldered_lpddr_only": "This processor only supports soldered low-power memory, so the memory cannot be upgraded.",
+    "unified_memory": "Memory is shared between the processor and graphics, which lets large local AI models use most of it.",
+    "npu_varies_by_model": "NPU performance differs between models in this family; the exact value is not listed for this model."
   }
 }
