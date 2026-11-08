@@ -146,6 +146,17 @@ describe('graded: each indicator has its own status', () => {
     expect(p.level).toBe('strong');
   });
 
+  // ADR 0012 §0: an image on a share is never opened. Not opening it is
+  // not evidence either way: unavailable with the reason, never clear.
+  it('image on a network share: signature unavailable as skipped_remote, the rest still decide', () => {
+    const s = fixture('synth-miner');
+    const m = s.sample.processes.value.find((p) => p.pid === 6666)!;
+    m.signature = { check: 'skipped_remote', trustResult: null };
+    const p = report(s).flagged.find((x) => x.pid === 6666)!;
+    expect(p.indicators.signature).toEqual({ status: 'unavailable', detail: { state: 'skipped_remote' } });
+    expect(p.level).toBe('strong');
+  });
+
   it('GPU counters and TCP table unavailable: only those indicators are unavailable', () => {
     const s = fixture('synth-miner');
     s.sample.gpuEngineUsage = { value: [], status: 'unavailable', source: 't' };

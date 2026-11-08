@@ -117,6 +117,34 @@ pub fn win32_path(raw: &str) -> Option<String> {
     (drive || unc).then_some(p)
 }
 
+/// What `GetDriveTypeW` says about a drive root, reduced to the one
+/// question that matters before opening a file: can it reach the network?
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DriveKind {
+    /// Fixed, removable, optical or RAM disk.
+    Local,
+    /// A mapped network drive.
+    Remote,
+    /// No such root, or a type the OS cannot name.
+    Unknown,
+}
+
+/// True only for `X:\...` on a drive `kind_of` reports as local.
+///
+/// Why (ADR 0012 §0): opening a file on a UNC path or a mapped network
+/// drive is a network connection, and Windows sends the user's NTLM
+/// credentials with it. A process image path, a Startup folder and the
+/// LocalAppData folder are all chosen by whoever controls the account, so
+/// every file open in the collector goes through this first. UNC, `\\?\`,
+/// `\\.\`, drive-relative (`C:x`) and relative paths are never local.
+pub fn is_local_drive_path(path: &str, kind_of: impl Fn(char) -> DriveKind) -> bool {
+    let b = path.as_bytes();
+    if b.len() < 3 || !b[0].is_ascii_alphabetic() || b[1] != b':' || b[2] != b'\\' {
+        return false;
+    }
+    kind_of(char::from(b[0]).to_ascii_uppercase()) == DriveKind::Local
+}
+
 /// True if `path` is inside `dir` (case-insensitive, separator-aware).
 pub fn is_under(path: &str, dir: &str) -> bool {
     let dir = dir.trim_end_matches('\\');
@@ -337,6 +365,27 @@ mod tests {
         assert_eq!(win32_path("svchost.exe"), None);
         assert_eq!(win32_path(""), None);
         assert_eq!(win32_path("C:"), None);
+    }
+
+    #[test]
+    fn only_local_drive_paths_may_be_opened() {
+        let kind = |d: char| match d {
+            'C' => DriveKind::Local,
+            'Z' => DriveKind::Remote,
+            _ => DriveKind::Unknown,
+        };
+        assert!(is_local_drive_path(r"C:\Windows\x.exe", kind));
+        assert!(is_local_drive_path(r"c:\x.exe", kind)); // letter case
+        assert!(!is_local_drive_path(r"Z:\share\x.exe", kind)); // mapped network drive
+        assert!(!is_local_drive_path(r"Q:\x.exe", kind)); // no such drive
+        assert!(!is_local_drive_path(r"\\attacker\share\x.exe", kind));
+        assert!(!is_local_drive_path(r"\\?\UNC\attacker\share\x.exe", kind));
+        assert!(!is_local_drive_path(r"\\?\C:\x.exe", kind)); // normalize first; never guess
+        assert!(!is_local_drive_path(r"\\.\pipe\x", kind));
+        assert!(!is_local_drive_path(r"C:x.exe", kind)); // drive-relative
+        assert!(!is_local_drive_path(r"x.exe", kind));
+        assert!(!is_local_drive_path("", kind));
+        assert!(!is_local_drive_path("\u{e9}:\\x", kind)); // non-ASCII "drive", no panic
     }
 
     #[test]

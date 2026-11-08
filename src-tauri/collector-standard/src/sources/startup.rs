@@ -87,6 +87,13 @@ pub fn startup_entries(d: &Deadline) -> (ListField<StartupEntry>, StageStatus) {
             all_ok = false;
             continue;
         };
+        // Folder Redirection can put a Startup folder on a share; listing
+        // it or loading its shortcuts would be a network connection
+        // (ADR 0012 §0). The location is left out and the stage is partial.
+        if !ffi::sys::is_local_file_path(&dir.to_string_lossy()) {
+            all_ok = false;
+            continue;
+        }
         let Ok(entries) = std::fs::read_dir(&dir) else {
             continue;
         }; // missing folder

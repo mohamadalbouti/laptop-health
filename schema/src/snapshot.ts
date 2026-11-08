@@ -293,13 +293,17 @@ export const Process = Type.Object({
   signature: Type.Object({
     /**
      * CONTRACT: "skipped_system_dir" only for files under %SystemRoot%;
-     * the engine counts it as clear.
+     * the engine counts it as clear. "skipped_remote": the image is on a
+     * UNC path or a network drive and was never opened, because opening it
+     * is a network connection that carries the user's credentials (ADR
+     * 0012 §0). company and description are null for such an image too.
      */
     check: Type.Union(
       [
         Type.Literal('checked'),
         Type.Literal('skipped_system_dir'),
         Type.Literal('skipped_budget'),
+        Type.Literal('skipped_remote'),
         Type.Literal('no_path'),
         Type.Literal('error'),
       ],

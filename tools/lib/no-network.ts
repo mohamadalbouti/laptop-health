@@ -25,6 +25,9 @@ export const FORBIDDEN_SOURCE: ReadonlyArray<readonly [RegExp, string]> = [
   // Windows network APIs reachable through the windows crate.
   [/\bWSAStartup\b|\bWSASocket[AW]?\b|\bWinHttp\w*|\bInternet(?:Open|Connect|ReadFile)\w*|\bURLDownloadTo\w*/, 'Windows network API'],
   [/\bWin32_Networking_(?:WinHttp|WinInet|HttpServer|WebSocket)\b/, 'windows crate network feature'],
+  // Mounting a share is a connection too (ADR 0012 §0: files are opened
+  // only on local drives; nothing may create a remote one).
+  [/\bWNet(?:AddConnection|UseConnection)\w*|\bNetUseAdd\b|\bWin32_NetworkManagement_WNet\b/, 'network share API'],
   // Web/Node.
   [/\bfetch\s*\(/, 'fetch('],
   [/\bXMLHttpRequest\b/, 'XMLHttpRequest'],

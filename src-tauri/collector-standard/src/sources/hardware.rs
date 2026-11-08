@@ -588,6 +588,11 @@ pub fn battery_capacity(d: &Deadline) -> (BatteryCapacity, StageStatus) {
     let Ok(base) = ffi::shell::known_folder(ffi::shell::Folder::LocalAppData) else {
         return lost(Reason::QueryFailed);
     };
+    // The report holds the machine name; it is never written to a share,
+    // even if the account's LocalAppData was redirected to one (ADR 0012 §0).
+    if !ffi::sys::is_local_file_path(&base.to_string_lossy()) {
+        return lost(Reason::NotSupported);
+    }
     let dir = base.join("laptop-health").join("tmp");
     if std::fs::create_dir_all(&dir).is_err() {
         return lost(Reason::QueryFailed);

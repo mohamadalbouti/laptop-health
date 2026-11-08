@@ -4564,6 +4564,10 @@
                             "type": "string"
                           },
                           {
+                            "const": "skipped_remote",
+                            "type": "string"
+                          },
+                          {
                             "const": "no_path",
                             "type": "string"
                           },

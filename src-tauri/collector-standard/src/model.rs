@@ -317,6 +317,7 @@ pub enum SignatureCheck {
     Checked,
     SkippedSystemDir,
     SkippedBudget,
+    SkippedRemote,
     NoPath,
     Error,
 }

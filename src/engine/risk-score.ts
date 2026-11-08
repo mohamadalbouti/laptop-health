@@ -156,7 +156,16 @@ const noPath = (proc: unknown, rawPath: unknown): Indicator =>
 
 const listStatusAsIndicator = (s: FactStatus): IndicatorStatus => (s === 'needs_admin' ? 'needs_admin' : 'unavailable');
 
-type SigState = 'valid' | 'unsigned' | 'invalid' | 'skipped_system_dir' | 'skipped_budget' | 'unknown_code' | 'no_path' | 'error';
+type SigState =
+  | 'valid'
+  | 'unsigned'
+  | 'invalid'
+  | 'skipped_system_dir'
+  | 'skipped_budget'
+  | 'skipped_remote'
+  | 'unknown_code'
+  | 'no_path'
+  | 'error';
 
 function signatureOf(proc: unknown): { indicator: Indicator; state: SigState } {
   const check = at(proc, 'signature', 'check');
@@ -172,6 +181,11 @@ function signatureOf(proc: unknown): { indicator: Indicator; state: SigState } {
   }
   if (check === 'skipped_budget') {
     return { indicator: { status: 'unavailable', detail: { state: 'skipped_budget' } }, state: 'skipped_budget' };
+  }
+  // Never opened, because opening a file on a share is a connection that
+  // carries the user's credentials (ADR 0012 §0). No evidence either way.
+  if (check === 'skipped_remote') {
+    return { indicator: { status: 'unavailable', detail: { state: 'skipped_remote' } }, state: 'skipped_remote' };
   }
   if (check === 'no_path') return { indicator: { status: pathUnreadable(proc), detail: { state: 'no_path' } }, state: 'no_path' };
   return { indicator: { status: 'unavailable', detail: { state: 'error' } }, state: 'error' };

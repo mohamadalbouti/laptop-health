@@ -280,7 +280,13 @@ pub fn file_info(d: &Deadline, paths: Vec<String>) -> (BTreeMap<String, FileInfo
         if d.expired() {
             return (out, StageStatus::Partial);
         }
-        let (company, description) = ffi::version::company_and_description(&p);
+        // A remote image is never opened (ADR 0012 §0): no company or
+        // description rather than a connection to whoever serves it.
+        let (company, description) = if ffi::sys::is_local_file_path(&p) {
+            ffi::version::company_and_description(&p)
+        } else {
+            (None, None)
+        };
         out.insert(
             p,
             FileInfo {
@@ -296,16 +302,27 @@ pub fn file_info(d: &Deadline, paths: Vec<String>) -> (BTreeMap<String, FileInfo
 pub const SIGNATURE_BUDGET: usize = 90;
 const SIGNATURE_THREADS: usize = 4;
 
-/// Decide, per path, whether it is checked, skipped as a system file, or
-/// skipped for budget. Pure, so the policy is tested apart from the API.
+/// Decide, per path, whether it is checked, skipped as remote, skipped as a
+/// system file, or skipped for budget. Pure (`is_local` is injected), so
+/// the policy is tested apart from the API. Remote comes first: such a path
+/// is never opened, whatever else is true of it (ADR 0012 §0).
 pub fn signature_plan(
     paths: &[String],
     windows_dir: Option<&str>,
+    is_local: impl Fn(&str) -> bool,
 ) -> (Vec<String>, BTreeMap<String, Signature>) {
     let mut to_check = Vec::new();
     let mut decided = BTreeMap::new();
     for p in paths {
-        if windows_dir.is_some_and(|w| is_under(p, w)) {
+        if !is_local(p) {
+            decided.insert(
+                p.clone(),
+                Signature {
+                    check: SignatureCheck::SkippedRemote,
+                    trust_result: None,
+                },
+            );
+        } else if windows_dir.is_some_and(|w| is_under(p, w)) {
             decided.insert(
                 p.clone(),
                 Signature {
@@ -333,7 +350,7 @@ pub fn signatures(
     paths: Vec<String>,
     windows_dir: Option<&str>,
 ) -> (BTreeMap<String, Signature>, StageStatus) {
-    let (to_check, decided) = signature_plan(&paths, windows_dir);
+    let (to_check, decided) = signature_plan(&paths, windows_dir, ffi::sys::is_local_file_path);
     let queue = Mutex::new(VecDeque::from(to_check));
     let results = Mutex::new(decided);
     std::thread::scope(|s| {
@@ -382,7 +399,7 @@ mod tests {
             r"C:\WindowsApps\x.exe".into(),
         ];
         paths.extend((0..100).map(|i| format!(r"C:\Program Files\App{i}\a.exe")));
-        let (check, decided) = signature_plan(&paths, Some(r"C:\Windows"));
+        let (check, decided) = signature_plan(&paths, Some(r"C:\Windows"), |_| true);
         assert_eq!(check.len(), SIGNATURE_BUDGET);
         assert!(
             check.contains(&r"C:\WindowsApps\x.exe".to_owned()),
@@ -400,7 +417,32 @@ mod tests {
             101 - SIGNATURE_BUDGET
         );
         // Unknown Windows dir: nothing is skipped as a system file.
-        let (_, d2) = signature_plan(&paths[..1], None);
+        let (_, d2) = signature_plan(&paths[..1], None, |_| true);
         assert!(d2.is_empty());
+    }
+
+    #[test]
+    fn remote_images_are_never_queued_for_opening() {
+        let paths: Vec<String> = vec![
+            r"\\attacker\share\miner.exe".into(),
+            r"Z:\mapped\tool.exe".into(),
+            r"C:\Windows\System32\svchost.exe".into(),
+            r"C:\Program Files\App\a.exe".into(),
+        ];
+        let local = |p: &str| {
+            crate::parse::is_local_drive_path(p, |d| {
+                if d == 'C' {
+                    crate::parse::DriveKind::Local
+                } else {
+                    crate::parse::DriveKind::Remote
+                }
+            })
+        };
+        let (check, decided) = signature_plan(&paths, Some(r"C:\Windows"), local);
+        assert_eq!(check, vec![r"C:\Program Files\App\a.exe".to_owned()]);
+        for remote in &paths[..2] {
+            assert_eq!(decided[remote].check, SignatureCheck::SkippedRemote);
+            assert_eq!(decided[remote].trust_result, None);
+        }
     }
 }
