@@ -25,7 +25,8 @@
     "gen:fixtures": "tsx tools/gen-fixtures.ts",
     "sanitize-fixture": "tsx tools/sanitize-fixture.ts",
     "check:schema": "tsx tools/gen-schema.ts check",
-    "check:source-chars": "tsx tools/check-source-chars.ts"
+    "check:source-chars": "tsx tools/check-source-chars.ts",
+    "analyze": "tsx tools/analyze-snapshot.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

@@ -13,7 +13,9 @@ import {
 } from '../src/engine/unicode-classes.ts';
 import { fail, rel, walk } from './lib/walk.ts';
 
-const SKIP = new Set(['node_modules', '.git', 'target', 'dist', 'reference']);
+// out/ is gitignored local output: real scans, whose strings come from the
+// machine (a vendor version resource there carries a U+200B). Never committed.
+const SKIP = new Set(['node_modules', '.git', 'target', 'dist', 'reference', 'out']);
 const EXT = /\.(ts|tsx|js|mjs|cjs|json|rs|toml|ya?ml|css|html|md)$/;
 const BAD = new RegExp(
   `[${charClass([...BIDI_RANGES, ...CONTROL_RANGES, ...INVISIBLE_RANGES])}]|${LONE_SURROGATE_SOURCE}`,
