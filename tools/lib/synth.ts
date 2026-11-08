@@ -18,6 +18,23 @@ type Tcp = Snapshot['sample']['tcpConnections']['value'][number];
 type Module = Snapshot['memory']['modules']['value'][number];
 type Gpu = Snapshot['gpus']['value'][number];
 type Disk = Snapshot['disks']['value'][number];
+type Access = NonNullable<Proc['access']>;
+type Target = NonNullable<Snapshot['autostart']['scheduledTasks']['value'][number]['targets']>[number];
+
+/** Kernel probe answers (schema v3, ADR 0012 §1). */
+export const PROTECTED: Access = { check: 'checked', folder: [], file: [] };
+export const USER_WRITABLE: Access = { check: 'checked', folder: ['add_file', 'delete_child'], file: ['write_data', 'delete'] };
+const NO_ACCESS: Access = { check: 'no_path', folder: null, file: null };
+
+/** A resolved persistence target (schema v3, ADR 0012 §2). */
+export const target = (t: Partial<Target> & { path: string }): Target => ({
+  action: 0,
+  role: 'executable',
+  resolution: 'as_written',
+  access: PROTECTED,
+  signature: { check: 'checked', trustResult: 0 },
+  ...t,
+});
 
 export const COLLECTED_AT = '2026-06-01T12:00:00Z';
 const UPTIME_HOURS = 30;
@@ -99,6 +116,7 @@ export function hardware(spec: HardwareSpec): Snapshot {
       version: '0',
       platform: 'windows',
       elevated: e !== undefined,
+      sessionId: 1,
       stageTimings: list([
         { stage: 'hardware', ms: 900, status: 'ok' },
         { stage: 'sample', ms: 3000, status: 'ok' },
@@ -168,7 +186,14 @@ export function hardware(spec: HardwareSpec): Snapshot {
       tcpConnections: list([]),
     },
     autostart: {
-      startupEntries: list([{ name: 'SecurityHealth', command: '%windir%\\system32\\SecurityHealthSystray.exe', location: 'hklm_run' }]),
+      startupEntries: list([
+        {
+          name: 'SecurityHealth',
+          command: '%windir%\\system32\\SecurityHealthSystray.exe',
+          location: 'hklm_run',
+          targets: [target({ path: 'C:\\Windows\\system32\\SecurityHealthSystray.exe', signature: { check: 'skipped_system_dir', trustResult: null } })],
+        },
+      ]),
       scheduledTasks: list([]),
       services: list([]),
     },
@@ -181,21 +206,28 @@ export function hardware(spec: HardwareSpec): Snapshot {
 
 let nextPid = 1000;
 export function proc(p: Partial<Proc> & { name: string }): Proc {
+  const pathStatus = p.pathStatus ?? (p.path ? 'ok' : 'needs_admin');
   return {
     pid: p.pid ?? nextPid++,
     parentPid: p.parentPid ?? null,
     name: p.name,
     path: p.path ?? null,
-    pathStatus: p.pathStatus ?? (p.path ? 'ok' : 'needs_admin'),
+    pathStatus,
+    // v3: a path that needs admin means the process could not be opened.
+    openStatus: p.openStatus ?? (pathStatus === 'needs_admin' ? 'needs_admin' : 'ok'),
+    sessionId: p.sessionId === undefined ? 1 : p.sessionId,
+    access: p.access ?? (p.path ? PROTECTED : NO_ACCESS),
     company: p.company ?? null,
     description: p.description ?? null,
-    workingSetBytes: p.workingSetBytes ?? 50 * 1024 * 1024,
-    cpuTimeDeltaMs: p.cpuTimeDeltaMs ?? 10,
-    ioBytesDelta: p.ioBytesDelta ?? 0,
-    cpuTimeTotalMs: p.cpuTimeTotalMs ?? 5_000,
-    startTime: p.startTime ?? hoursBefore(COLLECTED_AT, 2),
+    // `undefined` means "use the default"; an explicit null is kept (a fact
+    // the collector could not read).
+    workingSetBytes: p.workingSetBytes === undefined ? 50 * 1024 * 1024 : p.workingSetBytes,
+    cpuTimeDeltaMs: p.cpuTimeDeltaMs === undefined ? 10 : p.cpuTimeDeltaMs,
+    ioBytesDelta: p.ioBytesDelta === undefined ? 0 : p.ioBytesDelta,
+    cpuTimeTotalMs: p.cpuTimeTotalMs === undefined ? 5_000 : p.cpuTimeTotalMs,
+    startTime: p.startTime === undefined ? hoursBefore(COLLECTED_AT, 2) : p.startTime,
     hasVisibleWindow: p.hasVisibleWindow ?? false,
-    signature: p.signature ?? { check: p.path ? 'checked' : 'no_path', trustResult: p.path ? 0 : null },
+    signature: p.signature ?? { check: p.path ? 'checked' : 'no_path', trustResult: p.path ? 0 : null, package: null },
   };
 }
 
@@ -223,10 +255,22 @@ export function ordinaryProcesses(collectedAt: string, threads: number, uptimeHo
       pid: 4,
       name: 'System',
       pathStatus: 'unavailable',
-      signature: { check: 'no_path', trustResult: null },
+      sessionId: 0,
+      signature: { check: 'no_path', trustResult: null, package: null },
       ...busy(0.5, uptimeHours),
     }),
-    proc({ name: 'svchost.exe', pathStatus: 'needs_admin', ...busy(1, uptimeHours) }),
+    // A service the standard collector cannot open: no handle, so no
+    // times, no path and no memory figures (schema v3 openStatus).
+    proc({
+      name: 'svchost.exe',
+      pathStatus: 'needs_admin',
+      sessionId: 0,
+      startTime: null,
+      cpuTimeTotalMs: null,
+      cpuTimeDeltaMs: null,
+      workingSetBytes: null,
+      ioBytesDelta: null,
+    }),
     proc({
       ...busy(0.8),
       name: 'explorer.exe',
@@ -234,7 +278,7 @@ export function ordinaryProcesses(collectedAt: string, threads: number, uptimeHo
       company: 'Microsoft Corporation',
       description: 'Windows Explorer',
       hasVisibleWindow: true,
-      signature: { check: 'skipped_system_dir', trustResult: null },
+      signature: { check: 'skipped_system_dir', trustResult: null, package: null },
     }),
     proc({
       ...busy(4),
@@ -254,6 +298,8 @@ export function ordinaryProcesses(collectedAt: string, threads: number, uptimeHo
       description: 'Visual Studio Code',
       workingSetBytes: 600 * 1024 * 1024,
       hasVisibleWindow: true,
+      // Installed per user: its folder is writable by the signed-in user.
+      access: USER_WRITABLE,
     }),
   ];
 }
@@ -384,7 +430,8 @@ export const miner = (realHardware?: Snapshot): Snapshot => {
     cpuTimeDeltaMs: 0.74 * 3000 * threads,
     cpuTimeTotalMs: cpuTotalFor(74, lifetimeH, threads),
     startTime: hoursBefore(now, lifetimeH),
-    signature: { check: 'checked', trustResult: TRUST_E_NOSIGNATURE },
+    access: USER_WRITABLE,
+    signature: { check: 'checked', trustResult: TRUST_E_NOSIGNATURE, package: null },
   });
   s.sample.processes.value.push(m);
   const conn: Tcp = { pid: 6666, remoteAddress: '203.0.113.50', remotePort: 3333, localPort: 51000, state: 5 };
@@ -394,7 +441,14 @@ export const miner = (realHardware?: Snapshot): Snapshot => {
     path: '\\Microsoft\\Windows\\Update\\',
     name: 'WindowsUpdateCheck',
     state: 'Ready',
-    actions: ['C:\\Users\\USER\\AppData\\Local\\Temp\\svchost.exe --donate-level 1'],
+    actions: [{ execute: 'C:\\Users\\USER\\AppData\\Local\\Temp\\svchost.exe', arguments: '--donate-level 1' }],
+    targets: [
+      target({
+        path: 'C:\\Users\\USER\\AppData\\Local\\Temp\\svchost.exe',
+        access: USER_WRITABLE,
+        signature: { check: 'checked', trustResult: TRUST_E_NOSIGNATURE },
+      }),
+    ],
     lastRunTime: hoursBefore(now, lifetimeH),
   });
   return s;
@@ -477,5 +531,16 @@ export function withSyntheticProcesses(realHardware: Snapshot): Snapshot {
   s.sample.processes = list(ordinaryProcesses(collectedAt, threads, uptime));
   s.sample.gpuEngineUsage = list([]);
   s.sample.tcpConnections = list([]);
+  // A pre-v3 hardware file keeps its version, so the processes take the
+  // shape that version had: this fixture is the engine's v2 test case
+  // (name-list fallback, ADR 0012).
+  if (s.schemaVersion < 3) {
+    for (const p of s.sample.processes.value) {
+      delete p.openStatus;
+      delete p.sessionId;
+      delete p.access;
+      delete p.signature.package;
+    }
+  }
   return s;
 }

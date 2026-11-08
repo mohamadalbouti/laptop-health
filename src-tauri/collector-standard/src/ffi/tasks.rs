@@ -24,7 +24,8 @@ pub struct RawTask {
     pub path: String,
     pub name: String,
     pub state: i32,
-    pub actions: Vec<String>,
+    /// (IExecAction Path, Arguments), raw.
+    pub actions: Vec<(String, String)>,
     pub last_run_time: Option<String>,
 }
 
@@ -67,7 +68,7 @@ fn local_date_to_iso(date: f64) -> Option<String> {
     iso_from_filetime((u64::from(ft.dwHighDateTime) << 32) | u64::from(ft.dwLowDateTime))
 }
 
-fn exec_actions(task: &IRegisteredTask) -> Result<Vec<String>, OsError> {
+fn exec_actions(task: &IRegisteredTask) -> Result<Vec<(String, String)>, OsError> {
     let mut out = Vec::new();
     // SAFETY: COM calls on owned interfaces; out pointers are valid locals.
     unsafe {
@@ -85,12 +86,7 @@ fn exec_actions(task: &IRegisteredTask) -> Result<Vec<String>, OsError> {
             let (mut p, mut args) = (BSTR::new(), BSTR::new());
             exec.Path(&mut p)?;
             exec.Arguments(&mut args)?;
-            let (p, args) = (p.to_string(), args.to_string());
-            out.push(if args.is_empty() {
-                p
-            } else {
-                format!("{p} {args}")
-            });
+            out.push((p.to_string(), args.to_string()));
         }
     }
     Ok(out)

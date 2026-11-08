@@ -59,6 +59,10 @@ impl Sources for WindowsSources {
         self.elevated
     }
 
+    fn session_id(&self) -> Option<u32> {
+        ffi::process::session_of(std::process::id())
+    }
+
     fn uptime_hours(&self) -> Field<f64> {
         let h = ffi::sys::uptime_ms() as f64 / 3_600_000.0;
         Field::ok((h * 100.0).round() / 100.0, "GetTickCount64")
@@ -140,7 +144,7 @@ impl Sources for WindowsSources {
         &self,
         d: &Deadline,
         paths: Vec<String>,
-    ) -> (BTreeMap<String, Signature>, StageStatus) {
+    ) -> (BTreeMap<String, FileSignature>, StageStatus) {
         sample::signatures(d, paths, self.windows_dir.as_deref())
     }
 }

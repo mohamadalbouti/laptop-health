@@ -90,7 +90,7 @@ export function normalizeSnapshot(input: unknown): SnapshotResult {
   const compatibility =
     received === null ? 'unknown' : received === SCHEMA_VERSION ? 'same' : received < SCHEMA_VERSION ? 'older' : 'newer';
 
-  const { value, issues } = normalize(Snapshot, input);
+  const { value, issues } = normalize(Snapshot, received !== null && received < 3 ? upgradeV2(input) : input);
   // The normalized object conforms to SCHEMA_VERSION; what was received is
   // reported separately rather than overwritten silently.
   value.schemaVersion = SCHEMA_VERSION;
@@ -103,6 +103,34 @@ export function normalizeSnapshot(input: unknown): SnapshotResult {
     });
   }
   return { snapshot: value, issues, schema: { received, supported: SCHEMA_VERSION, compatibility } };
+}
+
+/**
+ * v2 -> v3 (ADR 0012 §2). A v2 collector sent each task action as one
+ * string, Execute and Arguments joined by a space; v3 has {execute,
+ * arguments}. Splitting the string again would guess where the program
+ * name ends, so the strings move, unchanged, to legacyActions and actions
+ * is empty. Copies only the objects on that path: the input is never
+ * modified. Everything else in v3 is Optional and simply absent.
+ */
+function upgradeV2(input: unknown): unknown {
+  try {
+    if (!isObj(input)) return input;
+    const auto = own(input, 'autostart');
+    const tasks = isObj(auto) ? own(auto, 'scheduledTasks') : undefined;
+    const list = isObj(tasks) ? own(tasks, 'value') : undefined;
+    if (!isObj(auto) || !isObj(tasks) || !Array.isArray(list)) return input;
+    const value = list.map((t) => {
+      if (!isObj(t)) return t;
+      const raw = own(t, 'actions');
+      const actions = Array.isArray(raw) ? raw : raw === undefined || raw === null ? [] : [raw];
+      if (!actions.some((a) => typeof a === 'string')) return t;
+      return { ...t, actions: [], legacyActions: actions.filter((a) => typeof a === 'string') };
+    });
+    return { ...input, autostart: { ...auto, scheduledTasks: { ...tasks, value } } };
+  } catch {
+    return input;
+  }
 }
 
 // ---------------------------------------------------------------------------

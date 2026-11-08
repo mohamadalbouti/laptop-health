@@ -95,6 +95,15 @@ function derivedRows(p: Omit<Prepared, 'diagnostics'>): DerivedRow[] {
       status: c.evaluated > 0 ? 'ok' : c.needsAdmin > 0 ? 'needs_admin' : 'unavailable',
       value: { kind: 'value', text: String(risk.counts.poolPort) },
     });
+    // ADR 0012: the location judgment is the kernel's answer when the
+    // collector sent one, the old folder-name list otherwise. Visible here.
+    const b = risk.locationBasis;
+    rows.push({
+      key: 'writable_location',
+      source: b.nameList === 0 ? 'kernel_probe' : b.kernelProbe === 0 ? 'name_list' : 'kernel_probe+name_list',
+      status: b.kernelProbe + b.nameList > 0 ? 'ok' : 'unavailable',
+      value: { kind: 'value', text: `${b.kernelProbe}/${b.nameList}` },
+    });
     rows.push({
       key: 'lifetime_cpu',
       source: 'process_times',

@@ -2,6 +2,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { normalizeSnapshot } from '../src/engine/normalize.ts';
+import { SCHEMA_VERSION } from '../schema/src/snapshot.ts';
 import { safeText } from '../src/engine/safe-text.ts';
 import { buildFixtures, SNAPSHOTS_DIR } from './lib/build-fixtures.ts';
 import { findKeyLeaks, findTextLeaks } from './lib/leak-patterns.ts';
@@ -45,8 +46,12 @@ describe('every fixture survives normalization', () => {
     .map((p) => p.split(/[\\/]/).pop()!.replace(/\.json$/, ''))
     .filter((n) => n !== 'synth-corrupt-field' && n !== 'synth-no-admin');
 
+  // A fixture built on pre-v3 hardware keeps its version on purpose (the
+  // engine's v2 path): the version note is then its only issue.
   it.each(clean)('%s normalizes with zero repairs', (name) => {
-    expect(normalizeSnapshot(load(name)).issues).toEqual([]);
+    const raw = load(name) as { schemaVersion: number };
+    const expected = raw.schemaVersion < SCHEMA_VERSION ? [expect.objectContaining({ code: 'schema_version' })] : [];
+    expect(normalizeSnapshot(raw).issues).toEqual(expected);
   });
 
   it('synth-no-admin: elevated fields become needs_admin, nothing else is touched', () => {

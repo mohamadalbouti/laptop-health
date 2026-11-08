@@ -1,7 +1,7 @@
 //! APIs: CreateToolhelp32Snapshot, Process32FirstW/NextW,
 //! OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION), GetProcessTimes,
 //! QueryFullProcessImageNameW(PROCESS_NAME_WIN32), GetProcessIoCounters,
-//! GetProcessMemoryInfo, CloseHandle.
+//! GetProcessMemoryInfo, ProcessIdToSessionId, CloseHandle.
 //!
 //! PROCESS_QUERY_LIMITED_INFORMATION only (ADR 0003): never PROCESS_VM_READ,
 //! so no other process's memory or command line is ever read.
@@ -76,6 +76,17 @@ pub struct ProcFacts {
 /// What opening a process for limited query gave.
 pub struct Opened {
     h: Handle,
+}
+
+/// The Terminal Services session of a process. Needs no process handle,
+/// so it is known for processes that cannot be opened (schema v3).
+pub fn session_of(pid: u32) -> Option<u32> {
+    use windows::Win32::System::RemoteDesktop::ProcessIdToSessionId;
+    let mut session = 0u32;
+    // SAFETY: a pid and a valid out pointer.
+    unsafe { ProcessIdToSessionId(pid, &mut session) }
+        .is_ok()
+        .then_some(session)
 }
 
 /// Open a process with PROCESS_QUERY_LIMITED_INFORMATION only.

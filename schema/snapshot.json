@@ -61,6 +61,18 @@
         "elevated": {
           "type": "boolean"
         },
+        "sessionId": {
+          "default": null,
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "stageTimings": {
           "x-lh-kind": "list",
           "description": "Duration and outcome of each collection stage, in the order the stages ran.",
@@ -4454,6 +4466,135 @@
                       }
                     ]
                   },
+                  "openStatus": {
+                    "anyOf": [
+                      {
+                        "const": "ok",
+                        "type": "string"
+                      },
+                      {
+                        "const": "needs_admin",
+                        "type": "string"
+                      },
+                      {
+                        "const": "unavailable",
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "sessionId": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "access": {
+                    "description": "CONTRACT: what the account that ran the scan, unelevated, may do to this file and its folder, as granted by the kernel to CreateFileW(OPEN_EXISTING) with one right per open. ERROR_SHARING_VIOLATION counts as granted (the file is in use). Nothing is created, written or deleted. folder and file are null unless check is \"checked\".",
+                    "type": "object",
+                    "required": [
+                      "check",
+                      "folder",
+                      "file"
+                    ],
+                    "properties": {
+                      "check": {
+                        "default": "no_path",
+                        "description": "checked = probed; skipped_remote = UNC or network drive, never opened (ADR 0012 §0); not_supported = the collector ran elevated, so the answer would not describe the signed-in user; no_path = nothing to probe; error = the probe could not run.",
+                        "anyOf": [
+                          {
+                            "const": "checked",
+                            "type": "string"
+                          },
+                          {
+                            "const": "skipped_remote",
+                            "type": "string"
+                          },
+                          {
+                            "const": "not_supported",
+                            "type": "string"
+                          },
+                          {
+                            "const": "no_path",
+                            "type": "string"
+                          },
+                          {
+                            "const": "error",
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "folder": {
+                        "default": null,
+                        "anyOf": [
+                          {
+                            "default": [],
+                            "type": "array",
+                            "items": {
+                              "anyOf": [
+                                {
+                                  "const": "add_file",
+                                  "type": "string"
+                                },
+                                {
+                                  "const": "delete_child",
+                                  "type": "string"
+                                },
+                                {
+                                  "const": "write_dac",
+                                  "type": "string"
+                                },
+                                {
+                                  "const": "write_owner",
+                                  "type": "string"
+                                }
+                              ]
+                            }
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "file": {
+                        "default": null,
+                        "anyOf": [
+                          {
+                            "default": [],
+                            "type": "array",
+                            "items": {
+                              "anyOf": [
+                                {
+                                  "const": "write_data",
+                                  "type": "string"
+                                },
+                                {
+                                  "const": "delete",
+                                  "type": "string"
+                                },
+                                {
+                                  "const": "write_dac",
+                                  "type": "string"
+                                },
+                                {
+                                  "const": "write_owner",
+                                  "type": "string"
+                                }
+                              ]
+                            }
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    }
+                  },
                   "company": {
                     "default": null,
                     "anyOf": [
@@ -4582,6 +4723,55 @@
                         "anyOf": [
                           {
                             "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "package": {
+                        "default": null,
+                        "anyOf": [
+                          {
+                            "description": "CONTRACT: from the process identity (GetPackageFullName on the process handle, then PackageManager.FindPackageForUser), never from the path containing WindowsApps (ADR 0012 §4). No user name and no path.",
+                            "type": "object",
+                            "required": [
+                              "signatureKind",
+                              "statusOk",
+                              "imageInPackage"
+                            ],
+                            "properties": {
+                              "signatureKind": {
+                                "anyOf": [
+                                  {
+                                    "const": "none",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "developer",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "enterprise",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "store",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "system",
+                                    "type": "string"
+                                  }
+                                ]
+                              },
+                              "statusOk": {
+                                "type": "boolean"
+                              },
+                              "imageInPackage": {
+                                "type": "boolean"
+                              }
+                            }
                           },
                           {
                             "type": "null"
@@ -4931,6 +5121,226 @@
                         "type": "string"
                       }
                     ]
+                  },
+                  "targets": {
+                    "default": [],
+                    "type": "array",
+                    "items": {
+                      "description": "CONTRACT: role executable = what the action starts; argument_file = an absolute path in the arguments, after expansion, that exists as a local file (at most 4 per action), whatever the interpreter (ADR 0012 §2).",
+                      "type": "object",
+                      "required": [
+                        "action",
+                        "role",
+                        "path",
+                        "resolution",
+                        "access",
+                        "signature"
+                      ],
+                      "properties": {
+                        "action": {
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "role": {
+                          "anyOf": [
+                            {
+                              "const": "executable",
+                              "type": "string"
+                            },
+                            {
+                              "const": "argument_file",
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "path": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "resolution": {
+                          "description": "as_written = an absolute path in the command (after ExpandEnvironmentStringsW); system32 = a bare file name, looked up in System32 only (never SearchPathW, whose order includes the working directory); unquoted_with_spaces = an unquoted Run-key path containing spaces, resolved by the CreateProcess prefix rule (information, not a verdict); shortcut_target = the target of a .lnk in a Startup folder; not_found = nothing on disk matched.",
+                          "anyOf": [
+                            {
+                              "const": "as_written",
+                              "type": "string"
+                            },
+                            {
+                              "const": "system32",
+                              "type": "string"
+                            },
+                            {
+                              "const": "unquoted_with_spaces",
+                              "type": "string"
+                            },
+                            {
+                              "const": "shortcut_target",
+                              "type": "string"
+                            },
+                            {
+                              "const": "not_found",
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "access": {
+                          "description": "CONTRACT: what the account that ran the scan, unelevated, may do to this file and its folder, as granted by the kernel to CreateFileW(OPEN_EXISTING) with one right per open. ERROR_SHARING_VIOLATION counts as granted (the file is in use). Nothing is created, written or deleted. folder and file are null unless check is \"checked\".",
+                          "type": "object",
+                          "required": [
+                            "check",
+                            "folder",
+                            "file"
+                          ],
+                          "properties": {
+                            "check": {
+                              "default": "no_path",
+                              "description": "checked = probed; skipped_remote = UNC or network drive, never opened (ADR 0012 §0); not_supported = the collector ran elevated, so the answer would not describe the signed-in user; no_path = nothing to probe; error = the probe could not run.",
+                              "anyOf": [
+                                {
+                                  "const": "checked",
+                                  "type": "string"
+                                },
+                                {
+                                  "const": "skipped_remote",
+                                  "type": "string"
+                                },
+                                {
+                                  "const": "not_supported",
+                                  "type": "string"
+                                },
+                                {
+                                  "const": "no_path",
+                                  "type": "string"
+                                },
+                                {
+                                  "const": "error",
+                                  "type": "string"
+                                }
+                              ]
+                            },
+                            "folder": {
+                              "default": null,
+                              "anyOf": [
+                                {
+                                  "default": [],
+                                  "type": "array",
+                                  "items": {
+                                    "anyOf": [
+                                      {
+                                        "const": "add_file",
+                                        "type": "string"
+                                      },
+                                      {
+                                        "const": "delete_child",
+                                        "type": "string"
+                                      },
+                                      {
+                                        "const": "write_dac",
+                                        "type": "string"
+                                      },
+                                      {
+                                        "const": "write_owner",
+                                        "type": "string"
+                                      }
+                                    ]
+                                  }
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "file": {
+                              "default": null,
+                              "anyOf": [
+                                {
+                                  "default": [],
+                                  "type": "array",
+                                  "items": {
+                                    "anyOf": [
+                                      {
+                                        "const": "write_data",
+                                        "type": "string"
+                                      },
+                                      {
+                                        "const": "delete",
+                                        "type": "string"
+                                      },
+                                      {
+                                        "const": "write_dac",
+                                        "type": "string"
+                                      },
+                                      {
+                                        "const": "write_owner",
+                                        "type": "string"
+                                      }
+                                    ]
+                                  }
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          }
+                        },
+                        "signature": {
+                          "type": "object",
+                          "required": [
+                            "check",
+                            "trustResult"
+                          ],
+                          "properties": {
+                            "check": {
+                              "default": "no_path",
+                              "anyOf": [
+                                {
+                                  "const": "checked",
+                                  "type": "string"
+                                },
+                                {
+                                  "const": "skipped_system_dir",
+                                  "type": "string"
+                                },
+                                {
+                                  "const": "skipped_budget",
+                                  "type": "string"
+                                },
+                                {
+                                  "const": "skipped_remote",
+                                  "type": "string"
+                                },
+                                {
+                                  "const": "no_path",
+                                  "type": "string"
+                                },
+                                {
+                                  "const": "error",
+                                  "type": "string"
+                                }
+                              ]
+                            },
+                            "trustResult": {
+                              "default": null,
+                              "anyOf": [
+                                {
+                                  "type": "integer"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    }
                   }
                 }
               }
@@ -5035,7 +5445,247 @@
                     "default": [],
                     "type": "array",
                     "items": {
+                      "type": "object",
+                      "required": [
+                        "execute",
+                        "arguments"
+                      ],
+                      "properties": {
+                        "execute": {
+                          "type": "string"
+                        },
+                        "arguments": {
+                          "default": "",
+                          "type": "string"
+                        }
+                      }
+                    }
+                  },
+                  "legacyActions": {
+                    "default": [],
+                    "type": "array",
+                    "items": {
                       "type": "string"
+                    }
+                  },
+                  "targets": {
+                    "default": [],
+                    "type": "array",
+                    "items": {
+                      "description": "CONTRACT: role executable = what the action starts; argument_file = an absolute path in the arguments, after expansion, that exists as a local file (at most 4 per action), whatever the interpreter (ADR 0012 §2).",
+                      "type": "object",
+                      "required": [
+                        "action",
+                        "role",
+                        "path",
+                        "resolution",
+                        "access",
+                        "signature"
+                      ],
+                      "properties": {
+                        "action": {
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "role": {
+                          "anyOf": [
+                            {
+                              "const": "executable",
+                              "type": "string"
+                            },
+                            {
+                              "const": "argument_file",
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "path": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "resolution": {
+                          "description": "as_written = an absolute path in the command (after ExpandEnvironmentStringsW); system32 = a bare file name, looked up in System32 only (never SearchPathW, whose order includes the working directory); unquoted_with_spaces = an unquoted Run-key path containing spaces, resolved by the CreateProcess prefix rule (information, not a verdict); shortcut_target = the target of a .lnk in a Startup folder; not_found = nothing on disk matched.",
+                          "anyOf": [
+                            {
+                              "const": "as_written",
+                              "type": "string"
+                            },
+                            {
+                              "const": "system32",
+                              "type": "string"
+                            },
+                            {
+                              "const": "unquoted_with_spaces",
+                              "type": "string"
+                            },
+                            {
+                              "const": "shortcut_target",
+                              "type": "string"
+                            },
+                            {
+                              "const": "not_found",
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "access": {
+                          "description": "CONTRACT: what the account that ran the scan, unelevated, may do to this file and its folder, as granted by the kernel to CreateFileW(OPEN_EXISTING) with one right per open. ERROR_SHARING_VIOLATION counts as granted (the file is in use). Nothing is created, written or deleted. folder and file are null unless check is \"checked\".",
+                          "type": "object",
+                          "required": [
+                            "check",
+                            "folder",
+                            "file"
+                          ],
+                          "properties": {
+                            "check": {
+                              "default": "no_path",
+                              "description": "checked = probed; skipped_remote = UNC or network drive, never opened (ADR 0012 §0); not_supported = the collector ran elevated, so the answer would not describe the signed-in user; no_path = nothing to probe; error = the probe could not run.",
+                              "anyOf": [
+                                {
+                                  "const": "checked",
+                                  "type": "string"
+                                },
+                                {
+                                  "const": "skipped_remote",
+                                  "type": "string"
+                                },
+                                {
+                                  "const": "not_supported",
+                                  "type": "string"
+                                },
+                                {
+                                  "const": "no_path",
+                                  "type": "string"
+                                },
+                                {
+                                  "const": "error",
+                                  "type": "string"
+                                }
+                              ]
+                            },
+                            "folder": {
+                              "default": null,
+                              "anyOf": [
+                                {
+                                  "default": [],
+                                  "type": "array",
+                                  "items": {
+                                    "anyOf": [
+                                      {
+                                        "const": "add_file",
+                                        "type": "string"
+                                      },
+                                      {
+                                        "const": "delete_child",
+                                        "type": "string"
+                                      },
+                                      {
+                                        "const": "write_dac",
+                                        "type": "string"
+                                      },
+                                      {
+                                        "const": "write_owner",
+                                        "type": "string"
+                                      }
+                                    ]
+                                  }
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "file": {
+                              "default": null,
+                              "anyOf": [
+                                {
+                                  "default": [],
+                                  "type": "array",
+                                  "items": {
+                                    "anyOf": [
+                                      {
+                                        "const": "write_data",
+                                        "type": "string"
+                                      },
+                                      {
+                                        "const": "delete",
+                                        "type": "string"
+                                      },
+                                      {
+                                        "const": "write_dac",
+                                        "type": "string"
+                                      },
+                                      {
+                                        "const": "write_owner",
+                                        "type": "string"
+                                      }
+                                    ]
+                                  }
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          }
+                        },
+                        "signature": {
+                          "type": "object",
+                          "required": [
+                            "check",
+                            "trustResult"
+                          ],
+                          "properties": {
+                            "check": {
+                              "default": "no_path",
+                              "anyOf": [
+                                {
+                                  "const": "checked",
+                                  "type": "string"
+                                },
+                                {
+                                  "const": "skipped_system_dir",
+                                  "type": "string"
+                                },
+                                {
+                                  "const": "skipped_budget",
+                                  "type": "string"
+                                },
+                                {
+                                  "const": "skipped_remote",
+                                  "type": "string"
+                                },
+                                {
+                                  "const": "no_path",
+                                  "type": "string"
+                                },
+                                {
+                                  "const": "error",
+                                  "type": "string"
+                                }
+                              ]
+                            },
+                            "trustResult": {
+                              "default": null,
+                              "anyOf": [
+                                {
+                                  "type": "integer"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      }
                     }
                   },
                   "lastRunTime": {
@@ -5406,5 +6056,5 @@
       }
     }
   },
-  "x-lh-schema-version": 2
+  "x-lh-schema-version": 3
 }

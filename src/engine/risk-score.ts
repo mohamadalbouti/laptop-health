@@ -82,6 +82,12 @@ export type RiskReport =
       persistence: PersistenceItem[];
       persistenceStatus: { startup: FactStatus; tasks: FactStatus };
       coverage: Coverage;
+      /**
+       * How "unusual location" was decided, counted per process: by the
+       * kernel's access answer (v3) or by the old folder-name list (v2
+       * snapshots, or a probe that did not complete). Shown in Diagnostics.
+       */
+      locationBasis: { kernelProbe: number; nameList: number };
       /** True when some indicators need the elevated helper (Unlock). */
       limitedWithoutAdmin: boolean;
       banner: Msg;
@@ -338,6 +344,26 @@ function persistenceMatch(text: string): PersistenceItem['matched'] {
   return out;
 }
 
+/**
+ * Each exec action as one line of text: v3 {execute, arguments}, or the
+ * strings a v2 collector sent (legacyActions, set by the normalizer).
+ */
+function taskActionTexts(t: unknown): string[] {
+  const out: string[] = [];
+  const actions = own(t, 'actions');
+  if (Array.isArray(actions)) {
+    for (const a of actions) {
+      const exe = own(a, 'execute');
+      const args = own(a, 'arguments');
+      if (typeof exe !== 'string') continue;
+      out.push(typeof args === 'string' && args !== '' ? `${exe} ${args}` : exe);
+    }
+  }
+  const legacy = own(t, 'legacyActions');
+  if (Array.isArray(legacy)) for (const a of legacy) if (typeof a === 'string') out.push(a);
+  return out;
+}
+
 function persistence(snapshot: unknown): {
   items: PersistenceItem[];
   status: { startup: FactStatus; tasks: FactStatus };
@@ -357,9 +383,7 @@ function persistence(snapshot: unknown): {
   const tasks = listField(at(snapshot, 'autostart', 'scheduledTasks'));
   if (tasks.status === 'ok') {
     for (const t of tasks.value) {
-      const actionsRaw = own(t, 'actions');
-      const actions = Array.isArray(actionsRaw) ? actionsRaw.filter((a): a is string => typeof a === 'string') : [];
-      const joined = actions.join(' ');
+      const joined = taskActionTexts(t).join(' ');
       const matched = persistenceMatch(matchText(joined));
       if (matched.length) {
         const name = `${typeof own(t, 'path') === 'string' ? (own(t, 'path') as string) : ''}${typeof own(t, 'name') === 'string' ? (own(t, 'name') as string) : ''}`;
@@ -436,6 +460,7 @@ export function riskReport(snapshot: unknown): RiskReport {
     const procs = listField(at(snapshot, 'sample', 'processes'));
     const coverage = emptyCoverage();
     const all = scoreAll(snapshot, ctx);
+    const locationBasis = { kernelProbe: 0, nameList: 0 };
 
     for (const r of all) {
       for (const k of INDICATORS) {
@@ -444,6 +469,8 @@ export function riskReport(snapshot: unknown): RiskReport {
         else if (s === 'needs_admin') coverage[k].needsAdmin++;
         else coverage[k].unavailable++;
       }
+      const s = r.indicators.suspiciousPath.status;
+      if (s === 'hit' || s === 'clear') locationBasis.nameList++;
     }
 
     const flagged = all.filter((r) => r.level !== 'none').sort((a, b) => b.score - a.score || a.pid - b.pid);
@@ -482,6 +509,7 @@ export function riskReport(snapshot: unknown): RiskReport {
       persistence: pers.items,
       persistenceStatus: pers.status,
       coverage,
+      locationBasis,
       limitedWithoutAdmin,
       banner,
       notes,

@@ -61,7 +61,7 @@ fn a_fully_populated_snapshot_matches_the_schema() {
     let snap = collect(Arc::new(Fake::default()), &quick());
     let json = serde_json::to_value(&snap).expect("serialize");
     assert_eq!(errors(&json), Vec::<String>::new());
-    assert_eq!(json["schemaVersion"], 2);
+    assert_eq!(json["schemaVersion"], 3);
 }
 
 #[test]

@@ -1,11 +1,12 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "collectedAt": "2026-06-01T12:00:00Z",
   "collector": {
     "name": "synthetic",
     "version": "0",
     "platform": "windows",
     "elevated": true,
+    "sessionId": 1,
     "stageTimings": {
       "value": [
         {
@@ -323,6 +324,13 @@
           "name": "System",
           "path": null,
           "pathStatus": "unavailable",
+          "openStatus": "ok",
+          "sessionId": 0,
+          "access": {
+            "check": "no_path",
+            "folder": null,
+            "file": null
+          },
           "company": null,
           "description": null,
           "workingSetBytes": 52428800,
@@ -333,7 +341,8 @@
           "hasVisibleWindow": false,
           "signature": {
             "check": "no_path",
-            "trustResult": null
+            "trustResult": null,
+            "package": null
           }
         },
         {
@@ -342,17 +351,25 @@
           "name": "svchost.exe",
           "path": null,
           "pathStatus": "needs_admin",
+          "openStatus": "needs_admin",
+          "sessionId": 0,
+          "access": {
+            "check": "no_path",
+            "folder": null,
+            "file": null
+          },
           "company": null,
           "description": null,
-          "workingSetBytes": 52428800,
-          "cpuTimeDeltaMs": 10,
-          "ioBytesDelta": 0,
-          "cpuTimeTotalMs": 8640000,
-          "startTime": "2026-05-31T06:00:00.000Z",
+          "workingSetBytes": null,
+          "cpuTimeDeltaMs": null,
+          "ioBytesDelta": null,
+          "cpuTimeTotalMs": null,
+          "startTime": null,
           "hasVisibleWindow": false,
           "signature": {
             "check": "no_path",
-            "trustResult": null
+            "trustResult": null,
+            "package": null
           }
         },
         {
@@ -361,6 +378,13 @@
           "name": "explorer.exe",
           "path": "C:\\Windows\\explorer.exe",
           "pathStatus": "ok",
+          "openStatus": "ok",
+          "sessionId": 1,
+          "access": {
+            "check": "checked",
+            "folder": [],
+            "file": []
+          },
           "company": "Microsoft Corporation",
           "description": "Windows Explorer",
           "workingSetBytes": 52428800,
@@ -371,7 +395,8 @@
           "hasVisibleWindow": true,
           "signature": {
             "check": "skipped_system_dir",
-            "trustResult": null
+            "trustResult": null,
+            "package": null
           }
         },
         {
@@ -380,6 +405,13 @@
           "name": "msedge.exe",
           "path": "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
           "pathStatus": "ok",
+          "openStatus": "ok",
+          "sessionId": 1,
+          "access": {
+            "check": "checked",
+            "folder": [],
+            "file": []
+          },
           "company": "Microsoft Corporation",
           "description": "Microsoft Edge",
           "workingSetBytes": 419430400,
@@ -390,7 +422,8 @@
           "hasVisibleWindow": true,
           "signature": {
             "check": "checked",
-            "trustResult": 0
+            "trustResult": 0,
+            "package": null
           }
         },
         {
@@ -399,6 +432,19 @@
           "name": "Code.exe",
           "path": "C:\\Users\\USER\\AppData\\Local\\Programs\\Microsoft VS Code\\Code.exe",
           "pathStatus": "ok",
+          "openStatus": "ok",
+          "sessionId": 1,
+          "access": {
+            "check": "checked",
+            "folder": [
+              "add_file",
+              "delete_child"
+            ],
+            "file": [
+              "write_data",
+              "delete"
+            ]
+          },
           "company": "Microsoft Corporation",
           "description": "Visual Studio Code",
           "workingSetBytes": 629145600,
@@ -409,7 +455,8 @@
           "hasVisibleWindow": true,
           "signature": {
             "check": "checked",
-            "trustResult": 0
+            "trustResult": 0,
+            "package": null
           }
         }
       ],
@@ -433,7 +480,24 @@
         {
           "name": "SecurityHealth",
           "command": "%windir%\\system32\\SecurityHealthSystray.exe",
-          "location": "hklm_run"
+          "location": "hklm_run",
+          "targets": [
+            {
+              "action": 0,
+              "role": "executable",
+              "resolution": "as_written",
+              "access": {
+                "check": "checked",
+                "folder": [],
+                "file": []
+              },
+              "signature": {
+                "check": "skipped_system_dir",
+                "trustResult": null
+              },
+              "path": "C:\\Windows\\system32\\SecurityHealthSystray.exe"
+            }
+          ]
         }
       ],
       "status": "ok",

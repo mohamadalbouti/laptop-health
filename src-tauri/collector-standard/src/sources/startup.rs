@@ -65,6 +65,7 @@ pub fn startup_entries(d: &Deadline) -> (ListField<StartupEntry>, StageStatus) {
                         name,
                         command: value.as_str().map(str::to_owned),
                         location,
+                        targets: Vec::new(),
                     });
                 }
             }
@@ -129,6 +130,7 @@ pub fn startup_entries(d: &Deadline) -> (ListField<StartupEntry>, StageStatus) {
                 name,
                 command,
                 location,
+                targets: Vec::new(),
             });
         }
     }
@@ -165,7 +167,12 @@ pub fn scheduled_tasks(d: &Deadline) -> (ListField<ScheduledTask>, StageStatus) 
                     path: t.path,
                     name: t.name,
                     state: state_name(t.state),
-                    actions: t.actions,
+                    actions: t
+                        .actions
+                        .into_iter()
+                        .map(|(execute, arguments)| TaskAction { execute, arguments })
+                        .collect(),
+                    targets: Vec::new(),
                     last_run_time: t.last_run_time,
                 })
                 .collect();

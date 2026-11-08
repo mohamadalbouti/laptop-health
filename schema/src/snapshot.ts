@@ -29,7 +29,13 @@ import { Field, List, ListField, Maybe } from './field.ts';
 
 // v2 (ADR 0011): Field.reason, stageTimings[].status, startupEntries.user
 // removed and startupEntries.location a fixed set of labels.
-export const SCHEMA_VERSION = 2;
+// v3 (ADR 0012): kernel access facts (process images and persistence
+// targets), process openStatus and sessionId, collector.sessionId,
+// signature.package, scheduled task actions as {execute, arguments}, and
+// resolved persistence targets. Every v3 addition is Optional so a v2
+// snapshot still normalizes; the engine then falls back to the old name
+// list and says so (basis name_list).
+export const SCHEMA_VERSION = 3;
 
 /** Marker for fields that need the elevated helper (ADR 0002). */
 export const LH_ELEVATED = 'x-lh-elevated';
@@ -80,6 +86,91 @@ const Win32Path = Type.String({
 });
 
 // ---------------------------------------------------------------------------
+// Kernel access facts (ADR 0012 §1). The collector asks the kernel, one
+// right per CreateFileW(OPEN_EXISTING), and lists the rights it was
+// granted. It never reads or evaluates an ACL, and it never judges: which
+// rights mean "writable" is engine data (mining-indicators.json).
+
+export const FOLDER_RIGHTS = ['add_file', 'delete_child', 'write_dac', 'write_owner'] as const;
+export const FILE_RIGHTS = ['write_data', 'delete', 'write_dac', 'write_owner'] as const;
+const lits = (xs: readonly string[]) => xs.map((x) => Type.Literal(x));
+
+export const ACCESS_CHECKS = ['checked', 'skipped_remote', 'not_supported', 'no_path', 'error'] as const;
+export const Access = Type.Object(
+  {
+    check: Type.Union(lits(ACCESS_CHECKS), {
+      default: 'no_path',
+      description:
+        'checked = probed; skipped_remote = UNC or network drive, never opened (ADR 0012 §0); not_supported = the collector ran elevated, so the answer would not describe the signed-in user; no_path = nothing to probe; error = the probe could not run.',
+    }),
+    /** Rights granted on the containing folder; null when that probe did not complete. */
+    folder: Maybe(List(Type.Union(lits(FOLDER_RIGHTS)))),
+    /** Rights granted on the file itself; null when that probe did not complete. */
+    file: Maybe(List(Type.Union(lits(FILE_RIGHTS)))),
+  },
+  {
+    description:
+      'CONTRACT: what the account that ran the scan, unelevated, may do to this file and its folder, as granted by the kernel to CreateFileW(OPEN_EXISTING) with one right per open. ERROR_SHARING_VIOLATION counts as granted (the file is in use). Nothing is created, written or deleted. folder and file are null unless check is "checked".',
+  },
+);
+
+/** WinVerifyTrust result for one file (process image or persistence target). */
+const SIGNATURE_CHECKS = ['checked', 'skipped_system_dir', 'skipped_budget', 'skipped_remote', 'no_path', 'error'] as const;
+const signatureFields = {
+  /**
+   * CONTRACT: "skipped_system_dir" only for files under %SystemRoot% whose
+   * folder and file the kernel probe granted no right at all (ADR 0012 §1;
+   * before v3: every file under %SystemRoot%); the engine counts it as
+   * clear. "skipped_remote": the file is on a UNC path or a network drive
+   * and was never opened, because opening it is a network connection that
+   * carries the user's credentials (ADR 0012 §0). company and description
+   * are null for such an image too.
+   */
+  check: Type.Union(lits(SIGNATURE_CHECKS), { default: 'no_path' }),
+  /**
+   * Raw WinVerifyTrust HRESULT when checked (0 = trusted). Signed 32-bit
+   * (0x800B0100 = -2146762496); the unsigned form is accepted too, the
+   * engine normalizes both.
+   */
+  trustResult: Maybe(Int),
+};
+
+export const PACKAGE_SIGNATURE_KINDS = ['none', 'developer', 'enterprise', 'store', 'system'] as const;
+export const PackageFacts = Type.Object(
+  {
+    /** PackageSignatureKind of the process's package, as its name. */
+    signatureKind: Type.Union(lits(PACKAGE_SIGNATURE_KINDS)),
+    /** Package.Status.VerifyIsOK(): false when the package is tampered with or damaged. */
+    statusOk: Bool,
+    /** The process image is under the package's InstalledLocation. */
+    imageInPackage: Bool,
+  },
+  {
+    description:
+      'CONTRACT: from the process identity (GetPackageFullName on the process handle, then PackageManager.FindPackageForUser), never from the path containing WindowsApps (ADR 0012 §4). No user name and no path.',
+  },
+);
+
+export const TARGET_RESOLUTIONS = ['as_written', 'system32', 'unquoted_with_spaces', 'shortcut_target', 'not_found'] as const;
+export const PersistenceTarget = Type.Object(
+  {
+    /** Index into the task's actions; 0 for a startup entry. */
+    action: Type.Integer({ minimum: 0 }),
+    role: Type.Union([Type.Literal('executable'), Type.Literal('argument_file')]),
+    /** Absolute path after environment expansion; null when not found. */
+    path: Maybe(Str),
+    resolution: Type.Union(lits(TARGET_RESOLUTIONS), {
+      description:
+        'as_written = an absolute path in the command (after ExpandEnvironmentStringsW); system32 = a bare file name, looked up in System32 only (never SearchPathW, whose order includes the working directory); unquoted_with_spaces = an unquoted Run-key path containing spaces, resolved by the CreateProcess prefix rule (information, not a verdict); shortcut_target = the target of a .lnk in a Startup folder; not_found = nothing on disk matched.',
+    }),
+    access: Access,
+    signature: Type.Object(signatureFields),
+  },
+  {
+    description:
+      'CONTRACT: role executable = what the action starts; argument_file = an absolute path in the arguments, after expansion, that exists as a local file (at most 4 per action), whatever the interpreter (ADR 0012 §2).',
+  },
+);
 
 export const CollectorInfo = Type.Object({
   name: Str,
@@ -87,6 +178,8 @@ export const CollectorInfo = Type.Object({
   platform: Type.Literal('windows'),
   /** True if the process that collected this snapshot ran elevated. */
   elevated: Bool,
+  /** ProcessIdToSessionId of the collector itself: "your session" for process coverage (v3). */
+  sessionId: Type.Optional(Maybe(Type.Integer({ minimum: 0 }))),
   stageTimings: ListField(
     Type.Object({
       stage: Str,
@@ -268,6 +361,17 @@ export const Process = Type.Object({
   pathStatus: Type.Union([Type.Literal('ok'), Type.Literal('needs_admin'), Type.Literal('unavailable')], {
     default: 'unavailable',
   }),
+  /**
+   * CONTRACT (v3): the outcome of OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION):
+   * ok; needs_admin = access denied at this privilege; unavailable = the
+   * process exited or another error. Every per-process fact that needs the
+   * handle (times, path, package) is missing for the same reason.
+   */
+  openStatus: Type.Optional(Type.Union([Type.Literal('ok'), Type.Literal('needs_admin'), Type.Literal('unavailable')])),
+  /** ProcessIdToSessionId (needs no handle); 0 = services. Null when it failed. */
+  sessionId: Type.Optional(Maybe(Type.Integer({ minimum: 0 }))),
+  /** Kernel access facts for the image and its folder (v3); absent in v2 snapshots. */
+  access: Type.Optional(Access),
   company: Maybe(Str),
   description: Maybe(Str),
   workingSetBytes: Maybe(NonNeg),
@@ -291,30 +395,13 @@ export const Process = Type.Object({
   /** CONTRACT: true if the process owns at least one visible top-level window. Used by the GPU-without-window indicator. */
   hasVisibleWindow: Type.Boolean({ default: false }),
   signature: Type.Object({
+    ...signatureFields,
     /**
-     * CONTRACT: "skipped_system_dir" only for files under %SystemRoot%;
-     * the engine counts it as clear. "skipped_remote": the image is on a
-     * UNC path or a network drive and was never opened, because opening it
-     * is a network connection that carries the user's credentials (ADR
-     * 0012 §0). company and description are null for such an image too.
+     * v3: the package the process belongs to; null when it has none or the
+     * process could not be opened. WinVerifyTrust does not see a package
+     * signature (it reports TRUST_E_NOSIGNATURE for Store apps).
      */
-    check: Type.Union(
-      [
-        Type.Literal('checked'),
-        Type.Literal('skipped_system_dir'),
-        Type.Literal('skipped_budget'),
-        Type.Literal('skipped_remote'),
-        Type.Literal('no_path'),
-        Type.Literal('error'),
-      ],
-      { default: 'no_path' },
-    ),
-    /**
-     * Raw WinVerifyTrust HRESULT when checked (0 = trusted). Signed 32-bit
-     * (0x800B0100 = -2146762496); the unsigned form is accepted too, the
-     * engine normalizes both.
-     */
-    trustResult: Maybe(Int),
+    package: Type.Optional(Maybe(PackageFacts)),
   }),
 });
 
@@ -369,6 +456,8 @@ export const Autostart = Type.Object({
       /** Raw command line or shortcut target + arguments; may contain user paths (redacted on export). */
       command: Maybe(Str),
       location: StartupLocation,
+      /** What the command starts and the files it names (v3, ADR 0012 §2). */
+      targets: Type.Optional(List(PersistenceTarget)),
     }),
     'CONTRACT: exactly these locations: HKLM and HKCU Software\\Microsoft\\Windows\\CurrentVersion\\Run and RunOnce, their Wow6432Node copies, and the common and per-user Startup folders. NOT a full persistence inventory: no Winlogon, IFEO, AppInit, services or scheduled tasks here (tasks and services have lists of their own).',
   ),
@@ -379,8 +468,16 @@ export const Autostart = Type.Object({
       path: Str,
       name: Str,
       state: Maybe(Str),
-      /** One string per exec action: Execute and Arguments joined by one space. */
-      actions: List(Str),
+      /** One item per exec action: IExecAction Path and Arguments, raw (v3). */
+      actions: List(Type.Object({ execute: Str, arguments: Type.String({ default: '' }) })),
+      /**
+       * Set only by the engine when it upgrades a v2 snapshot, never by a
+       * collector: v2 sent each action as Execute and Arguments joined by
+       * one space, so where one ends and the other starts is unknown.
+       */
+      legacyActions: Type.Optional(List(Str)),
+      /** What the actions start and the files they name (v3, ADR 0012 §2). */
+      targets: Type.Optional(List(PersistenceTarget)),
       lastRunTime: Maybe(IsoDateTime),
     }),
     'CONTRACT: every scheduled task, including those under \\Microsoft\\. The collector does not filter by path or author.',

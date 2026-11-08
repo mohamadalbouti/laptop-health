@@ -232,6 +232,8 @@ pub struct FileInfo {
 /// of its sources failed. The watchdog in `stage` covers the rest.
 pub trait Sources: Send + Sync + 'static {
     fn elevated(&self) -> bool;
+    /// The collector's own session (ProcessIdToSessionId).
+    fn session_id(&self) -> Option<u32>;
     fn uptime_hours(&self) -> Field<f64>;
     fn os(&self, d: &Deadline) -> (OsPart, StageStatus);
     fn bios(&self, d: &Deadline) -> (BiosPart, StageStatus);
@@ -258,7 +260,7 @@ pub trait Sources: Send + Sync + 'static {
         &self,
         d: &Deadline,
         paths: Vec<String>,
-    ) -> (BTreeMap<String, Signature>, StageStatus);
+    ) -> (BTreeMap<String, FileSignature>, StageStatus);
 }
 
 /// Budgets per stage. Defaults keep the worst case (every stage hanging)
@@ -428,6 +430,7 @@ pub fn collect(src: Arc<dyn Sources>, cfg: &Config) -> Snapshot {
             version: env!("CARGO_PKG_VERSION").to_owned(),
             platform: "windows",
             elevated: src.elevated(),
+            session_id: src.session_id(),
             stage_timings: ListField::ok(timings, "collector"),
         },
         system: System {
@@ -500,13 +503,11 @@ pub fn collect(src: Arc<dyn Sources>, cfg: &Config) -> Snapshot {
 fn attach_file_facts(
     p: &mut Process,
     info: &BTreeMap<String, FileInfo>,
-    sigs: &BTreeMap<String, Signature>,
+    sigs: &BTreeMap<String, FileSignature>,
 ) {
     let Some(path) = p.path.as_ref().filter(|_| p.path_status == PathStatus::Ok) else {
-        p.signature = Signature {
-            check: SignatureCheck::NoPath,
-            trust_result: None,
-        };
+        p.signature.check = SignatureCheck::NoPath;
+        p.signature.trust_result = None;
         return;
     };
     if let Some(fi) = info.get(path) {
@@ -515,10 +516,14 @@ fn attach_file_facts(
     }
     // A path the signature stage never reached (it timed out) is an error,
     // not "no path": the engine must not read it as a clear result.
-    p.signature = sigs.get(path).cloned().unwrap_or(Signature {
-        check: SignatureCheck::Error,
-        trust_result: None,
-    });
+    // The package facts come from the sample (they need the process
+    // handle); only the file's WinVerifyTrust result is set here.
+    let file = sigs
+        .get(path)
+        .cloned()
+        .unwrap_or(FileSignature::new(SignatureCheck::Error));
+    p.signature.check = file.check;
+    p.signature.trust_result = file.trust_result;
 }
 
 /// One item per DXGI adapter (the contract), enriched by exact name with
@@ -608,6 +613,9 @@ pub(crate) mod fake {
     impl Sources for Fake {
         fn elevated(&self) -> bool {
             false
+        }
+        fn session_id(&self) -> Option<u32> {
+            Some(1)
         }
         fn uptime_hours(&self) -> Field<f64> {
             Field::ok(12.5, "fake")
@@ -775,7 +783,50 @@ pub(crate) mod fake {
         }
         fn scheduled_tasks(&self, _: &Deadline) -> (ListField<ScheduledTask>, StageStatus) {
             self.act("tasks");
-            (ListField::ok(vec![], "fake"), StageStatus::Ok)
+            // Every v3 persistence field populated, so the schema test
+            // validates their serialized shape.
+            let t = ScheduledTask {
+                path: r"\Contoso\".into(),
+                name: "Update".into(),
+                state: Some("Ready".into()),
+                actions: vec![TaskAction {
+                    execute: "powershell.exe".into(),
+                    arguments: r#"-File "C:\Program Files\Contoso\u.ps1""#.into(),
+                }],
+                targets: vec![
+                    PersistenceTarget {
+                        action: 0,
+                        role: TargetRole::Executable,
+                        path: Some(
+                            r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe".into(),
+                        ),
+                        resolution: TargetResolution::System32,
+                        access: Access {
+                            check: AccessCheck::Checked,
+                            folder: Some(vec![]),
+                            file: Some(vec![]),
+                        },
+                        signature: FileSignature::new(SignatureCheck::SkippedSystemDir),
+                    },
+                    PersistenceTarget {
+                        action: 0,
+                        role: TargetRole::ArgumentFile,
+                        path: Some(r"C:\Program Files\Contoso\u.ps1".into()),
+                        resolution: TargetResolution::AsWritten,
+                        access: Access {
+                            check: AccessCheck::Checked,
+                            folder: Some(vec![FolderRight::AddFile, FolderRight::WriteDac]),
+                            file: Some(vec![FileRight::WriteData, FileRight::Delete]),
+                        },
+                        signature: FileSignature {
+                            check: SignatureCheck::Checked,
+                            trust_result: Some(-2_146_762_496),
+                        },
+                    },
+                ],
+                last_run_time: None,
+            };
+            (ListField::ok(vec![t], "fake"), StageStatus::Ok)
         }
         fn startup_entries(&self, _: &Deadline) -> (ListField<StartupEntry>, StageStatus) {
             self.act("startup");
@@ -783,6 +834,7 @@ pub(crate) mod fake {
                 name: "SecurityHealth".into(),
                 command: Some("x.exe".into()),
                 location: StartupLocation::HklmRun,
+                targets: Vec::new(),
             };
             (ListField::ok(vec![e], "fake"), StageStatus::Ok)
         }
@@ -807,9 +859,29 @@ pub(crate) mod fake {
                 cpu_time_total_ms: Some(1000.0),
                 start_time: Some("2026-11-08T10:00:00.000Z".into()),
                 has_visible_window: false,
+                open_status: if path.is_some() {
+                    PathStatus::Ok
+                } else {
+                    PathStatus::NeedsAdmin
+                },
+                session_id: Some(1),
+                access: Some(if path.is_some() {
+                    Access {
+                        check: AccessCheck::Checked,
+                        folder: Some(vec![FolderRight::DeleteChild, FolderRight::WriteOwner]),
+                        file: Some(vec![FileRight::WriteDac, FileRight::WriteOwner]),
+                    }
+                } else {
+                    Access::not_probed(AccessCheck::NoPath)
+                }),
                 signature: Signature {
                     check: SignatureCheck::NoPath,
                     trust_result: None,
+                    package: Some(path.map(|_| PackageFacts {
+                        signature_kind: PackageSignatureKind::Store,
+                        status_ok: true,
+                        image_in_package: true,
+                    })),
                 },
             };
             (
@@ -868,14 +940,14 @@ pub(crate) mod fake {
             &self,
             _: &Deadline,
             paths: Vec<String>,
-        ) -> (BTreeMap<String, Signature>, StageStatus) {
+        ) -> (BTreeMap<String, FileSignature>, StageStatus) {
             self.act("signatures");
             let m = paths
                 .into_iter()
                 .map(|p| {
                     (
                         p,
-                        Signature {
+                        FileSignature {
                             check: SignatureCheck::Checked,
                             trust_result: Some(0),
                         },
@@ -932,7 +1004,13 @@ mod tests {
             app.signature,
             Signature {
                 check: SignatureCheck::Checked,
-                trust_result: Some(0)
+                trust_result: Some(0),
+                // From the sample; the signature stage must not drop it.
+                package: Some(Some(PackageFacts {
+                    signature_kind: PackageSignatureKind::Store,
+                    status_ok: true,
+                    image_in_package: true,
+                })),
             }
         );
         assert_eq!(

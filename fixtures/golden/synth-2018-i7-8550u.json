@@ -27,7 +27,7 @@
     "flagged": [],
     "persistence": [],
     "lifetimeCpu": [
-      "svchost.exe:clear:1",
+      "svchost.exe:unavailable:no_start_time",
       "explorer.exe:clear:0.8",
       "msedge.exe:clear:4",
       "Code.exe:clear:2.5"

@@ -214,6 +214,9 @@ fn one_process(
         name: p.exe.clone(),
         path: None,
         path_status: PathStatus::Unavailable,
+        open_status: PathStatus::Unavailable,
+        session_id: ffi::process::session_of(p.pid),
+        access: None,
         company: None,
         description: None,
         working_set_bytes: None,
@@ -225,16 +228,19 @@ fn one_process(
         signature: Signature {
             check: SignatureCheck::NoPath,
             trust_result: None,
+            package: None,
         },
     };
     let h = match ffi::process::open(p.pid) {
         Ok(h) => h,
         Err(OsError::AccessDenied) => {
             out.path_status = denied;
+            out.open_status = denied;
             return out;
         }
         Err(_) => return out,
     };
+    out.open_status = PathStatus::Ok;
     let f = h.facts();
     out.working_set_bytes = f.working_set.map(|v| v as f64);
     out.cpu_time_total_ms = f.cpu_100ns.map(|t| t as f64 / 10_000.0);
@@ -310,14 +316,14 @@ pub fn signature_plan(
     paths: &[String],
     windows_dir: Option<&str>,
     is_local: impl Fn(&str) -> bool,
-) -> (Vec<String>, BTreeMap<String, Signature>) {
+) -> (Vec<String>, BTreeMap<String, FileSignature>) {
     let mut to_check = Vec::new();
     let mut decided = BTreeMap::new();
     for p in paths {
         if !is_local(p) {
             decided.insert(
                 p.clone(),
-                Signature {
+                FileSignature {
                     check: SignatureCheck::SkippedRemote,
                     trust_result: None,
                 },
@@ -325,7 +331,7 @@ pub fn signature_plan(
         } else if windows_dir.is_some_and(|w| is_under(p, w)) {
             decided.insert(
                 p.clone(),
-                Signature {
+                FileSignature {
                     check: SignatureCheck::SkippedSystemDir,
                     trust_result: None,
                 },
@@ -335,7 +341,7 @@ pub fn signature_plan(
         } else {
             decided.insert(
                 p.clone(),
-                Signature {
+                FileSignature {
                     check: SignatureCheck::SkippedBudget,
                     trust_result: None,
                 },
@@ -349,7 +355,7 @@ pub fn signatures(
     d: &Deadline,
     paths: Vec<String>,
     windows_dir: Option<&str>,
-) -> (BTreeMap<String, Signature>, StageStatus) {
+) -> (BTreeMap<String, FileSignature>, StageStatus) {
     let (to_check, decided) = signature_plan(&paths, windows_dir, ffi::sys::is_local_file_path);
     let queue = Mutex::new(VecDeque::from(to_check));
     let results = Mutex::new(decided);
@@ -365,11 +371,11 @@ pub fn signatures(
                         return;
                     };
                     let sig = match ffi::trust::trust_result(&path) {
-                        Ok(hr) => Signature {
+                        Ok(hr) => FileSignature {
                             check: SignatureCheck::Checked,
                             trust_result: Some(i64::from(hr)),
                         },
-                        Err(_) => Signature {
+                        Err(_) => FileSignature {
                             check: SignatureCheck::Error,
                             trust_result: None,
                         },

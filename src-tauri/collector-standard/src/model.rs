@@ -1,4 +1,4 @@
-//! Serde mirror of `schema/snapshot.json` (schema v2, ADR 0004 / 0011).
+//! Serde mirror of `schema/snapshot.json` (schema v3, ADR 0004 / 0011 / 0012).
 //!
 //! Rules that keep the v3 failure out of Rust (ADR 0003):
 //! - every list is `Vec<T>` with `#[serde(default)]`; `Option<Vec<T>>` is
@@ -13,7 +13,7 @@
 
 use serde::Serialize;
 
-pub const SCHEMA_VERSION: u32 = 2;
+pub const SCHEMA_VERSION: u32 = 3;
 
 #[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
@@ -165,6 +165,8 @@ pub struct CollectorInfo {
     pub version: String,
     pub platform: &'static str,
     pub elevated: bool,
+    /// ProcessIdToSessionId of the collector itself (v3).
+    pub session_id: Option<u32>,
     pub stage_timings: ListField<StageTiming>,
 }
 
@@ -322,11 +324,111 @@ pub enum SignatureCheck {
     Error,
 }
 
+/// WinVerifyTrust result for a persistence target (no package facts).
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct FileSignature {
+    pub check: SignatureCheck,
+    pub trust_result: Option<i64>,
+}
+
+impl FileSignature {
+    pub const fn new(check: SignatureCheck) -> Self {
+        Self {
+            check,
+            trust_result: None,
+        }
+    }
+}
+
+/// schema v3 `PackageFacts.signatureKind`: PackageSignatureKind by name.
+#[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum PackageSignatureKind {
+    None,
+    Developer,
+    Enterprise,
+    Store,
+    System,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct PackageFacts {
+    pub signature_kind: PackageSignatureKind,
+    pub status_ok: bool,
+    pub image_in_package: bool,
+}
+
 #[derive(Serialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Signature {
     pub check: SignatureCheck,
     pub trust_result: Option<i64>,
+    /// Outer `None`: not reported (the field is left out). `Some(None)`:
+    /// no package, or the process could not be opened (`null`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub package: Option<Option<PackageFacts>>,
+}
+
+impl From<FileSignature> for Signature {
+    fn from(f: FileSignature) -> Self {
+        Self {
+            check: f.check,
+            trust_result: f.trust_result,
+            package: None,
+        }
+    }
+}
+
+// --- Kernel access facts (schema v3, ADR 0012 §1) -------------------------
+
+#[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum AccessCheck {
+    Checked,
+    SkippedRemote,
+    /// The collector ran elevated: the answer would not describe the
+    /// signed-in user.
+    NotSupported,
+    NoPath,
+    Error,
+}
+
+#[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[serde(rename_all = "snake_case")]
+pub enum FolderRight {
+    AddFile,
+    DeleteChild,
+    WriteDac,
+    WriteOwner,
+}
+
+#[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[serde(rename_all = "snake_case")]
+pub enum FileRight {
+    WriteData,
+    Delete,
+    WriteDac,
+    WriteOwner,
+}
+
+/// Rights the kernel granted. `None` = that probe did not complete.
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct Access {
+    pub check: AccessCheck,
+    pub folder: Option<Vec<FolderRight>>,
+    pub file: Option<Vec<FileRight>>,
+}
+
+impl Access {
+    pub const fn not_probed(check: AccessCheck) -> Self {
+        Self {
+            check,
+            folder: None,
+            file: None,
+        }
+    }
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
@@ -337,6 +439,13 @@ pub struct Process {
     pub name: String,
     pub path: Option<String>,
     pub path_status: PathStatus,
+    /// OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION) outcome (v3).
+    pub open_status: PathStatus,
+    /// ProcessIdToSessionId; needs no handle (v3).
+    pub session_id: Option<u32>,
+    /// Kernel access facts for the image (v3). `None` = not reported.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub access: Option<Access>,
     pub company: Option<String>,
     pub description: Option<String>,
     pub working_set_bytes: Option<f64>,
@@ -390,11 +499,50 @@ pub enum StartupLocation {
     StartupFolderUser,
 }
 
+#[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum TargetRole {
+    Executable,
+    ArgumentFile,
+}
+
+#[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum TargetResolution {
+    AsWritten,
+    System32,
+    UnquotedWithSpaces,
+    ShortcutTarget,
+    NotFound,
+}
+
+/// What a persistence entry starts, and the files its arguments name
+/// (schema v3 `PersistenceTarget`, ADR 0012 §2).
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct PersistenceTarget {
+    pub action: u32,
+    pub role: TargetRole,
+    pub path: Option<String>,
+    pub resolution: TargetResolution,
+    pub access: Access,
+    pub signature: FileSignature,
+}
+
 #[derive(Serialize, Clone, Debug, PartialEq)]
 pub struct StartupEntry {
     pub name: String,
     pub command: Option<String>,
     pub location: StartupLocation,
+    /// Left out until resolved (schema: Optional).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub targets: Vec<PersistenceTarget>,
+}
+
+/// One exec action, IExecAction Path and Arguments raw (v3).
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct TaskAction {
+    pub execute: String,
+    pub arguments: String,
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
@@ -404,7 +552,10 @@ pub struct ScheduledTask {
     pub name: String,
     pub state: Option<String>,
     #[serde(default)]
-    pub actions: Vec<String>,
+    pub actions: Vec<TaskAction>,
+    /// Left out until resolved (schema: Optional).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub targets: Vec<PersistenceTarget>,
     pub last_run_time: Option<String>,
 }
 
