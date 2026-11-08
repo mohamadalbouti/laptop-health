@@ -17,7 +17,8 @@
     "check:fixtures": "tsx tools/check-fixtures.ts",
     "check:cpudb": "tsx tools/check-cpudb.ts",
     "check:no-network": "tsx tools/check-no-network.ts",
-    "gate": "tsc --noEmit && vitest run --exclude tools/eslint-security.test.ts",
+    "gate": "node tools/gate.mjs",
+    "lint:security": "node tools/lint-staged-security.mjs --all",
     "check": "npm run typecheck && npm run lint && npm run check:schema && npm run check:i18n && npm run check:cpudb && npm run check:fixtures && npm run check:no-network && npm run check:source-chars && npm test",
     "prepare": "git config core.hooksPath .githooks",
     "gen:schema": "tsx tools/gen-schema.ts write",
@@ -29,6 +30,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@types/node": "^26.6.6",
+    "@typescript-eslint/parser": "^8.72.1",
     "eslint": "^10.14.0",
     "tsx": "^4.23.15",
     "typescript": "^6.0.3",

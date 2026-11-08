@@ -60,6 +60,7 @@
 | `@types/node` | أنواع Node لأدوات `tools/` |
 | `tsx` | تشغيل أدوات `tools/*.ts` في Node بلا خطوة بناء |
 | `eslint`، `@eslint/js`، `typescript-eslint` | قواعد الأمن §5 وفحص الكود |
+| `@typescript-eslint/parser` | المحلل وحده، لإعداد ESLint الخفيف في بوابة ما قبل الـ commit (`eslint.security.config.js`). كان موجوداً عبر `typescript-eslint` بالإصدار نفسه؛ إعلانه مباشراً يمنع الاعتماد على رفع npm للحزم الفرعية، واستيراده وحده أسرع بنحو ثانية من استيراد `typescript-eslint` كاملاً. لا تبعيات فرعية جديدة |
 
 (Preact و Vite و happy-dom و Tauri CLI تُضاف هنا في مرحلة الواجهة.)
 
