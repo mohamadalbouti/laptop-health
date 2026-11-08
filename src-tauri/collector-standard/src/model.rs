@@ -49,13 +49,25 @@ pub struct Field<T> {
 
 impl<T> Field<T> {
     pub fn ok(value: T, source: &str) -> Self {
-        Self { value: Some(value), status: Status::Ok, source: source.to_owned(), raw: None, reason: None }
+        Self {
+            value: Some(value),
+            status: Status::Ok,
+            source: source.to_owned(),
+            raw: None,
+            reason: None,
+        }
     }
 
     /// A value that could not be read, with the status and reason saying why.
     pub fn missing(status: Status, source: &str, reason: Option<Reason>) -> Self {
         debug_assert!(status != Status::Ok);
-        Self { value: None, status, source: source.to_owned(), raw: None, reason }
+        Self {
+            value: None,
+            status,
+            source: source.to_owned(),
+            raw: None,
+            reason,
+        }
     }
 
     pub fn unavailable(source: &str, reason: Reason) -> Self {
@@ -68,13 +80,25 @@ impl<T> Field<T> {
 
     /// The source answered but the value could not be interpreted.
     pub fn parse_failed(source: &str, raw: serde_json::Value) -> Self {
-        Self { value: None, status: Status::ParseFailed, source: source.to_owned(), raw: Some(raw), reason: None }
+        Self {
+            value: None,
+            status: Status::ParseFailed,
+            source: source.to_owned(),
+            raw: Some(raw),
+            reason: None,
+        }
     }
 
     /// The source answered with a value that is a placeholder, not a fact
     /// (e.g. a BIOS date of 1601-01-01). Kept in `raw`, never as the value.
     pub fn unknown(source: &str, raw: serde_json::Value) -> Self {
-        Self { value: None, status: Status::Unknown, source: source.to_owned(), raw: Some(raw), reason: None }
+        Self {
+            value: None,
+            status: Status::Unknown,
+            source: source.to_owned(),
+            raw: Some(raw),
+            reason: None,
+        }
     }
 
     /// `Some` -> ok; `None` -> unavailable with the given reason.
@@ -98,11 +122,21 @@ pub struct ListField<T> {
 
 impl<T> ListField<T> {
     pub fn ok(value: Vec<T>, source: &str) -> Self {
-        Self { value, status: Status::Ok, source: source.to_owned(), reason: None }
+        Self {
+            value,
+            status: Status::Ok,
+            source: source.to_owned(),
+            reason: None,
+        }
     }
 
     pub fn unavailable(source: &str, reason: Reason) -> Self {
-        Self { value: Vec::new(), status: Status::Unavailable, source: source.to_owned(), reason: Some(reason) }
+        Self {
+            value: Vec::new(),
+            status: Status::Unavailable,
+            source: source.to_owned(),
+            reason: Some(reason),
+        }
     }
 }
 
@@ -422,12 +456,21 @@ impl Tpm {
     /// The standard collector's only answer (ADR 0011 §1).
     pub fn needs_admin() -> Self {
         let src = "elevated_helper:tpm";
-        Self { present: Field::needs_admin(src), enabled: Field::needs_admin(src), spec_version: Field::needs_admin(src) }
+        Self {
+            present: Field::needs_admin(src),
+            enabled: Field::needs_admin(src),
+            spec_version: Field::needs_admin(src),
+        }
     }
 }
 
 /// The four disk-health fields only the elevated helper can read.
 pub fn elevated_disk_fields() -> (Field<f64>, Field<f64>, Field<f64>, Field<f64>) {
     let src = "elevated_helper:storage_reliability";
-    (Field::needs_admin(src), Field::needs_admin(src), Field::needs_admin(src), Field::needs_admin(src))
+    (
+        Field::needs_admin(src),
+        Field::needs_admin(src),
+        Field::needs_admin(src),
+        Field::needs_admin(src),
+    )
 }

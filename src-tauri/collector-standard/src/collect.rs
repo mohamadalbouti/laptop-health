@@ -249,8 +249,16 @@ pub trait Sources: Send + Sync + 'static {
     fn scheduled_tasks(&self, d: &Deadline) -> (ListField<ScheduledTask>, StageStatus);
     fn startup_entries(&self, d: &Deadline) -> (ListField<StartupEntry>, StageStatus);
     fn sample(&self, d: &Deadline, window: Duration) -> (SamplePart, StageStatus);
-    fn file_info(&self, d: &Deadline, paths: Vec<String>) -> (BTreeMap<String, FileInfo>, StageStatus);
-    fn signatures(&self, d: &Deadline, paths: Vec<String>) -> (BTreeMap<String, Signature>, StageStatus);
+    fn file_info(
+        &self,
+        d: &Deadline,
+        paths: Vec<String>,
+    ) -> (BTreeMap<String, FileInfo>, StageStatus);
+    fn signatures(
+        &self,
+        d: &Deadline,
+        paths: Vec<String>,
+    ) -> (BTreeMap<String, Signature>, StageStatus);
 }
 
 /// Budgets per stage. Defaults keep the worst case (every stage hanging)
@@ -294,7 +302,10 @@ fn take<T>(r: StageResult<T>, lost: impl FnOnce(Reason) -> T, timings: &mut Vec<
 }
 
 fn now_iso() -> String {
-    let ms = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0);
+    let ms = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0);
     crate::parse::iso_from_unix_ms(ms)
 }
 
@@ -331,22 +342,60 @@ pub fn collect(src: Arc<dyn Sources>, cfg: &Config) -> Snapshot {
     let bios = take(bios.join(), BiosPart::lost, &mut timings);
     let cpu = take(cpu.join(), CpuPart::lost, &mut timings);
     let mem = take(mem.join(), MemoryPart::lost, &mut timings);
-    let video = take(video.join(), |r| ListField::unavailable("wmi:Win32_VideoController", r), &mut timings);
-    let dxgi = take(dxgi.join(), |r| ListField::unavailable("dxgi:EnumAdapters1", r), &mut timings);
-    let vram = take(vram.join(), |r| ListField::unavailable("registry:HardwareInformation.qwMemorySize", r), &mut timings);
-    let npu = take(npu.join(), |r| ListField::unavailable("wmi:Win32_PnPEntity(ComputeAccelerator)", r), &mut timings);
-    let disks = take(disks.join(), |r| ListField::unavailable("wmi:MSFT_PhysicalDisk", r), &mut timings);
-    let vols = take(vols.join(), |r| ListField::unavailable("wmi:Win32_Volume", r), &mut timings);
+    let video = take(
+        video.join(),
+        |r| ListField::unavailable("wmi:Win32_VideoController", r),
+        &mut timings,
+    );
+    let dxgi = take(
+        dxgi.join(),
+        |r| ListField::unavailable("dxgi:EnumAdapters1", r),
+        &mut timings,
+    );
+    let vram = take(
+        vram.join(),
+        |r| ListField::unavailable("registry:HardwareInformation.qwMemorySize", r),
+        &mut timings,
+    );
+    let npu = take(
+        npu.join(),
+        |r| ListField::unavailable("wmi:Win32_PnPEntity(ComputeAccelerator)", r),
+        &mut timings,
+    );
+    let disks = take(
+        disks.join(),
+        |r| ListField::unavailable("wmi:MSFT_PhysicalDisk", r),
+        &mut timings,
+    );
+    let vols = take(
+        vols.join(),
+        |r| ListField::unavailable("wmi:Win32_Volume", r),
+        &mut timings,
+    );
     let batt = take(batt.join(), BatteryWmi::lost, &mut timings);
     let cap = take(cap.join(), BatteryCapacity::lost, &mut timings);
-    let svcs = take(svcs.join(), |r| ListField::unavailable("wmi:Win32_Service", r), &mut timings);
-    let tasks = take(tasks.join(), |r| ListField::unavailable("taskschd:ITaskService", r), &mut timings);
-    let startup = take(startup.join(), |r| ListField::unavailable("registry+startup_folders", r), &mut timings);
+    let svcs = take(
+        svcs.join(),
+        |r| ListField::unavailable("wmi:Win32_Service", r),
+        &mut timings,
+    );
+    let tasks = take(
+        tasks.join(),
+        |r| ListField::unavailable("taskschd:ITaskService", r),
+        &mut timings,
+    );
+    let startup = take(
+        startup.join(),
+        |r| ListField::unavailable("registry+startup_folders", r),
+        &mut timings,
+    );
 
     // --- B. process sample ------------------------------------------------
     let window = cfg.sample_window;
     let s = Arc::clone(&src);
-    let sample = stage::run("sample", window + cfg.sample_extra, move |d| s.sample(d, window));
+    let sample = stage::run("sample", window + cfg.sample_extra, move |d| {
+        s.sample(d, window)
+    });
     let mut sample = take(sample, SamplePart::lost, &mut timings);
 
     // --- C. file info and signatures for the paths just seen -------------
@@ -436,14 +485,28 @@ pub fn collect(src: Arc<dyn Sources>, cfg: &Config) -> Snapshot {
             gpu_engine_usage: sample.gpu_engine_usage,
             tcp_connections: sample.tcp_connections,
         },
-        autostart: Autostart { startup_entries: startup, scheduled_tasks: tasks, services: svcs },
-        perf: Perf { disk_busy_pct: sample.disk_busy_pct, disk_queue_length: sample.disk_queue_length },
+        autostart: Autostart {
+            startup_entries: startup,
+            scheduled_tasks: tasks,
+            services: svcs,
+        },
+        perf: Perf {
+            disk_busy_pct: sample.disk_busy_pct,
+            disk_queue_length: sample.disk_queue_length,
+        },
     }
 }
 
-fn attach_file_facts(p: &mut Process, info: &BTreeMap<String, FileInfo>, sigs: &BTreeMap<String, Signature>) {
+fn attach_file_facts(
+    p: &mut Process,
+    info: &BTreeMap<String, FileInfo>,
+    sigs: &BTreeMap<String, Signature>,
+) {
     let Some(path) = p.path.as_ref().filter(|_| p.path_status == PathStatus::Ok) else {
-        p.signature = Signature { check: SignatureCheck::NoPath, trust_result: None };
+        p.signature = Signature {
+            check: SignatureCheck::NoPath,
+            trust_result: None,
+        };
         return;
     };
     if let Some(fi) = info.get(path) {
@@ -452,7 +515,10 @@ fn attach_file_facts(p: &mut Process, info: &BTreeMap<String, FileInfo>, sigs: &
     }
     // A path the signature stage never reached (it timed out) is an error,
     // not "no path": the engine must not read it as a clear result.
-    p.signature = sigs.get(path).cloned().unwrap_or(Signature { check: SignatureCheck::Error, trust_result: None });
+    p.signature = sigs.get(path).cloned().unwrap_or(Signature {
+        check: SignatureCheck::Error,
+        trust_result: None,
+    });
 }
 
 /// One item per DXGI adapter (the contract), enriched by exact name with
@@ -475,9 +541,21 @@ pub fn merge_gpus(
             })
             .collect()
     } else if video.status == Status::Ok {
-        video.value.iter().map(|v| Gpu { name: v.name.clone(), ..Gpu::default() }).collect()
+        video
+            .value
+            .iter()
+            .map(|v| Gpu {
+                name: v.name.clone(),
+                ..Gpu::default()
+            })
+            .collect()
     } else {
-        return ListField { value: Vec::new(), status: dxgi.status, source: dxgi.source, reason: dxgi.reason };
+        return ListField {
+            value: Vec::new(),
+            status: dxgi.status,
+            source: dxgi.source,
+            reason: dxgi.reason,
+        };
     };
     for g in &mut gpus {
         if let Some(v) = video.value.iter().find(|v| v.name == g.name) {
@@ -604,19 +682,40 @@ pub(crate) mod fake {
         }
         fn video_controllers(&self, _: &Deadline) -> (ListField<VideoController>, StageStatus) {
             self.act("wmi.video");
-            let v = VideoController { name: "Iris Xe".into(), driver_version: Some("31.0".into()), ..Default::default() };
+            let v = VideoController {
+                name: "Iris Xe".into(),
+                driver_version: Some("31.0".into()),
+                ..Default::default()
+            };
             (ListField::ok(vec![v], "fake"), StageStatus::Ok)
         }
         fn dxgi_adapters(&self, _: &Deadline) -> (ListField<DxgiAdapter>, StageStatus) {
             self.act("dxgi");
-            let a = DxgiAdapter { name: "Iris Xe".into(), vendor_id: Some(0x8086), dedicated_video_memory_bytes: Some(134_217_728.0), shared_system_memory_bytes: Some(8e9) };
+            let a = DxgiAdapter {
+                name: "Iris Xe".into(),
+                vendor_id: Some(0x8086),
+                dedicated_video_memory_bytes: Some(134_217_728.0),
+                shared_system_memory_bytes: Some(8e9),
+            };
             (ListField::ok(vec![a], "fake"), StageStatus::Ok)
         }
         fn registry_vram(&self, _: &Deadline) -> (ListField<RegistryVram>, StageStatus) {
             self.act("registry.vram");
-            (ListField::ok(vec![RegistryVram { driver_desc: "Iris Xe".into(), bytes: 134_217_728.0 }], "fake"), StageStatus::Ok)
+            (
+                ListField::ok(
+                    vec![RegistryVram {
+                        driver_desc: "Iris Xe".into(),
+                        bytes: 134_217_728.0,
+                    }],
+                    "fake",
+                ),
+                StageStatus::Ok,
+            )
         }
-        fn compute_accelerators(&self, _: &Deadline) -> (ListField<ComputeAccelerator>, StageStatus) {
+        fn compute_accelerators(
+            &self,
+            _: &Deadline,
+        ) -> (ListField<ComputeAccelerator>, StageStatus) {
             self.act("wmi.npu");
             (ListField::ok(vec![], "fake"), StageStatus::Ok)
         }
@@ -638,13 +737,24 @@ pub(crate) mod fake {
         }
         fn volumes(&self, _: &Deadline) -> (ListField<Volume>, StageStatus) {
             self.act("wmi.volumes");
-            let v = Volume { device_id: "C:".into(), label: None, file_system: Some("NTFS".into()), size_bytes: Some(5e11), free_bytes: Some(1e11) };
+            let v = Volume {
+                device_id: "C:".into(),
+                label: None,
+                file_system: Some("NTFS".into()),
+                size_bytes: Some(5e11),
+                free_bytes: Some(1e11),
+            };
             (ListField::ok(vec![v], "fake"), StageStatus::Ok)
         }
         fn battery(&self, _: &Deadline) -> (BatteryWmi, StageStatus) {
             self.act("wmi.battery");
             (
-                BatteryWmi { present: Field::ok(true, "fake"), name: s("Battery"), charge_pct: Field::ok(80.0, "fake"), status_code: Field::ok(2, "fake") },
+                BatteryWmi {
+                    present: Field::ok(true, "fake"),
+                    name: s("Battery"),
+                    charge_pct: Field::ok(80.0, "fake"),
+                    status_code: Field::ok(2, "fake"),
+                },
                 StageStatus::Ok,
             )
         }
@@ -669,7 +779,11 @@ pub(crate) mod fake {
         }
         fn startup_entries(&self, _: &Deadline) -> (ListField<StartupEntry>, StageStatus) {
             self.act("startup");
-            let e = StartupEntry { name: "SecurityHealth".into(), command: Some("x.exe".into()), location: StartupLocation::HklmRun };
+            let e = StartupEntry {
+                name: "SecurityHealth".into(),
+                command: Some("x.exe".into()),
+                location: StartupLocation::HklmRun,
+            };
             (ListField::ok(vec![e], "fake"), StageStatus::Ok)
         }
         fn sample(&self, _: &Deadline, window: Duration) -> (SamplePart, StageStatus) {
@@ -680,7 +794,11 @@ pub(crate) mod fake {
                 parent_pid: Some(4),
                 name: "app.exe".into(),
                 path: path.map(str::to_owned),
-                path_status: if path.is_some() { PathStatus::Ok } else { PathStatus::NeedsAdmin },
+                path_status: if path.is_some() {
+                    PathStatus::Ok
+                } else {
+                    PathStatus::NeedsAdmin
+                },
                 company: None,
                 description: None,
                 working_set_bytes: Some(1e8),
@@ -689,16 +807,34 @@ pub(crate) mod fake {
                 cpu_time_total_ms: Some(1000.0),
                 start_time: Some("2026-11-08T10:00:00.000Z".into()),
                 has_visible_window: false,
-                signature: Signature { check: SignatureCheck::NoPath, trust_result: None },
+                signature: Signature {
+                    check: SignatureCheck::NoPath,
+                    trust_result: None,
+                },
             };
             (
                 SamplePart {
                     collected_at: Some("2026-11-08T12:00:00.000Z".into()),
                     duration_ms: Field::ok(window.as_secs_f64() * 1000.0, "fake"),
-                    processes: ListField::ok(vec![p(100, Some(r"C:\Program Files\App\app.exe")), p(200, None)], "fake"),
-                    gpu_engine_usage: ListField::ok(vec![GpuEngineUsage { pid: 100, utilization_pct: 1.5 }], "fake"),
+                    processes: ListField::ok(
+                        vec![p(100, Some(r"C:\Program Files\App\app.exe")), p(200, None)],
+                        "fake",
+                    ),
+                    gpu_engine_usage: ListField::ok(
+                        vec![GpuEngineUsage {
+                            pid: 100,
+                            utilization_pct: 1.5,
+                        }],
+                        "fake",
+                    ),
                     tcp_connections: ListField::ok(
-                        vec![TcpConnection { pid: 100, remote_address: "203.0.113.7".into(), remote_port: 443, local_port: 50000, state: 5 }],
+                        vec![TcpConnection {
+                            pid: 100,
+                            remote_address: "203.0.113.7".into(),
+                            remote_port: 443,
+                            local_port: 50000,
+                            state: 5,
+                        }],
                         "fake",
                     ),
                     load_pct: Field::ok(7.0, "fake"),
@@ -708,14 +844,44 @@ pub(crate) mod fake {
                 StageStatus::Ok,
             )
         }
-        fn file_info(&self, _: &Deadline, paths: Vec<String>) -> (BTreeMap<String, FileInfo>, StageStatus) {
+        fn file_info(
+            &self,
+            _: &Deadline,
+            paths: Vec<String>,
+        ) -> (BTreeMap<String, FileInfo>, StageStatus) {
             self.act("file_info");
-            let m = paths.into_iter().map(|p| (p, FileInfo { company: Some("Contoso".into()), description: Some("App".into()) })).collect();
+            let m = paths
+                .into_iter()
+                .map(|p| {
+                    (
+                        p,
+                        FileInfo {
+                            company: Some("Contoso".into()),
+                            description: Some("App".into()),
+                        },
+                    )
+                })
+                .collect();
             (m, StageStatus::Ok)
         }
-        fn signatures(&self, _: &Deadline, paths: Vec<String>) -> (BTreeMap<String, Signature>, StageStatus) {
+        fn signatures(
+            &self,
+            _: &Deadline,
+            paths: Vec<String>,
+        ) -> (BTreeMap<String, Signature>, StageStatus) {
             self.act("signatures");
-            let m = paths.into_iter().map(|p| (p, Signature { check: SignatureCheck::Checked, trust_result: Some(0) })).collect();
+            let m = paths
+                .into_iter()
+                .map(|p| {
+                    (
+                        p,
+                        Signature {
+                            check: SignatureCheck::Checked,
+                            trust_result: Some(0),
+                        },
+                    )
+                })
+                .collect();
             (m, StageStatus::Ok)
         }
     }
@@ -738,20 +904,41 @@ mod tests {
     }
 
     fn stage_status(s: &Snapshot, name: &str) -> StageStatus {
-        s.collector.stage_timings.value.iter().find(|t| t.stage == name).map(|t| t.status).expect(name)
+        s.collector
+            .stage_timings
+            .value
+            .iter()
+            .find(|t| t.stage == name)
+            .map(|t| t.status)
+            .expect(name)
     }
 
     #[test]
     fn every_stage_ok() {
         let s = collect(Arc::new(Fake::default()), &quick());
-        assert!(s.collector.stage_timings.value.iter().all(|t| t.status == StageStatus::Ok));
+        assert!(
+            s.collector
+                .stage_timings
+                .value
+                .iter()
+                .all(|t| t.status == StageStatus::Ok)
+        );
         assert_eq!(s.cpu.threads.value, Some(16));
         assert_eq!(s.gpus.value[0].registry_memory_bytes, Some(134_217_728.0));
         assert_eq!(s.gpus.value[0].driver_version.as_deref(), Some("31.0"));
         let app = &s.sample.processes.value[0];
         assert_eq!(app.company.as_deref(), Some("Contoso"));
-        assert_eq!(app.signature, Signature { check: SignatureCheck::Checked, trust_result: Some(0) });
-        assert_eq!(s.sample.processes.value[1].signature.check, SignatureCheck::NoPath);
+        assert_eq!(
+            app.signature,
+            Signature {
+                check: SignatureCheck::Checked,
+                trust_result: Some(0)
+            }
+        );
+        assert_eq!(
+            s.sample.processes.value[1].signature.check,
+            SignatureCheck::NoPath
+        );
         assert_eq!(s.collected_at.as_deref(), Some("2026-11-08T12:00:00.000Z"));
         assert_eq!(s.tpm.present.status, Status::NeedsAdmin);
     }
@@ -767,15 +954,25 @@ mod tests {
         fake.hang.insert("tasks", Duration::from_secs(30));
         let t = Instant::now();
         let s = collect(Arc::new(fake), &quick());
-        assert!(t.elapsed() < Duration::from_secs(10), "scan took {:?}", t.elapsed());
+        assert!(
+            t.elapsed() < Duration::from_secs(10),
+            "scan took {:?}",
+            t.elapsed()
+        );
 
         assert_eq!(stage_status(&s, "wmi.cpu"), StageStatus::Timeout);
         assert_eq!(stage_status(&s, "tasks"), StageStatus::Timeout);
         assert_eq!(stage_status(&s, "wmi.os"), StageStatus::Ok);
         for f in [&s.cpu.name, &s.cpu.manufacturer] {
-            assert_eq!((f.status, f.reason), (Status::Unavailable, Some(Reason::Timeout)));
+            assert_eq!(
+                (f.status, f.reason),
+                (Status::Unavailable, Some(Reason::Timeout))
+            );
         }
-        assert_eq!((s.cpu.cores.status, s.cpu.cores.reason), (Status::Unavailable, Some(Reason::Timeout)));
+        assert_eq!(
+            (s.cpu.cores.status, s.cpu.cores.reason),
+            (Status::Unavailable, Some(Reason::Timeout))
+        );
         assert_eq!(s.autostart.scheduled_tasks.reason, Some(Reason::Timeout));
         assert!(s.autostart.scheduled_tasks.value.is_empty());
         // Everything else is intact.
@@ -796,8 +993,14 @@ mod tests {
         assert_eq!(s.gpus.value[0].name, "Iris Xe");
         assert_eq!(s.gpus.value[0].vendor_id, None);
         // A process whose signature was never checked is an error, never clear.
-        assert_eq!(s.sample.processes.value[0].signature.check, SignatureCheck::Error);
-        assert_eq!(s.sample.processes.value[0].company.as_deref(), Some("Contoso"));
+        assert_eq!(
+            s.sample.processes.value[0].signature.check,
+            SignatureCheck::Error
+        );
+        assert_eq!(
+            s.sample.processes.value[0].company.as_deref(),
+            Some("Contoso")
+        );
     }
 
     #[test]
@@ -818,6 +1021,9 @@ mod tests {
             ListField::unavailable("wmi", Reason::QueryFailed),
             ListField::ok(vec![], "r"),
         );
-        assert_eq!((g.status, g.reason, g.value.len()), (Status::Unavailable, Some(Reason::Timeout), 0));
+        assert_eq!(
+            (g.status, g.reason, g.value.len()),
+            (Status::Unavailable, Some(Reason::Timeout), 0)
+        );
     }
 }

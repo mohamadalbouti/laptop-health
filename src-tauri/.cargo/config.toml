@@ -1,0 +1,8 @@
+# Static CRT for MSVC builds (ADR 0011 §2).
+# build.rs sets /DEPENDENTLOADFLAG:0x800, so static imports load from
+# System32 only. A dynamic CRT (VCRUNTIME140.dll) is often deployed next to
+# the exe, which that flag forbids, and on a machine without the VC++
+# redistributable the exe would not start. Linking the CRT statically
+# removes the dependency and one more DLL a planted copy could replace.
+[target.'cfg(all(windows, target_env = "msvc"))']
+rustflags = ["-C", "target-feature=+crt-static"]

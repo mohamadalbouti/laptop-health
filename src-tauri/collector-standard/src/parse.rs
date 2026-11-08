@@ -31,7 +31,12 @@ pub fn iso_from_unix_ms(ms: i64) -> String {
     let days = ms.div_euclid(86_400_000);
     let rem = ms.rem_euclid(86_400_000);
     let (y, mo, d) = civil_from_days(days);
-    let (h, mi, s, milli) = (rem / 3_600_000, (rem / 60_000) % 60, (rem / 1000) % 60, rem % 1000);
+    let (h, mi, s, milli) = (
+        rem / 3_600_000,
+        (rem / 60_000) % 60,
+        (rem / 1000) % 60,
+        rem % 1000,
+    );
     format!("{y:04}-{mo:02}-{d:02}T{h:02}:{mi:02}:{s:02}.{milli:03}Z")
 }
 
@@ -107,7 +112,8 @@ pub fn win32_path(raw: &str) -> Option<String> {
     };
     let b = p.as_bytes();
     let drive = b.len() >= 3 && b[0].is_ascii_alphabetic() && b[1] == b':' && b[2] == b'\\';
-    let unc = b.len() >= 3 && b[0] == b'\\' && b[1] == b'\\' && !matches!(b[2], b'\\' | b'?' | b'.');
+    let unc =
+        b.len() >= 3 && b[0] == b'\\' && b[1] == b'\\' && !matches!(b[2], b'\\' | b'?' | b'.');
     (drive || unc).then_some(p)
 }
 
@@ -126,7 +132,9 @@ pub fn is_under(path: &str, dir: &str) -> bool {
 /// -> 1234.
 pub fn pid_from_gpu_instance(instance: &str) -> Option<u32> {
     let rest = instance.strip_prefix("pid_")?;
-    let end = rest.find(|c: char| !c.is_ascii_digit()).unwrap_or(rest.len());
+    let end = rest
+        .find(|c: char| !c.is_ascii_digit())
+        .unwrap_or(rest.len());
     rest[..end].parse().ok()
 }
 
@@ -159,8 +167,12 @@ pub fn battery_report(xml: &str) -> BatteryReport {
         Some(section[a..b].trim())
     };
     BatteryReport {
-        design_mwh: tag("DesignCapacity").and_then(|v| v.parse::<f64>().ok()).filter(|v| v.is_finite() && *v >= 0.0),
-        full_charge_mwh: tag("FullChargeCapacity").and_then(|v| v.parse::<f64>().ok()).filter(|v| v.is_finite() && *v >= 0.0),
+        design_mwh: tag("DesignCapacity")
+            .and_then(|v| v.parse::<f64>().ok())
+            .filter(|v| v.is_finite() && *v >= 0.0),
+        full_charge_mwh: tag("FullChargeCapacity")
+            .and_then(|v| v.parse::<f64>().ok())
+            .filter(|v| v.is_finite() && *v >= 0.0),
         cycle_count: tag("CycleCount").and_then(|v| v.parse::<i64>().ok()),
         batteries,
     }
@@ -169,7 +181,10 @@ pub fn battery_report(xml: &str) -> BatteryReport {
 /// Decode a file that may be UTF-16LE (with BOM) or UTF-8 (with or without).
 pub fn decode_text(bytes: &[u8]) -> String {
     if let Some(rest) = bytes.strip_prefix(&[0xFF, 0xFE]) {
-        let units: Vec<u16> = rest.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
+        let units: Vec<u16> = rest
+            .chunks_exact(2)
+            .map(|c| u16::from_le_bytes([c[0], c[1]]))
+            .collect();
         return String::from_utf16_lossy(&units);
     }
     let rest = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes);
@@ -182,38 +197,92 @@ pub fn from_wide(buf: &[u16]) -> String {
     String::from_utf16_lossy(&buf[..end])
 }
 
+/// Task Scheduler's "never ran" value for `LastRunTime`: 1999-11-30 00:00
+/// local time as an OLE automation date. It is not a run time, so it is
+/// reported as absent rather than as a date in 1999.
+pub const TASK_NEVER_RAN: f64 = 36_494.0;
+
+pub fn task_never_ran(ole_date: f64) -> bool {
+    ole_date == TASK_NEVER_RAN
+}
+
+/// `IRegisteredTask::Path` is the full path including the task name; the
+/// contract's `path` is the folder (PowerShell's TaskPath): `\` for the
+/// root, `\Microsoft\Windows\SMB\` for a subfolder.
+pub fn task_folder(full_path: &str) -> String {
+    match full_path.rfind('\\') {
+        Some(i) => full_path[..=i].to_owned(),
+        None => "\\".to_owned(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn task_folder_keeps_the_trailing_backslash() {
+        assert_eq!(
+            task_folder(r"\Microsoft\Windows\SMB\UninstallSMB1ClientTask"),
+            r"\Microsoft\Windows\SMB\"
+        );
+        assert_eq!(task_folder(r"\OneDrive Reporting Task"), r"\");
+        assert_eq!(task_folder("odd"), r"\");
+    }
+
+    #[test]
+    fn task_never_ran_is_the_1999_sentinel_only() {
+        assert!(task_never_ran(36_494.0));
+        assert!(!task_never_ran(36_494.5));
+        assert!(!task_never_ran(46_000.0));
+    }
 
     #[test]
     fn filetime_zero_and_sentinels_are_none() {
         assert_eq!(iso_from_filetime(0), None); // 1601-01-01
         assert_eq!(iso_from_filetime(FILETIME_UNIX_EPOCH), None); // 1970-01-01
         // 1989-12-31T23:59:59Z
-        assert_eq!(iso_from_filetime(FILETIME_UNIX_EPOCH + 631_151_999 * 10_000_000), None);
+        assert_eq!(
+            iso_from_filetime(FILETIME_UNIX_EPOCH + 631_151_999 * 10_000_000),
+            None
+        );
     }
 
     #[test]
     fn filetime_to_iso_utc() {
         // 2026-11-08T12:34:56.789Z = 1 794 141 296 789 ms after the epoch.
         let ms: u64 = 1_794_141_296_789;
-        assert_eq!(iso_from_filetime(FILETIME_UNIX_EPOCH + ms * 10_000).as_deref(), Some("2026-11-08T12:34:56.789Z"));
+        assert_eq!(
+            iso_from_filetime(FILETIME_UNIX_EPOCH + ms * 10_000).as_deref(),
+            Some("2026-11-08T12:34:56.789Z")
+        );
         assert_eq!(iso_from_unix_ms(0), "1970-01-01T00:00:00.000Z");
-        assert_eq!(iso_from_unix_ms(951_782_400_000), "2000-02-29T00:00:00.000Z"); // leap day
-        assert_eq!(iso_from_unix_ms(1_709_164_800_000), "2024-02-29T00:00:00.000Z");
+        assert_eq!(
+            iso_from_unix_ms(951_782_400_000),
+            "2000-02-29T00:00:00.000Z"
+        ); // leap day
+        assert_eq!(
+            iso_from_unix_ms(1_709_164_800_000),
+            "2024-02-29T00:00:00.000Z"
+        );
     }
 
     #[test]
     fn cim_dates() {
-        assert_eq!(cim_date("20200415000000.000000+000"), CimDate::Date("2020-04-15".into()));
+        assert_eq!(
+            cim_date("20200415000000.000000+000"),
+            CimDate::Date("2020-04-15".into())
+        );
         assert_eq!(cim_date("20230101"), CimDate::Date("2023-01-01".into()));
         assert_eq!(cim_date("16010101000000.000000+000"), CimDate::Implausible);
         assert_eq!(cim_date("19700101000000.000000+000"), CimDate::Implausible);
         assert_eq!(cim_date("2020-04-15"), CimDate::Malformed);
         assert_eq!(cim_date("20201345000000.000000+000"), CimDate::Malformed);
         assert_eq!(cim_date(""), CimDate::Malformed);
-        assert_eq!(cim_date("\u{662}\u{660}\u{662}\u{660}\u{660}\u{664}\u{661}\u{665}"), CimDate::Malformed); // non-ASCII digits
+        assert_eq!(
+            cim_date("\u{662}\u{660}\u{662}\u{660}\u{660}\u{664}\u{661}\u{665}"),
+            CimDate::Malformed
+        ); // non-ASCII digits
     }
 
     #[test]
@@ -221,14 +290,20 @@ mod tests {
         // 3333 = 0x0D05, stored big-endian in the low word: bytes 0D 05.
         let dw = u32::from(u16::from_ne_bytes([0x0D, 0x05]));
         assert_eq!(port_from_dword(dw), 3333);
-        assert_eq!(port_from_dword(u32::from(u16::from_ne_bytes([0x01, 0xBB]))), 443);
+        assert_eq!(
+            port_from_dword(u32::from(u16::from_ne_bytes([0x01, 0xBB]))),
+            443
+        );
         // High word is ignored.
         assert_eq!(port_from_dword(0xFFFF_0000 | dw), 3333);
     }
 
     #[test]
     fn addresses() {
-        assert_eq!(ipv4_from_dword(u32::from_ne_bytes([203, 0, 113, 7])), "203.0.113.7");
+        assert_eq!(
+            ipv4_from_dword(u32::from_ne_bytes([203, 0, 113, 7])),
+            "203.0.113.7"
+        );
         let mut b = [0u8; 16];
         b[0] = 0x20;
         b[1] = 0x01;
@@ -241,10 +316,22 @@ mod tests {
 
     #[test]
     fn win32_paths() {
-        assert_eq!(win32_path(r"C:\Windows\System32\svchost.exe").as_deref(), Some(r"C:\Windows\System32\svchost.exe"));
-        assert_eq!(win32_path(r"\\?\C:\x\y.exe").as_deref(), Some(r"C:\x\y.exe"));
-        assert_eq!(win32_path(r"\\?\UNC\srv\share\a.exe").as_deref(), Some(r"\\srv\share\a.exe"));
-        assert_eq!(win32_path(r"\\srv\share\a.exe").as_deref(), Some(r"\\srv\share\a.exe"));
+        assert_eq!(
+            win32_path(r"C:\Windows\System32\svchost.exe").as_deref(),
+            Some(r"C:\Windows\System32\svchost.exe")
+        );
+        assert_eq!(
+            win32_path(r"\\?\C:\x\y.exe").as_deref(),
+            Some(r"C:\x\y.exe")
+        );
+        assert_eq!(
+            win32_path(r"\\?\UNC\srv\share\a.exe").as_deref(),
+            Some(r"\\srv\share\a.exe")
+        );
+        assert_eq!(
+            win32_path(r"\\srv\share\a.exe").as_deref(),
+            Some(r"\\srv\share\a.exe")
+        );
         assert_eq!(win32_path(r"\Device\HarddiskVolume3\Windows\x.exe"), None);
         assert_eq!(win32_path(r"\\.\pipe\x"), None);
         assert_eq!(win32_path("svchost.exe"), None);
@@ -264,7 +351,10 @@ mod tests {
 
     #[test]
     fn gpu_instances() {
-        assert_eq!(pid_from_gpu_instance("pid_1234_luid_0x00000000_0x0000D1A8_phys_0_eng_0_engtype_3D"), Some(1234));
+        assert_eq!(
+            pid_from_gpu_instance("pid_1234_luid_0x00000000_0x0000D1A8_phys_0_eng_0_engtype_3D"),
+            Some(1234)
+        );
         assert_eq!(pid_from_gpu_instance("pid_0_luid"), Some(0));
         assert_eq!(pid_from_gpu_instance("luid_0x0_pid_12"), None);
         assert_eq!(pid_from_gpu_instance("pid_"), None);
@@ -278,13 +368,30 @@ mod tests {
             <FullChargeCapacity> 41870 </FullChargeCapacity><CycleCount>212</CycleCount></Battery></Batteries></BatteryReport>";
         assert_eq!(
             battery_report(xml),
-            BatteryReport { design_mwh: Some(48003.0), full_charge_mwh: Some(41870.0), cycle_count: Some(212), batteries: 1 }
+            BatteryReport {
+                design_mwh: Some(48003.0),
+                full_charge_mwh: Some(41870.0),
+                cycle_count: Some(212),
+                batteries: 1
+            }
         );
-        assert_eq!(battery_report("<BatteryReport><Batteries></Batteries></BatteryReport>"), BatteryReport::default());
+        assert_eq!(
+            battery_report("<BatteryReport><Batteries></Batteries></BatteryReport>"),
+            BatteryReport::default()
+        );
         let bad = "<Battery><DesignCapacity>n/a</DesignCapacity><FullChargeCapacity>-5</FullChargeCapacity></Battery>";
-        assert_eq!(battery_report(bad), BatteryReport { batteries: 1, ..Default::default() });
+        assert_eq!(
+            battery_report(bad),
+            BatteryReport {
+                batteries: 1,
+                ..Default::default()
+            }
+        );
         // Unterminated: never panics.
-        assert_eq!(battery_report("<Battery><DesignCapacity>5").design_mwh, None);
+        assert_eq!(
+            battery_report("<Battery><DesignCapacity>5").design_mwh,
+            None
+        );
     }
 
     #[test]

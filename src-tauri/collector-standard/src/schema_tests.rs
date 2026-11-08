@@ -19,7 +19,10 @@ fn schema() -> serde_json::Value {
 fn errors(instance: &serde_json::Value) -> Vec<String> {
     let schema = schema();
     let validator = jsonschema::validator_for(&schema).expect("valid JSON Schema");
-    validator.iter_errors(instance).map(|e| format!("{} at {}", e, e.instance_path())).collect()
+    validator
+        .iter_errors(instance)
+        .map(|e| format!("{} at {}", e, e.instance_path()))
+        .collect()
 }
 
 fn quick() -> Config {
@@ -33,8 +36,23 @@ fn quick() -> Config {
 }
 
 const ALL_STAGES: [&str; 18] = [
-    "wmi.os", "wmi.bios", "wmi.cpu", "wmi.memory", "wmi.video", "dxgi", "registry.vram", "wmi.npu", "wmi.storage",
-    "wmi.volumes", "wmi.battery", "powercfg.battery", "wmi.services", "tasks", "startup", "sample", "file_info",
+    "wmi.os",
+    "wmi.bios",
+    "wmi.cpu",
+    "wmi.memory",
+    "wmi.video",
+    "dxgi",
+    "registry.vram",
+    "wmi.npu",
+    "wmi.storage",
+    "wmi.volumes",
+    "wmi.battery",
+    "powercfg.battery",
+    "wmi.services",
+    "tasks",
+    "startup",
+    "sample",
+    "file_info",
     "signatures",
 ];
 
@@ -56,10 +74,25 @@ fn a_snapshot_with_every_stage_lost_matches_the_schema() {
     let json = serde_json::to_value(&snap).expect("serialize");
     assert_eq!(errors(&json), Vec::<String>::new());
     // Lists are arrays, never null.
-    for p in ["/gpus/value", "/disks/value", "/sample/processes/value", "/autostart/services/value", "/memory/modules/value"] {
-        assert!(json.pointer(p).is_some_and(serde_json::Value::is_array), "{p}");
+    for p in [
+        "/gpus/value",
+        "/disks/value",
+        "/sample/processes/value",
+        "/autostart/services/value",
+        "/memory/modules/value",
+    ] {
+        assert!(
+            json.pointer(p).is_some_and(serde_json::Value::is_array),
+            "{p}"
+        );
     }
-    assert!(snap.collector.stage_timings.value.iter().all(|t| t.status == StageStatus::Failed));
+    assert!(
+        snap.collector
+            .stage_timings
+            .value
+            .iter()
+            .all(|t| t.status == StageStatus::Failed)
+    );
 }
 
 #[test]
@@ -72,7 +105,10 @@ fn a_snapshot_with_every_stage_timed_out_matches_the_schema() {
     let json = serde_json::to_value(&snap).expect("serialize");
     assert_eq!(errors(&json), Vec::<String>::new());
     assert_eq!(json["cpu"]["name"]["reason"], "timeout");
-    assert_eq!(json["collector"]["stageTimings"]["value"][0]["status"], "timeout");
+    assert_eq!(
+        json["collector"]["stageTimings"]["value"][0]["status"],
+        "timeout"
+    );
 }
 
 #[test]
@@ -86,8 +122,17 @@ fn the_validator_rejects_contract_violations() {
     json["sample"]["processes"]["value"][0]["path"] = r"\Device\HarddiskVolume3\x.exe".into();
     json["cpu"]["name"]["reason"] = "slow".into();
     let errs = errors(&json);
-    for needle in ["/gpus/value", "/location", "/startTime", "/path", "/cpu/name/reason"] {
-        assert!(errs.iter().any(|e| e.contains(needle)), "no error for {needle}: {errs:#?}");
+    for needle in [
+        "/gpus/value",
+        "/location",
+        "/startTime",
+        "/path",
+        "/cpu/name/reason",
+    ] {
+        assert!(
+            errs.iter().any(|e| e.contains(needle)),
+            "no error for {needle}: {errs:#?}"
+        );
     }
 }
 
@@ -102,12 +147,21 @@ fn startup_locations_serialize_to_the_schema_labels() {
         (StartupLocation::HkcuRunonce, "hkcu_runonce"),
         (StartupLocation::HkcuWow64Run, "hkcu_wow64_run"),
         (StartupLocation::HkcuWow64Runonce, "hkcu_wow64_runonce"),
-        (StartupLocation::StartupFolderCommon, "startup_folder_common"),
+        (
+            StartupLocation::StartupFolderCommon,
+            "startup_folder_common",
+        ),
         (StartupLocation::StartupFolderUser, "startup_folder_user"),
     ];
     let schema = schema();
-    let labels = &schema["properties"]["autostart"]["properties"]["startupEntries"]["properties"]["value"]["items"]["properties"]["location"]["anyOf"];
-    let in_schema: Vec<&str> = labels.as_array().expect("anyOf").iter().filter_map(|l| l["const"].as_str()).collect();
+    let labels = &schema["properties"]["autostart"]["properties"]["startupEntries"]["properties"]["value"]
+        ["items"]["properties"]["location"]["anyOf"];
+    let in_schema: Vec<&str> = labels
+        .as_array()
+        .expect("anyOf")
+        .iter()
+        .filter_map(|l| l["const"].as_str())
+        .collect();
     assert_eq!(in_schema.len(), all.len());
     for (loc, label) in all {
         assert_eq!(serde_json::to_value(loc).expect("ser"), label);
