@@ -36,7 +36,9 @@ impl Deadline {
     pub fn after(d: Duration) -> Self {
         let now = Instant::now();
         // Saturate instead of panicking on an absurd duration.
-        let end = now.checked_add(d).unwrap_or_else(|| now + Duration::from_secs(86_400 * 365));
+        let end = now
+            .checked_add(d)
+            .unwrap_or_else(|| now + Duration::from_secs(86_400 * 365));
         Self { end }
     }
 
@@ -50,7 +52,9 @@ impl Deadline {
 
     /// Remaining time in ms, clamped for Win32 APIs that take an i32/u32.
     pub fn remaining_ms(&self) -> u32 {
-        u32::try_from(self.remaining().as_millis()).unwrap_or(u32::MAX).min(i32::MAX as u32)
+        u32::try_from(self.remaining().as_millis())
+            .unwrap_or(u32::MAX)
+            .min(i32::MAX as u32)
     }
 }
 
@@ -73,7 +77,10 @@ pub struct Pending<T> {
     name: &'static str,
     start: Instant,
     budget: Duration,
-    rx: Option<mpsc::Receiver<(T, StageStatus)>>,
+    /// The worker sends its value, status and its own elapsed time, so a
+    /// stage joined after a slower sibling still reports its real duration,
+    /// not the time until it was collected.
+    rx: Option<mpsc::Receiver<(T, StageStatus, Duration)>>,
 }
 
 /// Start `f` on a worker thread with `budget` as its hard limit.
@@ -87,30 +94,45 @@ where
     let start = Instant::now();
     let inner = Deadline::after(budget.mul_f64(0.9));
     let (tx, rx) = mpsc::sync_channel(1);
-    let spawned = thread::Builder::new().name(format!("lh-stage-{name}")).spawn(move || {
-        let out = f(&inner);
-        // The receiver may be gone (timed out); nothing to do then.
-        let _ = tx.send(out);
-    });
-    Pending { name, start, budget, rx: spawned.ok().map(|_| rx) }
+    let spawned = thread::Builder::new()
+        .name(format!("lh-stage-{name}"))
+        .spawn(move || {
+            let (value, status) = f(&inner);
+            // The receiver may be gone (timed out); nothing to do then.
+            let _ = tx.send((value, status, start.elapsed()));
+        });
+    Pending {
+        name,
+        start,
+        budget,
+        rx: spawned.ok().map(|_| rx),
+    }
 }
 
 impl<T> Pending<T> {
     /// Wait for the stage, but never past its budget.
     pub fn join(self) -> StageResult<T> {
-        let (value, status) = match &self.rx {
-            None => (None, StageStatus::Failed),
+        let (value, status, took) = match &self.rx {
+            None => (None, StageStatus::Failed, None),
             Some(rx) => {
                 let left = self.budget.saturating_sub(self.start.elapsed());
                 match rx.recv_timeout(left) {
-                    Ok((v, st)) => (Some(v), st),
-                    Err(mpsc::RecvTimeoutError::Timeout) => (None, StageStatus::Timeout),
-                    Err(mpsc::RecvTimeoutError::Disconnected) => (None, StageStatus::Failed),
+                    Ok((v, st, took)) => (Some(v), st, Some(took)),
+                    Err(mpsc::RecvTimeoutError::Timeout) => (None, StageStatus::Timeout, None),
+                    Err(mpsc::RecvTimeoutError::Disconnected) => (None, StageStatus::Failed, None),
                 }
             }
         };
-        let ms = (self.start.elapsed().as_secs_f64() * 1000.0 * 10.0).round() / 10.0;
-        StageResult { value, timing: StageTiming { stage: self.name.to_owned(), ms, status } }
+        let took = took.unwrap_or_else(|| self.start.elapsed());
+        let ms = (took.as_secs_f64() * 1000.0 * 10.0).round() / 10.0;
+        StageResult {
+            value,
+            timing: StageTiming {
+                stage: self.name.to_owned(),
+                ms,
+                status,
+            },
+        }
     }
 }
 
@@ -144,22 +166,54 @@ mod tests {
         });
         assert_eq!(r.value, None);
         assert_eq!(r.status(), StageStatus::Timeout);
-        assert!(t.elapsed() < Duration::from_secs(5), "waited {:?}", t.elapsed());
+        assert!(
+            t.elapsed() < Duration::from_secs(5),
+            "waited {:?}",
+            t.elapsed()
+        );
         assert!(r.timing.ms >= 150.0);
     }
 
     #[test]
+    fn a_stage_joined_late_reports_its_own_duration() {
+        // Parallel stages are joined one after another; a fast stage joined
+        // after a slow sibling must not inherit the sibling's time. The
+        // margins are seconds wide so machine load cannot flip the result.
+        let (done_tx, done_rx) = mpsc::channel();
+        let p = spawn("fast", Duration::from_secs(30), move |_| {
+            let _ = done_tx.send(());
+            (1, StageStatus::Ok)
+        });
+        done_rx.recv().unwrap();
+        thread::sleep(Duration::from_millis(1500));
+        let r = p.join();
+        assert_eq!(r.value, Some(1));
+        assert!(
+            r.timing.ms < 1000.0,
+            "reported {} ms for an instant stage",
+            r.timing.ms
+        );
+    }
+
+    #[test]
     fn a_panicking_stage_is_failed_not_fatal() {
-        let r: StageResult<i32> = run("boom", Duration::from_secs(5), |_| panic!("source exploded"));
+        let r: StageResult<i32> = run("boom", Duration::from_secs(5), |_| {
+            panic!("source exploded")
+        });
         assert_eq!(r.value, None);
         assert_eq!(r.status(), StageStatus::Failed);
     }
 
     #[test]
     fn the_inner_deadline_is_shorter_than_the_budget() {
-        let r = run("inner", Duration::from_millis(1000), |d| (d.remaining(), StageStatus::Ok));
+        let r = run("inner", Duration::from_millis(1000), |d| {
+            (d.remaining(), StageStatus::Ok)
+        });
         let inner = r.value.expect("value");
-        assert!(inner <= Duration::from_millis(900) && inner > Duration::from_millis(500), "{inner:?}");
+        assert!(
+            inner <= Duration::from_millis(900) && inner > Duration::from_millis(500),
+            "{inner:?}"
+        );
     }
 
     #[test]
@@ -182,7 +236,9 @@ mod tests {
 
     #[test]
     fn deadline_ms_is_clamped() {
-        assert!(Deadline::after(Duration::from_secs(u64::MAX / 4)).remaining_ms() <= i32::MAX as u32);
+        assert!(
+            Deadline::after(Duration::from_secs(u64::MAX / 4)).remaining_ms() <= i32::MAX as u32
+        );
         assert_eq!(Deadline::after(Duration::ZERO).remaining_ms(), 0);
     }
 }
