@@ -1,0 +1,24 @@
+# Cargo workspace for the native side (ADR 0011). Phase 2 holds only the
+# standard collector; the Tauri app crate joins in phase 3 and the elevated
+# helper (lh-elevated) in its own session. Cargo.lock is committed.
+
+[workspace]
+resolver = "3"
+members = ["collector-standard"]
+
+[workspace.package]
+edition = "2024"
+rust-version = "1.85"
+license = "UNLICENSED"
+publish = false
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[workspace.lints.clippy]
+dbg_macro = "deny"
+print_stdout = "warn"
+
+# No panic = "abort": a panic inside one collection stage must stay inside
+# that stage's worker thread (ADR 0011 §3). FFI callbacks never panic, and
+# Rust aborts on unwinding out of an extern "system" fn anyway.

@@ -1,0 +1,25 @@
+//! laptop-health standard Windows collector (ADR 0011).
+//!
+//! Reads raw facts at user privilege and returns them in the shape of
+//! `schema/snapshot.json`. It never judges: codes stay codes, and every
+//! classification happens in the TypeScript engine.
+//!
+//! Layout:
+//! - `model`, `parse`, `stage`, `collect`: safe, platform-independent;
+//!   `#![forbid(unsafe_code)]` in each.
+//! - `ffi`: the only place `unsafe` is allowed; each file names the Win32
+//!   APIs it calls.
+//! - `sources`: safe code that turns FFI results into contract fields.
+
+pub mod collect;
+pub mod model;
+pub mod parse;
+pub mod stage;
+
+#[cfg(test)]
+mod schema_tests;
+
+#[cfg(windows)]
+pub mod ffi;
+#[cfg(windows)]
+pub mod sources;

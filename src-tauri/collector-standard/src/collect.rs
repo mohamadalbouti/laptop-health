@@ -1,0 +1,823 @@
+//! The orchestrator: runs every source as a stage with its own deadline,
+//! then assembles the snapshot. Platform-independent and safe: the OS is
+//! behind the `Sources` trait, so tests can inject a slow or broken source
+//! and prove the snapshot still completes (ADR 0011 §3).
+//!
+//! Order:
+//! A. hardware, autostart and battery stages, all in parallel;
+//! B. the process sample (after A, so the collector's own WMI work does not
+//!    land inside the sample window);
+//! C. file version info and signatures for the paths seen in B.
+//!
+//! The collector never judges. Merging the GPU lists below joins three
+//! sources describing the same adapters by their exact name; it classifies
+//! nothing.
+
+#![forbid(unsafe_code)]
+
+use crate::model::*;
+use crate::stage::{self, Deadline, StageResult};
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+// ---------------------------------------------------------------------------
+// Parts: what each stage returns. Every field already carries its status.
+
+#[derive(Clone, Debug)]
+pub struct OsPart {
+    pub os_caption: Field<String>,
+    pub os_build: Field<String>,
+    pub os_architecture: Field<String>,
+    pub install_date: Field<String>,
+    pub system_manufacturer: Field<String>,
+    pub system_model: Field<String>,
+    pub total_visible_bytes: Field<f64>,
+    pub available_bytes: Field<f64>,
+    pub threads: Field<i64>,
+    pub hypervisor_present: Field<bool>,
+}
+
+impl OsPart {
+    pub fn lost(r: Reason) -> Self {
+        let (os, cs) = ("wmi:Win32_OperatingSystem", "wmi:Win32_ComputerSystem");
+        Self {
+            os_caption: Field::unavailable(os, r),
+            os_build: Field::unavailable(os, r),
+            os_architecture: Field::unavailable(os, r),
+            install_date: Field::unavailable(os, r),
+            system_manufacturer: Field::unavailable(cs, r),
+            system_model: Field::unavailable(cs, r),
+            total_visible_bytes: Field::unavailable(os, r),
+            available_bytes: Field::unavailable(os, r),
+            threads: Field::unavailable(cs, r),
+            hypervisor_present: Field::unavailable(cs, r),
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct BiosPart {
+    pub motherboard: Field<String>,
+    pub bios_vendor: Field<String>,
+    pub bios_version: Field<String>,
+    pub bios_release_date: Field<String>,
+}
+
+impl BiosPart {
+    pub fn lost(r: Reason) -> Self {
+        let b = "wmi:Win32_BIOS";
+        Self {
+            motherboard: Field::unavailable("wmi:Win32_BaseBoard", r),
+            bios_vendor: Field::unavailable(b, r),
+            bios_version: Field::unavailable(b, r),
+            bios_release_date: Field::unavailable(b, r),
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct CpuPart {
+    pub name: Field<String>,
+    pub manufacturer: Field<String>,
+    pub cores: Field<i64>,
+    pub max_clock_mhz: Field<i64>,
+    pub current_clock_mhz: Field<i64>,
+    pub l2_cache_kb: Field<i64>,
+    pub l3_cache_kb: Field<i64>,
+    pub virtualization_firmware_enabled: Field<bool>,
+}
+
+impl CpuPart {
+    pub fn lost(r: Reason) -> Self {
+        let p = "wmi:Win32_Processor";
+        Self {
+            name: Field::unavailable(p, r),
+            manufacturer: Field::unavailable(p, r),
+            cores: Field::unavailable(p, r),
+            max_clock_mhz: Field::unavailable(p, r),
+            current_clock_mhz: Field::unavailable(p, r),
+            l2_cache_kb: Field::unavailable(p, r),
+            l3_cache_kb: Field::unavailable(p, r),
+            virtualization_firmware_enabled: Field::unavailable(p, r),
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct MemoryPart {
+    pub array_slots: Field<i64>,
+    pub array_max_capacity_kb: Field<f64>,
+    pub modules: ListField<MemoryModule>,
+    pub pagefile_allocated_mb: Field<f64>,
+    pub pagefile_current_usage_mb: Field<f64>,
+}
+
+impl MemoryPart {
+    pub fn lost(r: Reason) -> Self {
+        let (a, pf) = ("wmi:Win32_PhysicalMemoryArray", "wmi:Win32_PageFileUsage");
+        Self {
+            array_slots: Field::unavailable(a, r),
+            array_max_capacity_kb: Field::unavailable(a, r),
+            modules: ListField::unavailable("wmi:Win32_PhysicalMemory", r),
+            pagefile_allocated_mb: Field::unavailable(pf, r),
+            pagefile_current_usage_mb: Field::unavailable(pf, r),
+        }
+    }
+}
+
+/// Win32_VideoController: driver and display mode per adapter name.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct VideoController {
+    pub name: String,
+    pub driver_version: Option<String>,
+    pub driver_date: Option<String>,
+    pub horizontal_resolution: Option<i64>,
+    pub vertical_resolution: Option<i64>,
+    pub refresh_rate_hz: Option<i64>,
+}
+
+/// DXGI_ADAPTER_DESC1 for one adapter.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct DxgiAdapter {
+    pub name: String,
+    pub vendor_id: Option<i64>,
+    pub dedicated_video_memory_bytes: Option<f64>,
+    pub shared_system_memory_bytes: Option<f64>,
+}
+
+/// HardwareInformation.qwMemorySize under the display adapter class key.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RegistryVram {
+    pub driver_desc: String,
+    pub bytes: f64,
+}
+
+#[derive(Clone, Debug)]
+pub struct BatteryWmi {
+    pub present: Field<bool>,
+    pub name: Field<String>,
+    pub charge_pct: Field<f64>,
+    pub status_code: Field<i64>,
+}
+
+impl BatteryWmi {
+    pub fn lost(r: Reason) -> Self {
+        let b = "wmi:Win32_Battery";
+        Self {
+            present: Field::unavailable(b, r),
+            name: Field::unavailable(b, r),
+            charge_pct: Field::unavailable(b, r),
+            status_code: Field::unavailable(b, r),
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct BatteryCapacity {
+    pub design_capacity_mwh: Field<f64>,
+    pub full_charge_capacity_mwh: Field<f64>,
+    pub cycle_count: Field<i64>,
+}
+
+impl BatteryCapacity {
+    pub fn lost(r: Reason) -> Self {
+        let p = "powercfg:batteryreport";
+        Self {
+            design_capacity_mwh: Field::unavailable(p, r),
+            full_charge_capacity_mwh: Field::unavailable(p, r),
+            cycle_count: Field::unavailable(p, r),
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct SamplePart {
+    pub collected_at: Option<String>,
+    pub duration_ms: Field<f64>,
+    pub processes: ListField<Process>,
+    pub gpu_engine_usage: ListField<GpuEngineUsage>,
+    pub tcp_connections: ListField<TcpConnection>,
+    pub load_pct: Field<f64>,
+    pub disk_busy_pct: Field<f64>,
+    pub disk_queue_length: Field<f64>,
+}
+
+impl SamplePart {
+    pub fn lost(r: Reason) -> Self {
+        Self {
+            collected_at: None,
+            duration_ms: Field::unavailable("sample", r),
+            processes: ListField::unavailable("toolhelp+GetProcessTimes", r),
+            gpu_engine_usage: ListField::unavailable("pdh:GPU Engine", r),
+            tcp_connections: ListField::unavailable("GetExtendedTcpTable", r),
+            load_pct: Field::unavailable("pdh:Processor Information", r),
+            disk_busy_pct: Field::unavailable("pdh:PhysicalDisk", r),
+            disk_queue_length: Field::unavailable("pdh:PhysicalDisk", r),
+        }
+    }
+}
+
+/// Company and description from a file's version resource.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct FileInfo {
+    pub company: Option<String>,
+    pub description: Option<String>,
+}
+
+// ---------------------------------------------------------------------------
+
+/// Everything that touches the OS. Each method is one stage: it gets a
+/// deadline to honour where its APIs allow, and returns `Partial` when some
+/// of its sources failed. The watchdog in `stage` covers the rest.
+pub trait Sources: Send + Sync + 'static {
+    fn elevated(&self) -> bool;
+    fn uptime_hours(&self) -> Field<f64>;
+    fn os(&self, d: &Deadline) -> (OsPart, StageStatus);
+    fn bios(&self, d: &Deadline) -> (BiosPart, StageStatus);
+    fn cpu(&self, d: &Deadline) -> (CpuPart, StageStatus);
+    fn memory(&self, d: &Deadline) -> (MemoryPart, StageStatus);
+    fn video_controllers(&self, d: &Deadline) -> (ListField<VideoController>, StageStatus);
+    fn dxgi_adapters(&self, d: &Deadline) -> (ListField<DxgiAdapter>, StageStatus);
+    fn registry_vram(&self, d: &Deadline) -> (ListField<RegistryVram>, StageStatus);
+    fn compute_accelerators(&self, d: &Deadline) -> (ListField<ComputeAccelerator>, StageStatus);
+    fn disks(&self, d: &Deadline) -> (ListField<Disk>, StageStatus);
+    fn volumes(&self, d: &Deadline) -> (ListField<Volume>, StageStatus);
+    fn battery(&self, d: &Deadline) -> (BatteryWmi, StageStatus);
+    fn battery_capacity(&self, d: &Deadline) -> (BatteryCapacity, StageStatus);
+    fn services(&self, d: &Deadline) -> (ListField<Service>, StageStatus);
+    fn scheduled_tasks(&self, d: &Deadline) -> (ListField<ScheduledTask>, StageStatus);
+    fn startup_entries(&self, d: &Deadline) -> (ListField<StartupEntry>, StageStatus);
+    fn sample(&self, d: &Deadline, window: Duration) -> (SamplePart, StageStatus);
+    fn file_info(&self, d: &Deadline, paths: Vec<String>) -> (BTreeMap<String, FileInfo>, StageStatus);
+    fn signatures(&self, d: &Deadline, paths: Vec<String>) -> (BTreeMap<String, Signature>, StageStatus);
+}
+
+/// Budgets per stage. Defaults keep the worst case (every stage hanging)
+/// under the 60-second target: A ≈ 15 s, B ≈ window + 10 s, C ≈ 20 s.
+#[derive(Clone, Debug)]
+pub struct Config {
+    pub sample_window: Duration,
+    pub wmi: Duration,
+    pub slow: Duration,
+    pub sample_extra: Duration,
+    pub files: Duration,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Self {
+            sample_window: Duration::from_secs(10),
+            wmi: Duration::from_secs(8),
+            slow: Duration::from_secs(15),
+            sample_extra: Duration::from_secs(10),
+            files: Duration::from_secs(20),
+        }
+    }
+}
+
+pub const COLLECTOR_NAME: &str = "lh-collector-standard";
+
+fn reason_of(status: StageStatus) -> Reason {
+    match status {
+        StageStatus::Timeout => Reason::Timeout,
+        _ => Reason::QueryFailed,
+    }
+}
+
+/// Unwrap a stage result, or build the "lost" version of its part with the
+/// reason the stage ended.
+fn take<T>(r: StageResult<T>, lost: impl FnOnce(Reason) -> T, timings: &mut Vec<StageTiming>) -> T {
+    let reason = reason_of(r.status());
+    timings.push(r.timing);
+    r.value.unwrap_or_else(|| lost(reason))
+}
+
+fn now_iso() -> String {
+    let ms = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0);
+    crate::parse::iso_from_unix_ms(ms)
+}
+
+macro_rules! stage {
+    ($src:expr, $name:literal, $budget:expr, $method:ident) => {{
+        let s = Arc::clone(&$src);
+        stage::spawn($name, $budget, move |d| s.$method(d))
+    }};
+}
+
+/// Run every stage and assemble the snapshot. Never panics on a source
+/// failure: a hung, failing or panicking source only costs its own fields.
+pub fn collect(src: Arc<dyn Sources>, cfg: &Config) -> Snapshot {
+    let mut timings = Vec::new();
+
+    // --- A. hardware, autostart, battery: in parallel -----------------
+    let os = stage!(src, "wmi.os", cfg.wmi, os);
+    let bios = stage!(src, "wmi.bios", cfg.wmi, bios);
+    let cpu = stage!(src, "wmi.cpu", cfg.wmi, cpu);
+    let mem = stage!(src, "wmi.memory", cfg.wmi, memory);
+    let video = stage!(src, "wmi.video", cfg.wmi, video_controllers);
+    let dxgi = stage!(src, "dxgi", cfg.wmi, dxgi_adapters);
+    let vram = stage!(src, "registry.vram", cfg.wmi, registry_vram);
+    let npu = stage!(src, "wmi.npu", cfg.wmi, compute_accelerators);
+    let disks = stage!(src, "wmi.storage", cfg.wmi, disks);
+    let vols = stage!(src, "wmi.volumes", cfg.wmi, volumes);
+    let batt = stage!(src, "wmi.battery", cfg.wmi, battery);
+    let cap = stage!(src, "powercfg.battery", cfg.slow, battery_capacity);
+    let svcs = stage!(src, "wmi.services", cfg.wmi, services);
+    let tasks = stage!(src, "tasks", cfg.slow, scheduled_tasks);
+    let startup = stage!(src, "startup", cfg.wmi, startup_entries);
+
+    let os = take(os.join(), OsPart::lost, &mut timings);
+    let bios = take(bios.join(), BiosPart::lost, &mut timings);
+    let cpu = take(cpu.join(), CpuPart::lost, &mut timings);
+    let mem = take(mem.join(), MemoryPart::lost, &mut timings);
+    let video = take(video.join(), |r| ListField::unavailable("wmi:Win32_VideoController", r), &mut timings);
+    let dxgi = take(dxgi.join(), |r| ListField::unavailable("dxgi:EnumAdapters1", r), &mut timings);
+    let vram = take(vram.join(), |r| ListField::unavailable("registry:HardwareInformation.qwMemorySize", r), &mut timings);
+    let npu = take(npu.join(), |r| ListField::unavailable("wmi:Win32_PnPEntity(ComputeAccelerator)", r), &mut timings);
+    let disks = take(disks.join(), |r| ListField::unavailable("wmi:MSFT_PhysicalDisk", r), &mut timings);
+    let vols = take(vols.join(), |r| ListField::unavailable("wmi:Win32_Volume", r), &mut timings);
+    let batt = take(batt.join(), BatteryWmi::lost, &mut timings);
+    let cap = take(cap.join(), BatteryCapacity::lost, &mut timings);
+    let svcs = take(svcs.join(), |r| ListField::unavailable("wmi:Win32_Service", r), &mut timings);
+    let tasks = take(tasks.join(), |r| ListField::unavailable("taskschd:ITaskService", r), &mut timings);
+    let startup = take(startup.join(), |r| ListField::unavailable("registry+startup_folders", r), &mut timings);
+
+    // --- B. process sample ------------------------------------------------
+    let window = cfg.sample_window;
+    let s = Arc::clone(&src);
+    let sample = stage::run("sample", window + cfg.sample_extra, move |d| s.sample(d, window));
+    let mut sample = take(sample, SamplePart::lost, &mut timings);
+
+    // --- C. file info and signatures for the paths just seen -------------
+    let paths: Vec<String> = sample
+        .processes
+        .value
+        .iter()
+        .filter(|p| p.path_status == PathStatus::Ok)
+        .filter_map(|p| p.path.clone())
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect();
+    let (s1, p1) = (Arc::clone(&src), paths.clone());
+    let info = stage::spawn("file_info", cfg.files, move |d| s1.file_info(d, p1));
+    let (s2, p2) = (Arc::clone(&src), paths);
+    let sigs = stage::spawn("signatures", cfg.files, move |d| s2.signatures(d, p2));
+    let info = take(info.join(), |_| BTreeMap::new(), &mut timings);
+    let sigs = take(sigs.join(), |_| BTreeMap::new(), &mut timings);
+    for p in &mut sample.processes.value {
+        attach_file_facts(p, &info, &sigs);
+    }
+
+    let collected_at = sample.collected_at.clone().unwrap_or_else(now_iso);
+
+    Snapshot {
+        schema_version: SCHEMA_VERSION,
+        collected_at: Some(collected_at),
+        collector: CollectorInfo {
+            name: COLLECTOR_NAME.to_owned(),
+            version: env!("CARGO_PKG_VERSION").to_owned(),
+            platform: "windows",
+            elevated: src.elevated(),
+            stage_timings: ListField::ok(timings, "collector"),
+        },
+        system: System {
+            os_caption: os.os_caption,
+            os_build: os.os_build,
+            os_architecture: os.os_architecture,
+            install_date: os.install_date,
+            system_manufacturer: os.system_manufacturer,
+            system_model: os.system_model,
+            motherboard: bios.motherboard,
+            bios_vendor: bios.bios_vendor,
+            bios_version: bios.bios_version,
+            bios_release_date: bios.bios_release_date,
+            uptime_hours: src.uptime_hours(),
+        },
+        cpu: Cpu {
+            name: cpu.name,
+            manufacturer: cpu.manufacturer,
+            cores: cpu.cores,
+            threads: os.threads,
+            max_clock_mhz: cpu.max_clock_mhz,
+            current_clock_mhz: cpu.current_clock_mhz,
+            l2_cache_kb: cpu.l2_cache_kb,
+            l3_cache_kb: cpu.l3_cache_kb,
+            load_pct: sample.load_pct,
+            virtualization_firmware_enabled: cpu.virtualization_firmware_enabled,
+            hypervisor_present: os.hypervisor_present,
+        },
+        memory: Memory {
+            total_visible_bytes: os.total_visible_bytes,
+            available_bytes: os.available_bytes,
+            array_slots: mem.array_slots,
+            array_max_capacity_kb: mem.array_max_capacity_kb,
+            modules: mem.modules,
+            pagefile_allocated_mb: mem.pagefile_allocated_mb,
+            pagefile_current_usage_mb: mem.pagefile_current_usage_mb,
+        },
+        gpus: merge_gpus(dxgi, video, vram),
+        compute_accelerators: npu,
+        tpm: Tpm::needs_admin(),
+        disks,
+        volumes: vols,
+        battery: Battery {
+            present: batt.present,
+            name: batt.name,
+            charge_pct: batt.charge_pct,
+            status_code: batt.status_code,
+            design_capacity_mwh: cap.design_capacity_mwh,
+            full_charge_capacity_mwh: cap.full_charge_capacity_mwh,
+            cycle_count: cap.cycle_count,
+        },
+        sample: Sample {
+            duration_ms: sample.duration_ms,
+            processes: sample.processes,
+            gpu_engine_usage: sample.gpu_engine_usage,
+            tcp_connections: sample.tcp_connections,
+        },
+        autostart: Autostart { startup_entries: startup, scheduled_tasks: tasks, services: svcs },
+        perf: Perf { disk_busy_pct: sample.disk_busy_pct, disk_queue_length: sample.disk_queue_length },
+    }
+}
+
+fn attach_file_facts(p: &mut Process, info: &BTreeMap<String, FileInfo>, sigs: &BTreeMap<String, Signature>) {
+    let Some(path) = p.path.as_ref().filter(|_| p.path_status == PathStatus::Ok) else {
+        p.signature = Signature { check: SignatureCheck::NoPath, trust_result: None };
+        return;
+    };
+    if let Some(fi) = info.get(path) {
+        p.company = fi.company.clone();
+        p.description = fi.description.clone();
+    }
+    // A path the signature stage never reached (it timed out) is an error,
+    // not "no path": the engine must not read it as a clear result.
+    p.signature = sigs.get(path).cloned().unwrap_or(Signature { check: SignatureCheck::Error, trust_result: None });
+}
+
+/// One item per DXGI adapter (the contract), enriched by exact name with
+/// the WMI driver/display fields and the registry memory size. If DXGI
+/// failed, the WMI list is the base so the adapters are still listed.
+pub fn merge_gpus(
+    dxgi: ListField<DxgiAdapter>,
+    video: ListField<VideoController>,
+    vram: ListField<RegistryVram>,
+) -> ListField<Gpu> {
+    let mut gpus: Vec<Gpu> = if dxgi.status == Status::Ok {
+        dxgi.value
+            .into_iter()
+            .map(|a| Gpu {
+                name: a.name,
+                vendor_id: a.vendor_id,
+                dedicated_video_memory_bytes: a.dedicated_video_memory_bytes,
+                shared_system_memory_bytes: a.shared_system_memory_bytes,
+                ..Gpu::default()
+            })
+            .collect()
+    } else if video.status == Status::Ok {
+        video.value.iter().map(|v| Gpu { name: v.name.clone(), ..Gpu::default() }).collect()
+    } else {
+        return ListField { value: Vec::new(), status: dxgi.status, source: dxgi.source, reason: dxgi.reason };
+    };
+    for g in &mut gpus {
+        if let Some(v) = video.value.iter().find(|v| v.name == g.name) {
+            g.driver_version = v.driver_version.clone();
+            g.driver_date = v.driver_date.clone();
+            g.horizontal_resolution = v.horizontal_resolution;
+            g.vertical_resolution = v.vertical_resolution;
+            g.refresh_rate_hz = v.refresh_rate_hz;
+        }
+        if let Some(r) = vram.value.iter().find(|r| r.driver_desc == g.name) {
+            g.registry_memory_bytes = Some(r.bytes);
+        }
+    }
+    let source = if dxgi.status == Status::Ok {
+        "dxgi:EnumAdapters1+wmi:Win32_VideoController+registry"
+    } else {
+        "wmi:Win32_VideoController(dxgi unavailable)"
+    };
+    ListField::ok(gpus, source)
+}
+
+#[cfg(test)]
+pub(crate) mod fake {
+    //! A scripted `Sources` for orchestrator tests, with no OS access.
+    use super::*;
+
+    #[derive(Default)]
+    pub struct Fake {
+        /// Stage name -> how long it blocks before answering.
+        pub hang: BTreeMap<&'static str, Duration>,
+        /// Stage names that panic.
+        pub panic: BTreeSet<&'static str>,
+    }
+
+    impl Fake {
+        fn act(&self, stage: &'static str) {
+            if self.panic.contains(stage) {
+                panic!("scripted failure in {stage}");
+            }
+            if let Some(d) = self.hang.get(stage) {
+                std::thread::sleep(*d);
+            }
+        }
+    }
+
+    fn s(v: &str) -> Field<String> {
+        Field::ok(v.to_owned(), "fake")
+    }
+
+    impl Sources for Fake {
+        fn elevated(&self) -> bool {
+            false
+        }
+        fn uptime_hours(&self) -> Field<f64> {
+            Field::ok(12.5, "fake")
+        }
+        fn os(&self, _: &Deadline) -> (OsPart, StageStatus) {
+            self.act("wmi.os");
+            (
+                OsPart {
+                    os_caption: s("Microsoft Windows 11 Home"),
+                    os_build: s("26100"),
+                    os_architecture: s("64-bit"),
+                    install_date: s("2024-03-01"),
+                    system_manufacturer: s("Contoso"),
+                    system_model: s("Laptop 1"),
+                    total_visible_bytes: Field::ok(16.0 * 1024.0 * 1024.0 * 1024.0, "fake"),
+                    available_bytes: Field::ok(8.0 * 1024.0 * 1024.0 * 1024.0, "fake"),
+                    threads: Field::ok(16, "fake"),
+                    hypervisor_present: Field::ok(true, "fake"),
+                },
+                StageStatus::Ok,
+            )
+        }
+        fn bios(&self, _: &Deadline) -> (BiosPart, StageStatus) {
+            self.act("wmi.bios");
+            (
+                BiosPart {
+                    motherboard: s("Contoso Board"),
+                    bios_vendor: s("Contoso"),
+                    bios_version: s("1.0"),
+                    bios_release_date: s("2023-01-01"),
+                },
+                StageStatus::Ok,
+            )
+        }
+        fn cpu(&self, _: &Deadline) -> (CpuPart, StageStatus) {
+            self.act("wmi.cpu");
+            (
+                CpuPart {
+                    name: s("Intel(R) Core(TM) i7-1360P"),
+                    manufacturer: s("GenuineIntel"),
+                    cores: Field::ok(12, "fake"),
+                    max_clock_mhz: Field::ok(2200, "fake"),
+                    current_clock_mhz: Field::ok(2200, "fake"),
+                    l2_cache_kb: Field::ok(9216, "fake"),
+                    l3_cache_kb: Field::ok(18432, "fake"),
+                    virtualization_firmware_enabled: Field::ok(false, "fake"),
+                },
+                StageStatus::Ok,
+            )
+        }
+        fn memory(&self, _: &Deadline) -> (MemoryPart, StageStatus) {
+            self.act("wmi.memory");
+            (
+                MemoryPart {
+                    array_slots: Field::ok(2, "fake"),
+                    array_max_capacity_kb: Field::ok(67_108_864.0, "fake"),
+                    modules: ListField::ok(
+                        vec![MemoryModule {
+                            slot: Some("DIMM 0".into()),
+                            capacity_bytes: Some(17_179_869_184.0),
+                            smbios_memory_type: Some(35),
+                            form_factor: Some(12),
+                            ..MemoryModule::default()
+                        }],
+                        "fake",
+                    ),
+                    pagefile_allocated_mb: Field::ok(2048.0, "fake"),
+                    pagefile_current_usage_mb: Field::ok(10.0, "fake"),
+                },
+                StageStatus::Ok,
+            )
+        }
+        fn video_controllers(&self, _: &Deadline) -> (ListField<VideoController>, StageStatus) {
+            self.act("wmi.video");
+            let v = VideoController { name: "Iris Xe".into(), driver_version: Some("31.0".into()), ..Default::default() };
+            (ListField::ok(vec![v], "fake"), StageStatus::Ok)
+        }
+        fn dxgi_adapters(&self, _: &Deadline) -> (ListField<DxgiAdapter>, StageStatus) {
+            self.act("dxgi");
+            let a = DxgiAdapter { name: "Iris Xe".into(), vendor_id: Some(0x8086), dedicated_video_memory_bytes: Some(134_217_728.0), shared_system_memory_bytes: Some(8e9) };
+            (ListField::ok(vec![a], "fake"), StageStatus::Ok)
+        }
+        fn registry_vram(&self, _: &Deadline) -> (ListField<RegistryVram>, StageStatus) {
+            self.act("registry.vram");
+            (ListField::ok(vec![RegistryVram { driver_desc: "Iris Xe".into(), bytes: 134_217_728.0 }], "fake"), StageStatus::Ok)
+        }
+        fn compute_accelerators(&self, _: &Deadline) -> (ListField<ComputeAccelerator>, StageStatus) {
+            self.act("wmi.npu");
+            (ListField::ok(vec![], "fake"), StageStatus::Ok)
+        }
+        fn disks(&self, _: &Deadline) -> (ListField<Disk>, StageStatus) {
+            self.act("wmi.storage");
+            let (w, t, h, e) = elevated_disk_fields();
+            let d = Disk {
+                friendly_name: Some("NVMe Disk".into()),
+                media_type: Some(4),
+                bus_type: Some(17),
+                size_bytes: Some(512e9),
+                health_status: Some(0),
+                wear_pct: w,
+                temperature_c: t,
+                power_on_hours: h,
+                read_errors_total: e,
+            };
+            (ListField::ok(vec![d], "fake"), StageStatus::Ok)
+        }
+        fn volumes(&self, _: &Deadline) -> (ListField<Volume>, StageStatus) {
+            self.act("wmi.volumes");
+            let v = Volume { device_id: "C:".into(), label: None, file_system: Some("NTFS".into()), size_bytes: Some(5e11), free_bytes: Some(1e11) };
+            (ListField::ok(vec![v], "fake"), StageStatus::Ok)
+        }
+        fn battery(&self, _: &Deadline) -> (BatteryWmi, StageStatus) {
+            self.act("wmi.battery");
+            (
+                BatteryWmi { present: Field::ok(true, "fake"), name: s("Battery"), charge_pct: Field::ok(80.0, "fake"), status_code: Field::ok(2, "fake") },
+                StageStatus::Ok,
+            )
+        }
+        fn battery_capacity(&self, _: &Deadline) -> (BatteryCapacity, StageStatus) {
+            self.act("powercfg.battery");
+            (
+                BatteryCapacity {
+                    design_capacity_mwh: Field::ok(50_000.0, "fake"),
+                    full_charge_capacity_mwh: Field::ok(45_000.0, "fake"),
+                    cycle_count: Field::ok(100, "fake"),
+                },
+                StageStatus::Ok,
+            )
+        }
+        fn services(&self, _: &Deadline) -> (ListField<Service>, StageStatus) {
+            self.act("wmi.services");
+            (ListField::ok(vec![], "fake"), StageStatus::Ok)
+        }
+        fn scheduled_tasks(&self, _: &Deadline) -> (ListField<ScheduledTask>, StageStatus) {
+            self.act("tasks");
+            (ListField::ok(vec![], "fake"), StageStatus::Ok)
+        }
+        fn startup_entries(&self, _: &Deadline) -> (ListField<StartupEntry>, StageStatus) {
+            self.act("startup");
+            let e = StartupEntry { name: "SecurityHealth".into(), command: Some("x.exe".into()), location: StartupLocation::HklmRun };
+            (ListField::ok(vec![e], "fake"), StageStatus::Ok)
+        }
+        fn sample(&self, _: &Deadline, window: Duration) -> (SamplePart, StageStatus) {
+            self.act("sample");
+            std::thread::sleep(window);
+            let p = |pid: u32, path: Option<&str>| Process {
+                pid,
+                parent_pid: Some(4),
+                name: "app.exe".into(),
+                path: path.map(str::to_owned),
+                path_status: if path.is_some() { PathStatus::Ok } else { PathStatus::NeedsAdmin },
+                company: None,
+                description: None,
+                working_set_bytes: Some(1e8),
+                cpu_time_delta_ms: Some(10.0),
+                io_bytes_delta: Some(0.0),
+                cpu_time_total_ms: Some(1000.0),
+                start_time: Some("2026-11-08T10:00:00.000Z".into()),
+                has_visible_window: false,
+                signature: Signature { check: SignatureCheck::NoPath, trust_result: None },
+            };
+            (
+                SamplePart {
+                    collected_at: Some("2026-11-08T12:00:00.000Z".into()),
+                    duration_ms: Field::ok(window.as_secs_f64() * 1000.0, "fake"),
+                    processes: ListField::ok(vec![p(100, Some(r"C:\Program Files\App\app.exe")), p(200, None)], "fake"),
+                    gpu_engine_usage: ListField::ok(vec![GpuEngineUsage { pid: 100, utilization_pct: 1.5 }], "fake"),
+                    tcp_connections: ListField::ok(
+                        vec![TcpConnection { pid: 100, remote_address: "203.0.113.7".into(), remote_port: 443, local_port: 50000, state: 5 }],
+                        "fake",
+                    ),
+                    load_pct: Field::ok(7.0, "fake"),
+                    disk_busy_pct: Field::ok(1.0, "fake"),
+                    disk_queue_length: Field::ok(0.0, "fake"),
+                },
+                StageStatus::Ok,
+            )
+        }
+        fn file_info(&self, _: &Deadline, paths: Vec<String>) -> (BTreeMap<String, FileInfo>, StageStatus) {
+            self.act("file_info");
+            let m = paths.into_iter().map(|p| (p, FileInfo { company: Some("Contoso".into()), description: Some("App".into()) })).collect();
+            (m, StageStatus::Ok)
+        }
+        fn signatures(&self, _: &Deadline, paths: Vec<String>) -> (BTreeMap<String, Signature>, StageStatus) {
+            self.act("signatures");
+            let m = paths.into_iter().map(|p| (p, Signature { check: SignatureCheck::Checked, trust_result: Some(0) })).collect();
+            (m, StageStatus::Ok)
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::fake::Fake;
+    use super::*;
+    use std::time::Instant;
+
+    fn quick() -> Config {
+        Config {
+            sample_window: Duration::from_millis(20),
+            wmi: Duration::from_millis(500),
+            slow: Duration::from_millis(500),
+            sample_extra: Duration::from_millis(500),
+            files: Duration::from_millis(500),
+        }
+    }
+
+    fn stage_status(s: &Snapshot, name: &str) -> StageStatus {
+        s.collector.stage_timings.value.iter().find(|t| t.stage == name).map(|t| t.status).expect(name)
+    }
+
+    #[test]
+    fn every_stage_ok() {
+        let s = collect(Arc::new(Fake::default()), &quick());
+        assert!(s.collector.stage_timings.value.iter().all(|t| t.status == StageStatus::Ok));
+        assert_eq!(s.cpu.threads.value, Some(16));
+        assert_eq!(s.gpus.value[0].registry_memory_bytes, Some(134_217_728.0));
+        assert_eq!(s.gpus.value[0].driver_version.as_deref(), Some("31.0"));
+        let app = &s.sample.processes.value[0];
+        assert_eq!(app.company.as_deref(), Some("Contoso"));
+        assert_eq!(app.signature, Signature { check: SignatureCheck::Checked, trust_result: Some(0) });
+        assert_eq!(s.sample.processes.value[1].signature.check, SignatureCheck::NoPath);
+        assert_eq!(s.collected_at.as_deref(), Some("2026-11-08T12:00:00.000Z"));
+        assert_eq!(s.tpm.present.status, Status::NeedsAdmin);
+    }
+
+    /// The acceptance test for the timeout requirement: a WMI query that
+    /// hangs (here: 30 s) costs only its own fields. The snapshot completes
+    /// within the stage budget, the stage says timeout, and every field it
+    /// owns is unavailable with reason timeout.
+    #[test]
+    fn a_hung_wmi_query_does_not_hang_the_scan() {
+        let mut fake = Fake::default();
+        fake.hang.insert("wmi.cpu", Duration::from_secs(30));
+        fake.hang.insert("tasks", Duration::from_secs(30));
+        let t = Instant::now();
+        let s = collect(Arc::new(fake), &quick());
+        assert!(t.elapsed() < Duration::from_secs(10), "scan took {:?}", t.elapsed());
+
+        assert_eq!(stage_status(&s, "wmi.cpu"), StageStatus::Timeout);
+        assert_eq!(stage_status(&s, "tasks"), StageStatus::Timeout);
+        assert_eq!(stage_status(&s, "wmi.os"), StageStatus::Ok);
+        for f in [&s.cpu.name, &s.cpu.manufacturer] {
+            assert_eq!((f.status, f.reason), (Status::Unavailable, Some(Reason::Timeout)));
+        }
+        assert_eq!((s.cpu.cores.status, s.cpu.cores.reason), (Status::Unavailable, Some(Reason::Timeout)));
+        assert_eq!(s.autostart.scheduled_tasks.reason, Some(Reason::Timeout));
+        assert!(s.autostart.scheduled_tasks.value.is_empty());
+        // Everything else is intact.
+        assert_eq!(s.cpu.threads.value, Some(16));
+        assert_eq!(s.system.os_caption.status, Status::Ok);
+        assert_eq!(s.sample.processes.value.len(), 2);
+    }
+
+    #[test]
+    fn a_panicking_source_costs_only_its_stage() {
+        let mut fake = Fake::default();
+        fake.panic.insert("dxgi");
+        fake.panic.insert("signatures");
+        let s = collect(Arc::new(fake), &quick());
+        assert_eq!(stage_status(&s, "dxgi"), StageStatus::Failed);
+        // GPUs still listed from WMI, without the DXGI-only fields.
+        assert_eq!(s.gpus.status, Status::Ok);
+        assert_eq!(s.gpus.value[0].name, "Iris Xe");
+        assert_eq!(s.gpus.value[0].vendor_id, None);
+        // A process whose signature was never checked is an error, never clear.
+        assert_eq!(s.sample.processes.value[0].signature.check, SignatureCheck::Error);
+        assert_eq!(s.sample.processes.value[0].company.as_deref(), Some("Contoso"));
+    }
+
+    #[test]
+    fn a_hung_sample_still_yields_collected_at() {
+        let mut fake = Fake::default();
+        fake.hang.insert("sample", Duration::from_secs(30));
+        let s = collect(Arc::new(fake), &quick());
+        assert_eq!(stage_status(&s, "sample"), StageStatus::Timeout);
+        assert!(s.collected_at.is_some());
+        assert_eq!(s.sample.processes.reason, Some(Reason::Timeout));
+        assert_eq!(s.cpu.load_pct.reason, Some(Reason::Timeout));
+    }
+
+    #[test]
+    fn gpus_unavailable_when_both_lists_fail() {
+        let g = merge_gpus(
+            ListField::unavailable("dxgi", Reason::Timeout),
+            ListField::unavailable("wmi", Reason::QueryFailed),
+            ListField::ok(vec![], "r"),
+        );
+        assert_eq!((g.status, g.reason, g.value.len()), (Status::Unavailable, Some(Reason::Timeout), 0));
+    }
+}

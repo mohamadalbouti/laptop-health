@@ -1,0 +1,60 @@
+[package]
+name = "lh-collector-standard"
+version = "0.1.0"
+description = "laptop-health standard Windows collector: raw facts at user privilege (ADR 0011)."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+name = "lh_collector"
+path = "src/lib.rs"
+
+[[bin]]
+name = "lh-collect"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+# Every direct dependency is justified in ADR 0008's dependency log.
+[dependencies]
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+
+[target.'cfg(windows)'.dependencies.windows]
+version = "0.62.2"
+features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Dxgi",
+    "Win32_NetworkManagement_IpHelper",
+    "Win32_Networking_WinSock",
+    "Win32_Security",
+    "Win32_Security_Cryptography",
+    "Win32_Security_Cryptography_Catalog",
+    "Win32_Security_WinTrust",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Com",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Ole",
+    "Win32_System_Performance",
+    "Win32_System_ProcessStatus",
+    "Win32_System_Registry",
+    "Win32_System_Rpc",
+    "Win32_System_SystemInformation",
+    "Win32_System_TaskScheduler",
+    "Win32_System_Threading",
+    "Win32_System_Time",
+    "Win32_System_Variant",
+    "Win32_System_Wmi",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+]
+
+[dev-dependencies]
+# Tests only. Default features pull an HTTP client and a TLS stack for remote $ref
+# resolution; the schema is local, so they are off (check:no-network
+# scans Cargo.lock for exactly that).
+jsonschema = { version = "0.61.0", default-features = false }
