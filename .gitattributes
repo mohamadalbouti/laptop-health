@@ -1,4 +1,11 @@
+# Line endings are fixed here, not by each machine's core.autocrlf, so no
+# commit carries phantom whole-file diffs. LF everywhere; Windows scripts
+# keep CRLF in the working tree. The BOM in reference/laptop-health.ps1 is
+# file content, which git does not touch.
 * text=auto eol=lf
 *.ps1 text eol=crlf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
 *.png binary
 *.ico binary
