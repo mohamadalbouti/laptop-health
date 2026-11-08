@@ -20,7 +20,7 @@ import {
   type TSchema,
 } from '@sinclair/typebox';
 import { Value } from '@sinclair/typebox/value';
-import { FIELD_STATUSES, LH_KIND, type FieldStatus } from '../../schema/src/field.ts';
+import { FIELD_REASONS, FIELD_STATUSES, LH_KIND, type FieldStatus } from '../../schema/src/field.ts';
 import { LH_ELEVATED, SCHEMA_VERSION, Snapshot } from '../../schema/src/snapshot.ts';
 
 export type IssueCode =
@@ -56,6 +56,7 @@ export interface SnapshotResult {
 }
 
 const STATUS_SET = new Set<string>(FIELD_STATUSES);
+const REASON_SET = new Set<string>(FIELD_REASONS);
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 /** Sentinel: a required primitive inside a list item was invalid -> drop the item. */
 const INVALID = Symbol('invalid');
@@ -176,7 +177,22 @@ function normField(schema: Sch, input: unknown, path: string, ctx: Ctx, elevated
 
   const out: Record<string, unknown> = { value, status, source };
   if ('raw' in input && input.raw !== undefined) out.raw = input.raw;
+  copyReason(input, out, path, ctx);
   return out;
+}
+
+/**
+ * reason is optional and only sharpens Diagnostics, so an invalid one is
+ * dropped with an issue; it never costs the field its value.
+ */
+function copyReason(input: Record<string, unknown>, out: Record<string, unknown>, path: string, ctx: Ctx): void {
+  const reason = own(input, 'reason');
+  if (reason === undefined) return;
+  if (typeof reason === 'string' && REASON_SET.has(reason)) {
+    out.reason = reason;
+  } else {
+    ctx.issues.push({ path: `${path}.reason`, code: 'parse_failed', detail: 'unknown reason; dropped', raw: reason });
+  }
 }
 
 function normList(schema: Sch, input: unknown, path: string, ctx: Ctx, elevated: boolean) {
@@ -221,6 +237,7 @@ function normList(schema: Sch, input: unknown, path: string, ctx: Ctx, elevated:
 
   const out: Record<string, unknown> = { value: items, status, source };
   if ('raw' in wrapper && wrapper.raw !== undefined) out.raw = wrapper.raw;
+  copyReason(wrapper, out, path, ctx);
   return out;
 }
 

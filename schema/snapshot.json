@@ -63,7 +63,7 @@
         },
         "stageTimings": {
           "x-lh-kind": "list",
-          "description": "Duration of each collection stage in milliseconds, in the order the stages ran.",
+          "description": "Duration and outcome of each collection stage, in the order the stages ran.",
           "type": "object",
           "required": [
             "value",
@@ -78,7 +78,8 @@
                 "type": "object",
                 "required": [
                   "stage",
-                  "ms"
+                  "ms",
+                  "status"
                 ],
                 "properties": {
                   "stage": {
@@ -87,6 +88,27 @@
                   "ms": {
                     "minimum": 0,
                     "type": "number"
+                  },
+                  "status": {
+                    "description": "ok = every source answered; partial = some sources failed or timed out; timeout = the stage deadline expired and its fields are unavailable/timeout; failed = the stage could not run.",
+                    "anyOf": [
+                      {
+                        "const": "ok",
+                        "type": "string"
+                      },
+                      {
+                        "const": "partial",
+                        "type": "string"
+                      },
+                      {
+                        "const": "timeout",
+                        "type": "string"
+                      },
+                      {
+                        "const": "failed",
+                        "type": "string"
+                      }
+                    ]
                   }
                 }
               }
@@ -119,7 +141,32 @@
             "source": {
               "type": "string"
             },
-            "raw": {}
+            "raw": {},
+            "reason": {
+              "description": "Optional, only on a non-ok status. timeout = the source exceeded its deadline and was abandoned; access_denied = the OS refused at this privilege level; not_present = the hardware or component does not exist; query_failed = the source returned an error; not_supported = this Windows version or device lacks the source.",
+              "anyOf": [
+                {
+                  "const": "timeout",
+                  "type": "string"
+                },
+                {
+                  "const": "access_denied",
+                  "type": "string"
+                },
+                {
+                  "const": "not_present",
+                  "type": "string"
+                },
+                {
+                  "const": "query_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "not_supported",
+                  "type": "string"
+                }
+              ]
+            }
           }
         }
       }
@@ -190,6 +237,31 @@
             },
             "raw": {
               "description": "Original value when status is parse_failed."
+            },
+            "reason": {
+              "description": "Optional, only on a non-ok status. timeout = the source exceeded its deadline and was abandoned; access_denied = the OS refused at this privilege level; not_present = the hardware or component does not exist; query_failed = the source returned an error; not_supported = this Windows version or device lacks the source.",
+              "anyOf": [
+                {
+                  "const": "timeout",
+                  "type": "string"
+                },
+                {
+                  "const": "access_denied",
+                  "type": "string"
+                },
+                {
+                  "const": "not_present",
+                  "type": "string"
+                },
+                {
+                  "const": "query_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "not_supported",
+                  "type": "string"
+                }
+              ]
             }
           }
         },
@@ -243,6 +315,31 @@
             },
             "raw": {
               "description": "Original value when status is parse_failed."
+            },
+            "reason": {
+              "description": "Optional, only on a non-ok status. timeout = the source exceeded its deadline and was abandoned; access_denied = the OS refused at this privilege level; not_present = the hardware or component does not exist; query_failed = the source returned an error; not_supported = this Windows version or device lacks the source.",
+              "anyOf": [
+                {
+                  "const": "timeout",
+                  "type": "string"
+                },
+                {
+                  "const": "access_denied",
+                  "type": "string"
+                },
+                {
+                  "const": "not_present",
+                  "type": "string"
+                },
+                {
+                  "const": "query_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "not_supported",
+                  "type": "string"
+                }
+              ]
             }
           }
         },
@@ -296,6 +393,31 @@
             },
             "raw": {
               "description": "Original value when status is parse_failed."
+            },
+            "reason": {
+              "description": "Optional, only on a non-ok status. timeout = the source exceeded its deadline and was abandoned; access_denied = the OS refused at this privilege level; not_present = the hardware or component does not exist; query_failed = the source returned an error; not_supported = this Windows version or device lacks the source.",
+              "anyOf": [
+                {
+                  "const": "timeout",
+                  "type": "string"
+                },
+                {
+                  "const": "access_denied",
+                  "type": "string"
+                },
+                {
+                  "const": "not_present",
+                  "type": "string"
+                },
+                {
+                  "const": "query_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "not_supported",
+                  "type": "string"
+                }
+              ]
             }
           }
         },
@@ -352,6 +474,31 @@
             },
             "raw": {
               "description": "Original value when status is parse_failed."
+            },
+            "reason": {
+              "description": "Optional, only on a non-ok status. timeout = the source exceeded its deadline and was abandoned; access_denied = the OS refused at this privilege level; not_present = the hardware or component does not exist; query_failed = the source returned an error; not_supported = this Windows version or device lacks the source.",
+              "anyOf": [
+                {
+                  "const": "timeout",
+                  "type": "string"
+                },
+                {
+                  "const": "access_denied",
+                  "type": "string"
+                },
+                {
+                  "const": "not_present",
+                  "type": "string"
+                },
+                {
+                  "const": "query_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "not_supported",
+                  "type": "string"
+                }
+              ]
             }
           }
         },
@@ -405,6 +552,31 @@
             },
             "raw": {
               "description": "Original value when status is parse_failed."
+            },
+            "reason": {
+              "description": "Optional, only on a non-ok status. timeout = the source exceeded its deadline and was abandoned; access_denied = the OS refused at this privilege level; not_present = the hardware or component does not exist; query_failed = the source returned an error; not_supported = this Windows version or device lacks the source.",
+              "anyOf": [
+                {
+                  "const": "timeout",
+                  "type": "string"
+                },
+                {
+                  "const": "access_denied",
+                  "type": "string"
+                },
+                {
+                  "const": "not_present",
+                  "type": "string"
+                },
+                {
+                  "const": "query_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "not_supported",
+                  "type": "string"
+                }
+              ]
             }
           }
         },
@@ -458,6 +630,31 @@
             },
             "raw": {
               "description": "Original value when status is parse_failed."
+            },
+            "reason": {
+              "description": "Optional, only on a non-ok status. timeout = the source exceeded its deadline and was abandoned; access_denied = the OS refused at this privilege level; not_present = the hardware or component does not exist; query_failed = the source returned an error; not_supported = this Windows version or device lacks the source.",
+              "anyOf": [
+                {
+                  "const": "timeout",
+                  "type": "string"
+                },
+                {
+                  "const": "access_denied",
+                  "type": "string"
+                },
+                {
+                  "const": "not_present",
+                  "type": "string"
+                },
+                {
+                  "const": "query_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "not_supported",
+                  "type": "string"
+                }
+              ]
             }
           }
         },
@@ -511,6 +708,31 @@
             },
             "raw": {
               "description": "Original value when status is parse_failed."
+            },
+            "reason": {
+              "description": "Optional, only on a non-ok status. timeout = the source exceeded its deadline and was abandoned; access_denied = the OS refused at this privilege level; not_present = the hardware or component does not exist; query_failed = the source returned an error; not_supported = this Windows version or device lacks the source.",
+              "anyOf": [
+                {
+                  "const": "timeout",
+                  "type": "string"
+                },
+                {
+                  "const": "access_denied",
+                  "type": "string"
+                },
+                {
+                  "const": "not_present",
+                  "type": "string"
+                },
+                {
+                  "const": "query_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "not_supported",
+                  "type": "string"
+                }
+              ]
             }
           }
         },
@@ -564,6 +786,31 @@
             },
             "raw": {
               "description": "Original value when status is parse_failed."
+            },
+            "reason": {
+              "description": "Optional, only on a non-ok status. timeout = the source exceeded its deadline and was abandoned; access_denied = the OS refused at this privilege level; not_present = the hardware or component does not exist; query_failed = the source returned an error; not_supported = this Windows version or device lacks the source.",
+              "anyOf": [
+                {
+                  "const": "timeout",
+                  "type": "string"
+                },
+                {
+                  "const": "access_denied",
+                  "type": "string"
+                },
+                {
+                  "const": "not_present",
+                  "type": "string"
+                },
+                {
+                  "const": "query_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "not_supported",
+                  "type": "string"
+                }
+              ]
             }
           }
         },
@@ -617,6 +864,31 @@
             },
             "raw": {
               "description": "Original value when status is parse_failed."
+            },
+            "reason": {
+              "description": "Optional, only on a non-ok status. timeout = the source exceeded its deadline and was abandoned; access_denied = the OS refused at this privilege level; not_present = the hardware or component does not exist; query_failed = the source returned an error; not_supported = this Windows version or device lacks the source.",
+              "anyOf": [
+                {
+                  "const": "timeout",
+                  "type": "string"
+                },
+                {
+                  "const": "access_denied",
+                  "type": "string"
+                },
+                {
+                  "const": "not_present",
+                  "type": "string"
+                },
+                {
+                  "const": "query_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "not_supported",
+                  "type": "string"
+                }
+              ]
             }
           }
         },
@@ -672,6 +944,31 @@
             },
             "raw": {
               "description": "Original value when status is parse_failed."
+            },
+            "reason": {
+              "description": "Optional, only on a non-ok status. timeout = the source exceeded its deadline and was abandoned; access_denied = the OS refused at this privilege level; not_present = the hardware or component does not exist; query_failed = the source returned an error; not_supported = this Windows version or device lacks the source.",
+              "anyOf": [
+                {
+                  "const": "timeout",
+                  "type": "string"
+                },
+                {
+                  "const": "access_denied",
+                  "type": "string"
+                },
+                {
+                  "const": "not_present",
+                  "type": "string"
+                },
+                {
+                  "const": "query_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "not_supported",
+                  "type": "string"
+                }
+              ]
             }
           }
         },
@@ -726,6 +1023,31 @@
             },
             "raw": {
               "description": "Original value when status is parse_failed."
+            },
+            "reason": {
+              "description": "Optional, only on a non-ok status. timeout = the source exceeded its deadline and was abandoned; access_denied = the OS refused at this privilege level; not_present = the hardware or component does not exist; query_failed = the source returned an error; not_supported = this Windows version or device lacks the source.",
+              "anyOf": [
+                {
+                  "const": "timeout",
+                  "type": "string"
+                },
+                {
+                  "const": "access_denied",
+                  "type": "string"
+                },
+                {
+                  "const": "not_present",
+                  "type": "string"
+                },
+                {
+                  "const": "query_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "not_supported",
+                  "type": "string"
+                }
+              ]
             }
           }
         }
@@ -798,6 +1120,31 @@
             },
             "raw": {
               "description": "Original value when status is parse_failed."
+            },
+            "reason": {
+              "description": "Optional, only on a non-ok status. timeout = the source exceeded its deadline and was abandoned; access_denied = the OS refused at this privilege level; not_present = the hardware or component does not exist; query_failed = the source returned an error; not_supported = this Windows version or device lacks the source.",
+              "anyOf": [
+                {
+                  "const": "timeout",
+                  "type": "string"
+                },
+                {
+                  "const": "access_denied",
+                  "type": "string"
+                },
+                {
+                  "const": "not_present",
+                  "type": "string"
+                },
+                {
+                  "const": "query_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "not_supported",
+                  "type": "string"
+                }
+              ]
             }
           }
         },
@@ -851,6 +1198,31 @@
             },
             "raw": {
               "description": "Original value when status is parse_failed."
+            },
+            "reason": {
+              "description": "Optional, only on a non-ok status. timeout = the source exceeded its deadline and was abandoned; access_denied = the OS refused at this privilege level; not_present = the hardware or component does not exist; query_failed = the source returned an error; not_supported = this Windows version or device lacks the source.",
+              "anyOf": [
+                {
+                  "const": "timeout",
+                  "type": "string"
+                },
+                {
+                  "const": "access_denied",
+                  "type": "string"
+                },
+                {
+                  "const": "not_present",
+                  "type": "string"
+                },
+                {
+                  "const": "query_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "not_supported",
+                  "type": "string"
+                }
+              ]
             }
           }
         },
@@ -905,6 +1277,31 @@
             },
             "raw": {
               "description": "Original value when status is parse_failed."
+            },
+            "reason": {
+              "description": "Optional, only on a non-ok status. timeout = the source exceeded its deadline and was abandoned; access_denied = the OS refused at this privilege level; not_present = the hardware or component does not exist; query_failed = the source returned an error; not_supported = this Windows version or device lacks the source.",
+              "anyOf": [
+                {
+                  "const": "timeout",
+                  "type": "string"
+                },
+                {
+                  "const": "access_denied",
+                  "type": "string"
+                },
+                {
+                  "const": "not_present",
+                  "type": "string"
+                },
+                {
+                  "const": "query_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "not_supported",
+                  "type": "string"
+                }
+              ]
             }
           }
         },
@@ -960,6 +1357,31 @@
             },
             "raw": {
               "description": "Original value when status is parse_failed."
+            },
+            "reason": {
+              "description": "Optional, only on a non-ok status. timeout = the source exceeded its deadline and was abandoned; access_denied = the OS refused at this privilege level; not_present = the hardware or component does not exist; query_failed = the source returned an error; not_supported = this Windows version or device lacks the source.",
+              "anyOf": [
+                {
+                  "const": "timeout",
+                  "type": "string"
+                },
+                {
+                  "const": "access_denied",
+                  "type": "string"
+                },
+                {
+                  "const": "not_present",
+                  "type": "string"
+                },
+                {
+                  "const": "query_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "not_supported",
+                  "type": "string"
+                }
+              ]
             }
           }
         },
@@ -1013,6 +1435,31 @@
             },
             "raw": {
               "description": "Original value when status is parse_failed."
+            },
+            "reason": {
+              "description": "Optional, only on a non-ok status. timeout = the source exceeded its deadline and was abandoned; access_denied = the OS refused at this privilege level; not_present = the hardware or component does not exist; query_failed = the source returned an error; not_supported = this Windows version or device lacks the source.",
+              "anyOf": [
+                {
+                  "const": "timeout",
+                  "type": "string"
+                },
+                {
+                  "const": "access_denied",
+                  "type": "string"
+                },
+                {
+                  "const": "not_present",
+                  "type": "string"
+                },
+                {
+                  "const": "query_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "not_supported",
+                  "type": "string"
+                }
+              ]
             }
           }
         },
@@ -1066,6 +1513,31 @@
             },
             "raw": {
               "description": "Original value when status is parse_failed."
+            },
+            "reason": {
+              "description": "Optional, only on a non-ok status. timeout = the source exceeded its deadline and was abandoned; access_denied = the OS refused at this privilege level; not_present = the hardware or component does not exist; query_failed = the source returned an error; not_supported = this Windows version or device lacks the source.",
+              "anyOf": [
+                {
+                  "const": "timeout",
+                  "type": "string"
+                },
+                {
+                  "const": "access_denied",
+                  "type": "string"
+                },
+                {
+                  "const": "not_present",
+                  "type": "string"
+                },
+                {
+                  "const": "query_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "not_supported",
+                  "type": "string"
+                }
+              ]
             }
           }
         },
@@ -1119,6 +1591,31 @@
             },
             "raw": {
               "description": "Original value when status is parse_failed."
+            },
+            "reason": {
+              "description": "Optional, only on a non-ok status. timeout = the source exceeded its deadline and was abandoned; access_denied = the OS refused at this privilege level; not_present = the hardware or component does not exist; query_failed = the source returned an error; not_supported = this Windows version or device lacks the source.",
+              "anyOf": [
+                {
+                  "const": "timeout",
+                  "type": "string"
+                },
+                {
+                  "const": "access_denied",
+                  "type": "string"
+                },
+                {
+                  "const": "not_present",
+                  "type": "string"
+                },
+                {
+                  "const": "query_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "not_supported",
+                  "type": "string"
+                }
+              ]
             }
           }
         },
@@ -1172,6 +1669,31 @@
             },
             "raw": {
               "description": "Original value when status is parse_failed."
+            },
+            "reason": {
+              "description": "Optional, only on a non-ok status. timeout = the source exceeded its deadline and was abandoned; access_denied = the OS refused at this privilege level; not_present = the hardware or component does not exist; query_failed = the source returned an error; not_supported = this Windows version or device lacks the source.",
+              "anyOf": [
+                {
+                  "const": "timeout",
+                  "type": "string"
+                },
+                {
+                  "const": "access_denied",
+                  "type": "string"
+                },
+                {
+                  "const": "not_present",
+                  "type": "string"
+                },
+                {
+                  "const": "query_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "not_supported",
+                  "type": "string"
+                }
+              ]
             }
           }
         },
@@ -1225,6 +1747,31 @@
             },
             "raw": {
               "description": "Original value when status is parse_failed."
+            },
+            "reason": {
+              "description": "Optional, only on a non-ok status. timeout = the source exceeded its deadline and was abandoned; access_denied = the OS refused at this privilege level; not_present = the hardware or component does not exist; query_failed = the source returned an error; not_supported = this Windows version or device lacks the source.",
+              "anyOf": [
+                {
+                  "const": "timeout",
+                  "type": "string"
+                },
+                {
+                  "const": "access_denied",
+                  "type": "string"
+                },
+                {
+                  "const": "not_present",
+                  "type": "string"
+                },
+                {
+                  "const": "query_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "not_supported",
+                  "type": "string"
+                }
+              ]
             }
           }
         },
@@ -1279,6 +1826,31 @@
             },
             "raw": {
               "description": "Original value when status is parse_failed."
+            },
+            "reason": {
+              "description": "Optional, only on a non-ok status. timeout = the source exceeded its deadline and was abandoned; access_denied = the OS refused at this privilege level; not_present = the hardware or component does not exist; query_failed = the source returned an error; not_supported = this Windows version or device lacks the source.",
+              "anyOf": [
+                {
+                  "const": "timeout",
+                  "type": "string"
+                },
+                {
+                  "const": "access_denied",
+                  "type": "string"
+                },
+                {
+                  "const": "not_present",
+                  "type": "string"
+                },
+                {
+                  "const": "query_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "not_supported",
+                  "type": "string"
+                }
+              ]
             }
           }
         },
@@ -1333,6 +1905,31 @@
             },
             "raw": {
               "description": "Original value when status is parse_failed."
+            },
+            "reason": {
+              "description": "Optional, only on a non-ok status. timeout = the source exceeded its deadline and was abandoned; access_denied = the OS refused at this privilege level; not_present = the hardware or component does not exist; query_failed = the source returned an error; not_supported = this Windows version or device lacks the source.",
+              "anyOf": [
+                {
+                  "const": "timeout",
+                  "type": "string"
+                },
+                {
+                  "const": "access_denied",
+                  "type": "string"
+                },
+                {
+                  "const": "not_present",
+                  "type": "string"
+                },
+                {
+                  "const": "query_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "not_supported",
+                  "type": "string"
+                }
+              ]
             }
           }
         }
@@ -1402,6 +1999,31 @@
             },
             "raw": {
               "description": "Original value when status is parse_failed."
+            },
+            "reason": {
+              "description": "Optional, only on a non-ok status. timeout = the source exceeded its deadline and was abandoned; access_denied = the OS refused at this privilege level; not_present = the hardware or component does not exist; query_failed = the source returned an error; not_supported = this Windows version or device lacks the source.",
+              "anyOf": [
+                {
+                  "const": "timeout",
+                  "type": "string"
+                },
+                {
+                  "const": "access_denied",
+                  "type": "string"
+                },
+                {
+                  "const": "not_present",
+                  "type": "string"
+                },
+                {
+                  "const": "query_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "not_supported",
+                  "type": "string"
+                }
+              ]
             }
           }
         },
@@ -1457,6 +2079,31 @@
             },
             "raw": {
               "description": "Original value when status is parse_failed."
+            },
+            "reason": {
+              "description": "Optional, only on a non-ok status. timeout = the source exceeded its deadline and was abandoned; access_denied = the OS refused at this privilege level; not_present = the hardware or component does not exist; query_failed = the source returned an error; not_supported = this Windows version or device lacks the source.",
+              "anyOf": [
+                {
+                  "const": "timeout",
+                  "type": "string"
+                },
+                {
+                  "const": "access_denied",
+                  "type": "string"
+                },
+                {
+                  "const": "not_present",
+                  "type": "string"
+                },
+                {
+                  "const": "query_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "not_supported",
+                  "type": "string"
+                }
+              ]
             }
           }
         },
@@ -1511,6 +2158,31 @@
             },
             "raw": {
               "description": "Original value when status is parse_failed."
+            },
+            "reason": {
+              "description": "Optional, only on a non-ok status. timeout = the source exceeded its deadline and was abandoned; access_denied = the OS refused at this privilege level; not_present = the hardware or component does not exist; query_failed = the source returned an error; not_supported = this Windows version or device lacks the source.",
+              "anyOf": [
+                {
+                  "const": "timeout",
+                  "type": "string"
+                },
+                {
+                  "const": "access_denied",
+                  "type": "string"
+                },
+                {
+                  "const": "not_present",
+                  "type": "string"
+                },
+                {
+                  "const": "query_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "not_supported",
+                  "type": "string"
+                }
+              ]
             }
           }
         },
@@ -1565,6 +2237,31 @@
             },
             "raw": {
               "description": "Original value when status is parse_failed."
+            },
+            "reason": {
+              "description": "Optional, only on a non-ok status. timeout = the source exceeded its deadline and was abandoned; access_denied = the OS refused at this privilege level; not_present = the hardware or component does not exist; query_failed = the source returned an error; not_supported = this Windows version or device lacks the source.",
+              "anyOf": [
+                {
+                  "const": "timeout",
+                  "type": "string"
+                },
+                {
+                  "const": "access_denied",
+                  "type": "string"
+                },
+                {
+                  "const": "not_present",
+                  "type": "string"
+                },
+                {
+                  "const": "query_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "not_supported",
+                  "type": "string"
+                }
+              ]
             }
           }
         },
@@ -1726,7 +2423,32 @@
             "source": {
               "type": "string"
             },
-            "raw": {}
+            "raw": {},
+            "reason": {
+              "description": "Optional, only on a non-ok status. timeout = the source exceeded its deadline and was abandoned; access_denied = the OS refused at this privilege level; not_present = the hardware or component does not exist; query_failed = the source returned an error; not_supported = this Windows version or device lacks the source.",
+              "anyOf": [
+                {
+                  "const": "timeout",
+                  "type": "string"
+                },
+                {
+                  "const": "access_denied",
+                  "type": "string"
+                },
+                {
+                  "const": "not_present",
+                  "type": "string"
+                },
+                {
+                  "const": "query_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "not_supported",
+                  "type": "string"
+                }
+              ]
+            }
           }
         },
         "pagefileAllocatedMB": {
@@ -1779,6 +2501,31 @@
             },
             "raw": {
               "description": "Original value when status is parse_failed."
+            },
+            "reason": {
+              "description": "Optional, only on a non-ok status. timeout = the source exceeded its deadline and was abandoned; access_denied = the OS refused at this privilege level; not_present = the hardware or component does not exist; query_failed = the source returned an error; not_supported = this Windows version or device lacks the source.",
+              "anyOf": [
+                {
+                  "const": "timeout",
+                  "type": "string"
+                },
+                {
+                  "const": "access_denied",
+                  "type": "string"
+                },
+                {
+                  "const": "not_present",
+                  "type": "string"
+                },
+                {
+                  "const": "query_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "not_supported",
+                  "type": "string"
+                }
+              ]
             }
           }
         },
@@ -1832,6 +2579,31 @@
             },
             "raw": {
               "description": "Original value when status is parse_failed."
+            },
+            "reason": {
+              "description": "Optional, only on a non-ok status. timeout = the source exceeded its deadline and was abandoned; access_denied = the OS refused at this privilege level; not_present = the hardware or component does not exist; query_failed = the source returned an error; not_supported = this Windows version or device lacks the source.",
+              "anyOf": [
+                {
+                  "const": "timeout",
+                  "type": "string"
+                },
+                {
+                  "const": "access_denied",
+                  "type": "string"
+                },
+                {
+                  "const": "not_present",
+                  "type": "string"
+                },
+                {
+                  "const": "query_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "not_supported",
+                  "type": "string"
+                }
+              ]
             }
           }
         }
@@ -2003,7 +2775,32 @@
         "source": {
           "type": "string"
         },
-        "raw": {}
+        "raw": {},
+        "reason": {
+          "description": "Optional, only on a non-ok status. timeout = the source exceeded its deadline and was abandoned; access_denied = the OS refused at this privilege level; not_present = the hardware or component does not exist; query_failed = the source returned an error; not_supported = this Windows version or device lacks the source.",
+          "anyOf": [
+            {
+              "const": "timeout",
+              "type": "string"
+            },
+            {
+              "const": "access_denied",
+              "type": "string"
+            },
+            {
+              "const": "not_present",
+              "type": "string"
+            },
+            {
+              "const": "query_failed",
+              "type": "string"
+            },
+            {
+              "const": "not_supported",
+              "type": "string"
+            }
+          ]
+        }
       }
     },
     "computeAccelerators": {
@@ -2071,7 +2868,32 @@
         "source": {
           "type": "string"
         },
-        "raw": {}
+        "raw": {},
+        "reason": {
+          "description": "Optional, only on a non-ok status. timeout = the source exceeded its deadline and was abandoned; access_denied = the OS refused at this privilege level; not_present = the hardware or component does not exist; query_failed = the source returned an error; not_supported = this Windows version or device lacks the source.",
+          "anyOf": [
+            {
+              "const": "timeout",
+              "type": "string"
+            },
+            {
+              "const": "access_denied",
+              "type": "string"
+            },
+            {
+              "const": "not_present",
+              "type": "string"
+            },
+            {
+              "const": "query_failed",
+              "type": "string"
+            },
+            {
+              "const": "not_supported",
+              "type": "string"
+            }
+          ]
+        }
       }
     },
     "tpm": {
@@ -2127,6 +2949,31 @@
             },
             "raw": {
               "description": "Original value when status is parse_failed."
+            },
+            "reason": {
+              "description": "Optional, only on a non-ok status. timeout = the source exceeded its deadline and was abandoned; access_denied = the OS refused at this privilege level; not_present = the hardware or component does not exist; query_failed = the source returned an error; not_supported = this Windows version or device lacks the source.",
+              "anyOf": [
+                {
+                  "const": "timeout",
+                  "type": "string"
+                },
+                {
+                  "const": "access_denied",
+                  "type": "string"
+                },
+                {
+                  "const": "not_present",
+                  "type": "string"
+                },
+                {
+                  "const": "query_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "not_supported",
+                  "type": "string"
+                }
+              ]
             }
           },
           "x-lh-elevated": true
@@ -2181,6 +3028,31 @@
             },
             "raw": {
               "description": "Original value when status is parse_failed."
+            },
+            "reason": {
+              "description": "Optional, only on a non-ok status. timeout = the source exceeded its deadline and was abandoned; access_denied = the OS refused at this privilege level; not_present = the hardware or component does not exist; query_failed = the source returned an error; not_supported = this Windows version or device lacks the source.",
+              "anyOf": [
+                {
+                  "const": "timeout",
+                  "type": "string"
+                },
+                {
+                  "const": "access_denied",
+                  "type": "string"
+                },
+                {
+                  "const": "not_present",
+                  "type": "string"
+                },
+                {
+                  "const": "query_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "not_supported",
+                  "type": "string"
+                }
+              ]
             }
           },
           "x-lh-elevated": true
@@ -2235,6 +3107,31 @@
             },
             "raw": {
               "description": "Original value when status is parse_failed."
+            },
+            "reason": {
+              "description": "Optional, only on a non-ok status. timeout = the source exceeded its deadline and was abandoned; access_denied = the OS refused at this privilege level; not_present = the hardware or component does not exist; query_failed = the source returned an error; not_supported = this Windows version or device lacks the source.",
+              "anyOf": [
+                {
+                  "const": "timeout",
+                  "type": "string"
+                },
+                {
+                  "const": "access_denied",
+                  "type": "string"
+                },
+                {
+                  "const": "not_present",
+                  "type": "string"
+                },
+                {
+                  "const": "query_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "not_supported",
+                  "type": "string"
+                }
+              ]
             }
           },
           "x-lh-elevated": true
@@ -2369,6 +3266,31 @@
                   },
                   "raw": {
                     "description": "Original value when status is parse_failed."
+                  },
+                  "reason": {
+                    "description": "Optional, only on a non-ok status. timeout = the source exceeded its deadline and was abandoned; access_denied = the OS refused at this privilege level; not_present = the hardware or component does not exist; query_failed = the source returned an error; not_supported = this Windows version or device lacks the source.",
+                    "anyOf": [
+                      {
+                        "const": "timeout",
+                        "type": "string"
+                      },
+                      {
+                        "const": "access_denied",
+                        "type": "string"
+                      },
+                      {
+                        "const": "not_present",
+                        "type": "string"
+                      },
+                      {
+                        "const": "query_failed",
+                        "type": "string"
+                      },
+                      {
+                        "const": "not_supported",
+                        "type": "string"
+                      }
+                    ]
                   }
                 },
                 "x-lh-elevated": true
@@ -2423,6 +3345,31 @@
                   },
                   "raw": {
                     "description": "Original value when status is parse_failed."
+                  },
+                  "reason": {
+                    "description": "Optional, only on a non-ok status. timeout = the source exceeded its deadline and was abandoned; access_denied = the OS refused at this privilege level; not_present = the hardware or component does not exist; query_failed = the source returned an error; not_supported = this Windows version or device lacks the source.",
+                    "anyOf": [
+                      {
+                        "const": "timeout",
+                        "type": "string"
+                      },
+                      {
+                        "const": "access_denied",
+                        "type": "string"
+                      },
+                      {
+                        "const": "not_present",
+                        "type": "string"
+                      },
+                      {
+                        "const": "query_failed",
+                        "type": "string"
+                      },
+                      {
+                        "const": "not_supported",
+                        "type": "string"
+                      }
+                    ]
                   }
                 },
                 "x-lh-elevated": true
@@ -2477,6 +3424,31 @@
                   },
                   "raw": {
                     "description": "Original value when status is parse_failed."
+                  },
+                  "reason": {
+                    "description": "Optional, only on a non-ok status. timeout = the source exceeded its deadline and was abandoned; access_denied = the OS refused at this privilege level; not_present = the hardware or component does not exist; query_failed = the source returned an error; not_supported = this Windows version or device lacks the source.",
+                    "anyOf": [
+                      {
+                        "const": "timeout",
+                        "type": "string"
+                      },
+                      {
+                        "const": "access_denied",
+                        "type": "string"
+                      },
+                      {
+                        "const": "not_present",
+                        "type": "string"
+                      },
+                      {
+                        "const": "query_failed",
+                        "type": "string"
+                      },
+                      {
+                        "const": "not_supported",
+                        "type": "string"
+                      }
+                    ]
                   }
                 },
                 "x-lh-elevated": true
@@ -2531,6 +3503,31 @@
                   },
                   "raw": {
                     "description": "Original value when status is parse_failed."
+                  },
+                  "reason": {
+                    "description": "Optional, only on a non-ok status. timeout = the source exceeded its deadline and was abandoned; access_denied = the OS refused at this privilege level; not_present = the hardware or component does not exist; query_failed = the source returned an error; not_supported = this Windows version or device lacks the source.",
+                    "anyOf": [
+                      {
+                        "const": "timeout",
+                        "type": "string"
+                      },
+                      {
+                        "const": "access_denied",
+                        "type": "string"
+                      },
+                      {
+                        "const": "not_present",
+                        "type": "string"
+                      },
+                      {
+                        "const": "query_failed",
+                        "type": "string"
+                      },
+                      {
+                        "const": "not_supported",
+                        "type": "string"
+                      }
+                    ]
                   }
                 },
                 "x-lh-elevated": true
@@ -2566,7 +3563,32 @@
         "source": {
           "type": "string"
         },
-        "raw": {}
+        "raw": {},
+        "reason": {
+          "description": "Optional, only on a non-ok status. timeout = the source exceeded its deadline and was abandoned; access_denied = the OS refused at this privilege level; not_present = the hardware or component does not exist; query_failed = the source returned an error; not_supported = this Windows version or device lacks the source.",
+          "anyOf": [
+            {
+              "const": "timeout",
+              "type": "string"
+            },
+            {
+              "const": "access_denied",
+              "type": "string"
+            },
+            {
+              "const": "not_present",
+              "type": "string"
+            },
+            {
+              "const": "query_failed",
+              "type": "string"
+            },
+            {
+              "const": "not_supported",
+              "type": "string"
+            }
+          ]
+        }
       }
     },
     "volumes": {
@@ -2672,7 +3694,32 @@
         "source": {
           "type": "string"
         },
-        "raw": {}
+        "raw": {},
+        "reason": {
+          "description": "Optional, only on a non-ok status. timeout = the source exceeded its deadline and was abandoned; access_denied = the OS refused at this privilege level; not_present = the hardware or component does not exist; query_failed = the source returned an error; not_supported = this Windows version or device lacks the source.",
+          "anyOf": [
+            {
+              "const": "timeout",
+              "type": "string"
+            },
+            {
+              "const": "access_denied",
+              "type": "string"
+            },
+            {
+              "const": "not_present",
+              "type": "string"
+            },
+            {
+              "const": "query_failed",
+              "type": "string"
+            },
+            {
+              "const": "not_supported",
+              "type": "string"
+            }
+          ]
+        }
       }
     },
     "battery": {
@@ -2737,6 +3784,31 @@
             },
             "raw": {
               "description": "Original value when status is parse_failed."
+            },
+            "reason": {
+              "description": "Optional, only on a non-ok status. timeout = the source exceeded its deadline and was abandoned; access_denied = the OS refused at this privilege level; not_present = the hardware or component does not exist; query_failed = the source returned an error; not_supported = this Windows version or device lacks the source.",
+              "anyOf": [
+                {
+                  "const": "timeout",
+                  "type": "string"
+                },
+                {
+                  "const": "access_denied",
+                  "type": "string"
+                },
+                {
+                  "const": "not_present",
+                  "type": "string"
+                },
+                {
+                  "const": "query_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "not_supported",
+                  "type": "string"
+                }
+              ]
             }
           }
         },
@@ -2790,6 +3862,31 @@
             },
             "raw": {
               "description": "Original value when status is parse_failed."
+            },
+            "reason": {
+              "description": "Optional, only on a non-ok status. timeout = the source exceeded its deadline and was abandoned; access_denied = the OS refused at this privilege level; not_present = the hardware or component does not exist; query_failed = the source returned an error; not_supported = this Windows version or device lacks the source.",
+              "anyOf": [
+                {
+                  "const": "timeout",
+                  "type": "string"
+                },
+                {
+                  "const": "access_denied",
+                  "type": "string"
+                },
+                {
+                  "const": "not_present",
+                  "type": "string"
+                },
+                {
+                  "const": "query_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "not_supported",
+                  "type": "string"
+                }
+              ]
             }
           }
         },
@@ -2843,6 +3940,31 @@
             },
             "raw": {
               "description": "Original value when status is parse_failed."
+            },
+            "reason": {
+              "description": "Optional, only on a non-ok status. timeout = the source exceeded its deadline and was abandoned; access_denied = the OS refused at this privilege level; not_present = the hardware or component does not exist; query_failed = the source returned an error; not_supported = this Windows version or device lacks the source.",
+              "anyOf": [
+                {
+                  "const": "timeout",
+                  "type": "string"
+                },
+                {
+                  "const": "access_denied",
+                  "type": "string"
+                },
+                {
+                  "const": "not_present",
+                  "type": "string"
+                },
+                {
+                  "const": "query_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "not_supported",
+                  "type": "string"
+                }
+              ]
             }
           }
         },
@@ -2896,6 +4018,31 @@
             },
             "raw": {
               "description": "Original value when status is parse_failed."
+            },
+            "reason": {
+              "description": "Optional, only on a non-ok status. timeout = the source exceeded its deadline and was abandoned; access_denied = the OS refused at this privilege level; not_present = the hardware or component does not exist; query_failed = the source returned an error; not_supported = this Windows version or device lacks the source.",
+              "anyOf": [
+                {
+                  "const": "timeout",
+                  "type": "string"
+                },
+                {
+                  "const": "access_denied",
+                  "type": "string"
+                },
+                {
+                  "const": "not_present",
+                  "type": "string"
+                },
+                {
+                  "const": "query_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "not_supported",
+                  "type": "string"
+                }
+              ]
             }
           }
         },
@@ -2951,6 +4098,31 @@
             },
             "raw": {
               "description": "Original value when status is parse_failed."
+            },
+            "reason": {
+              "description": "Optional, only on a non-ok status. timeout = the source exceeded its deadline and was abandoned; access_denied = the OS refused at this privilege level; not_present = the hardware or component does not exist; query_failed = the source returned an error; not_supported = this Windows version or device lacks the source.",
+              "anyOf": [
+                {
+                  "const": "timeout",
+                  "type": "string"
+                },
+                {
+                  "const": "access_denied",
+                  "type": "string"
+                },
+                {
+                  "const": "not_present",
+                  "type": "string"
+                },
+                {
+                  "const": "query_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "not_supported",
+                  "type": "string"
+                }
+              ]
             }
           }
         },
@@ -3006,6 +4178,31 @@
             },
             "raw": {
               "description": "Original value when status is parse_failed."
+            },
+            "reason": {
+              "description": "Optional, only on a non-ok status. timeout = the source exceeded its deadline and was abandoned; access_denied = the OS refused at this privilege level; not_present = the hardware or component does not exist; query_failed = the source returned an error; not_supported = this Windows version or device lacks the source.",
+              "anyOf": [
+                {
+                  "const": "timeout",
+                  "type": "string"
+                },
+                {
+                  "const": "access_denied",
+                  "type": "string"
+                },
+                {
+                  "const": "not_present",
+                  "type": "string"
+                },
+                {
+                  "const": "query_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "not_supported",
+                  "type": "string"
+                }
+              ]
             }
           }
         },
@@ -3060,6 +4257,31 @@
             },
             "raw": {
               "description": "Original value when status is parse_failed."
+            },
+            "reason": {
+              "description": "Optional, only on a non-ok status. timeout = the source exceeded its deadline and was abandoned; access_denied = the OS refused at this privilege level; not_present = the hardware or component does not exist; query_failed = the source returned an error; not_supported = this Windows version or device lacks the source.",
+              "anyOf": [
+                {
+                  "const": "timeout",
+                  "type": "string"
+                },
+                {
+                  "const": "access_denied",
+                  "type": "string"
+                },
+                {
+                  "const": "not_present",
+                  "type": "string"
+                },
+                {
+                  "const": "query_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "not_supported",
+                  "type": "string"
+                }
+              ]
             }
           }
         }
@@ -3125,6 +4347,31 @@
             },
             "raw": {
               "description": "Original value when status is parse_failed."
+            },
+            "reason": {
+              "description": "Optional, only on a non-ok status. timeout = the source exceeded its deadline and was abandoned; access_denied = the OS refused at this privilege level; not_present = the hardware or component does not exist; query_failed = the source returned an error; not_supported = this Windows version or device lacks the source.",
+              "anyOf": [
+                {
+                  "const": "timeout",
+                  "type": "string"
+                },
+                {
+                  "const": "access_denied",
+                  "type": "string"
+                },
+                {
+                  "const": "not_present",
+                  "type": "string"
+                },
+                {
+                  "const": "query_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "not_supported",
+                  "type": "string"
+                }
+              ]
             }
           }
         },
@@ -3370,7 +4617,32 @@
             "source": {
               "type": "string"
             },
-            "raw": {}
+            "raw": {},
+            "reason": {
+              "description": "Optional, only on a non-ok status. timeout = the source exceeded its deadline and was abandoned; access_denied = the OS refused at this privilege level; not_present = the hardware or component does not exist; query_failed = the source returned an error; not_supported = this Windows version or device lacks the source.",
+              "anyOf": [
+                {
+                  "const": "timeout",
+                  "type": "string"
+                },
+                {
+                  "const": "access_denied",
+                  "type": "string"
+                },
+                {
+                  "const": "not_present",
+                  "type": "string"
+                },
+                {
+                  "const": "query_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "not_supported",
+                  "type": "string"
+                }
+              ]
+            }
           }
         },
         "gpuEngineUsage": {
@@ -3432,7 +4704,32 @@
             "source": {
               "type": "string"
             },
-            "raw": {}
+            "raw": {},
+            "reason": {
+              "description": "Optional, only on a non-ok status. timeout = the source exceeded its deadline and was abandoned; access_denied = the OS refused at this privilege level; not_present = the hardware or component does not exist; query_failed = the source returned an error; not_supported = this Windows version or device lacks the source.",
+              "anyOf": [
+                {
+                  "const": "timeout",
+                  "type": "string"
+                },
+                {
+                  "const": "access_denied",
+                  "type": "string"
+                },
+                {
+                  "const": "not_present",
+                  "type": "string"
+                },
+                {
+                  "const": "query_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "not_supported",
+                  "type": "string"
+                }
+              ]
+            }
           }
         },
         "tcpConnections": {
@@ -3513,7 +4810,32 @@
             "source": {
               "type": "string"
             },
-            "raw": {}
+            "raw": {},
+            "reason": {
+              "description": "Optional, only on a non-ok status. timeout = the source exceeded its deadline and was abandoned; access_denied = the OS refused at this privilege level; not_present = the hardware or component does not exist; query_failed = the source returned an error; not_supported = this Windows version or device lacks the source.",
+              "anyOf": [
+                {
+                  "const": "timeout",
+                  "type": "string"
+                },
+                {
+                  "const": "access_denied",
+                  "type": "string"
+                },
+                {
+                  "const": "not_present",
+                  "type": "string"
+                },
+                {
+                  "const": "query_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "not_supported",
+                  "type": "string"
+                }
+              ]
+            }
           }
         }
       }
@@ -3528,6 +4850,7 @@
       "properties": {
         "startupEntries": {
           "x-lh-kind": "list",
+          "description": "CONTRACT: exactly these locations: HKLM and HKCU Software\\Microsoft\\Windows\\CurrentVersion\\Run and RunOnce, their Wow6432Node copies, and the common and per-user Startup folders. NOT a full persistence inventory: no Winlogon, IFEO, AppInit, services or scheduled tasks here (tasks and services have lists of their own).",
           "type": "object",
           "required": [
             "value",
@@ -3543,8 +4866,7 @@
                 "required": [
                   "name",
                   "command",
-                  "location",
-                  "user"
+                  "location"
                 ],
                 "properties": {
                   "name": {
@@ -3562,24 +4884,47 @@
                     ]
                   },
                   "location": {
-                    "default": null,
+                    "description": "CONTRACT: a fixed label, never a path. The per-user Startup folder path contains the user name.",
                     "anyOf": [
                       {
+                        "const": "hklm_run",
                         "type": "string"
                       },
                       {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "user": {
-                    "default": null,
-                    "anyOf": [
-                      {
+                        "const": "hklm_runonce",
                         "type": "string"
                       },
                       {
-                        "type": "null"
+                        "const": "hklm_wow64_run",
+                        "type": "string"
+                      },
+                      {
+                        "const": "hklm_wow64_runonce",
+                        "type": "string"
+                      },
+                      {
+                        "const": "hkcu_run",
+                        "type": "string"
+                      },
+                      {
+                        "const": "hkcu_runonce",
+                        "type": "string"
+                      },
+                      {
+                        "const": "hkcu_wow64_run",
+                        "type": "string"
+                      },
+                      {
+                        "const": "hkcu_wow64_runonce",
+                        "type": "string"
+                      },
+                      {
+                        "const": "startup_folder_common",
+                        "type": "string"
+                      },
+                      {
+                        "const": "startup_folder_user",
+                        "type": "string"
                       }
                     ]
                   }
@@ -3614,7 +4959,32 @@
             "source": {
               "type": "string"
             },
-            "raw": {}
+            "raw": {},
+            "reason": {
+              "description": "Optional, only on a non-ok status. timeout = the source exceeded its deadline and was abandoned; access_denied = the OS refused at this privilege level; not_present = the hardware or component does not exist; query_failed = the source returned an error; not_supported = this Windows version or device lacks the source.",
+              "anyOf": [
+                {
+                  "const": "timeout",
+                  "type": "string"
+                },
+                {
+                  "const": "access_denied",
+                  "type": "string"
+                },
+                {
+                  "const": "not_present",
+                  "type": "string"
+                },
+                {
+                  "const": "query_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "not_supported",
+                  "type": "string"
+                }
+              ]
+            }
           }
         },
         "scheduledTasks": {
@@ -3708,7 +5078,32 @@
             "source": {
               "type": "string"
             },
-            "raw": {}
+            "raw": {},
+            "reason": {
+              "description": "Optional, only on a non-ok status. timeout = the source exceeded its deadline and was abandoned; access_denied = the OS refused at this privilege level; not_present = the hardware or component does not exist; query_failed = the source returned an error; not_supported = this Windows version or device lacks the source.",
+              "anyOf": [
+                {
+                  "const": "timeout",
+                  "type": "string"
+                },
+                {
+                  "const": "access_denied",
+                  "type": "string"
+                },
+                {
+                  "const": "not_present",
+                  "type": "string"
+                },
+                {
+                  "const": "query_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "not_supported",
+                  "type": "string"
+                }
+              ]
+            }
           }
         },
         "services": {
@@ -3811,7 +5206,32 @@
             "source": {
               "type": "string"
             },
-            "raw": {}
+            "raw": {},
+            "reason": {
+              "description": "Optional, only on a non-ok status. timeout = the source exceeded its deadline and was abandoned; access_denied = the OS refused at this privilege level; not_present = the hardware or component does not exist; query_failed = the source returned an error; not_supported = this Windows version or device lacks the source.",
+              "anyOf": [
+                {
+                  "const": "timeout",
+                  "type": "string"
+                },
+                {
+                  "const": "access_denied",
+                  "type": "string"
+                },
+                {
+                  "const": "not_present",
+                  "type": "string"
+                },
+                {
+                  "const": "query_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "not_supported",
+                  "type": "string"
+                }
+              ]
+            }
           }
         }
       }
@@ -3873,6 +5293,31 @@
             },
             "raw": {
               "description": "Original value when status is parse_failed."
+            },
+            "reason": {
+              "description": "Optional, only on a non-ok status. timeout = the source exceeded its deadline and was abandoned; access_denied = the OS refused at this privilege level; not_present = the hardware or component does not exist; query_failed = the source returned an error; not_supported = this Windows version or device lacks the source.",
+              "anyOf": [
+                {
+                  "const": "timeout",
+                  "type": "string"
+                },
+                {
+                  "const": "access_denied",
+                  "type": "string"
+                },
+                {
+                  "const": "not_present",
+                  "type": "string"
+                },
+                {
+                  "const": "query_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "not_supported",
+                  "type": "string"
+                }
+              ]
             }
           }
         },
@@ -3926,11 +5371,36 @@
             },
             "raw": {
               "description": "Original value when status is parse_failed."
+            },
+            "reason": {
+              "description": "Optional, only on a non-ok status. timeout = the source exceeded its deadline and was abandoned; access_denied = the OS refused at this privilege level; not_present = the hardware or component does not exist; query_failed = the source returned an error; not_supported = this Windows version or device lacks the source.",
+              "anyOf": [
+                {
+                  "const": "timeout",
+                  "type": "string"
+                },
+                {
+                  "const": "access_denied",
+                  "type": "string"
+                },
+                {
+                  "const": "not_present",
+                  "type": "string"
+                },
+                {
+                  "const": "query_failed",
+                  "type": "string"
+                },
+                {
+                  "const": "not_supported",
+                  "type": "string"
+                }
+              ]
             }
           }
         }
       }
     }
   },
-  "x-lh-schema-version": 1
+  "x-lh-schema-version": 2
 }

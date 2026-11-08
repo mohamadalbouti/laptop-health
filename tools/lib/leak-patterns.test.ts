@@ -4,6 +4,15 @@ import { findKeyLeaks, findTextLeaks } from './leak-patterns.ts';
 const kinds = (text: string) => findTextLeaks(text).map((l) => l.kind);
 
 describe('findTextLeaks', () => {
+  // ADR 0011: startupEntries.location is a label because this path
+  // carries the user name. If a collector ever sent the path, the
+  // fixture guard must still catch it.
+  it('flags a raw per-user Startup folder path, e.g. in startupEntries.location', () => {
+    const entry = { name: 'x', command: null, location: String.raw`C:\Users\alice\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Startup` };
+    expect(kinds(JSON.stringify({ autostart: { startupEntries: { value: [entry] } } }))).toContain('user-path');
+    expect(kinds(entry.location)).toContain('user-path');
+  });
+
   it('flags a personal user directory, raw and JSON-escaped', () => {
     expect(kinds('C:\\Users\\alice\\AppData')).toContain('user-path');
     expect(kinds('"C:\\\\Users\\\\alice\\\\AppData"')).toContain('user-path');

@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "collectedAt": "2026-06-01T12:00:00Z",
   "collector": {
     "name": "synthetic",
@@ -10,11 +10,13 @@
       "value": [
         {
           "stage": "hardware",
-          "ms": 900
+          "ms": 900,
+          "status": "ok"
         },
         {
           "stage": "sample",
-          "ms": 3000
+          "ms": 3000,
+          "status": "ok"
         }
       ],
       "status": "ok",
@@ -431,8 +433,7 @@
         {
           "name": "SecurityHealth",
           "command": "%windir%\\system32\\SecurityHealthSystray.exe",
-          "location": "HKLM Run",
-          "user": null
+          "location": "hklm_run"
         }
       ],
       "status": "ok",

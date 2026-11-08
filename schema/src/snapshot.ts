@@ -27,7 +27,9 @@
 import { Type, type Static } from '@sinclair/typebox';
 import { Field, List, ListField, Maybe } from './field.ts';
 
-export const SCHEMA_VERSION = 1;
+// v2 (ADR 0011): Field.reason, stageTimings[].status, startupEntries.user
+// removed and startupEntries.location a fixed set of labels.
+export const SCHEMA_VERSION = 2;
 
 /** Marker for fields that need the elevated helper (ADR 0002). */
 export const LH_ELEVATED = 'x-lh-elevated';
@@ -86,8 +88,17 @@ export const CollectorInfo = Type.Object({
   /** True if the process that collected this snapshot ran elevated. */
   elevated: Bool,
   stageTimings: ListField(
-    Type.Object({ stage: Str, ms: NonNeg }),
-    'Duration of each collection stage in milliseconds, in the order the stages ran.',
+    Type.Object({
+      stage: Str,
+      ms: NonNeg,
+      // Why: SPEC-WINDOWS-V1 §6 shows how each stage ended, so a slow or
+      // broken WMI repository is visible as such, not as a list of blanks.
+      status: Type.Union([Type.Literal('ok'), Type.Literal('partial'), Type.Literal('timeout'), Type.Literal('failed')], {
+        description:
+          'ok = every source answered; partial = some sources failed or timed out; timeout = the stage deadline expired and its fields are unavailable/timeout; failed = the stage could not run.',
+      }),
+    }),
+    'Duration and outcome of each collection stage, in the order the stages ran.',
   ),
 });
 
@@ -326,9 +337,36 @@ export const Sample = Type.Object({
   ),
 });
 
+export const STARTUP_LOCATIONS = [
+  'hklm_run',
+  'hklm_runonce',
+  'hklm_wow64_run',
+  'hklm_wow64_runonce',
+  'hkcu_run',
+  'hkcu_runonce',
+  'hkcu_wow64_run',
+  'hkcu_wow64_runonce',
+  'startup_folder_common',
+  'startup_folder_user',
+] as const;
+export const StartupLocation = Type.Union(
+  STARTUP_LOCATIONS.map((l) => Type.Literal(l)),
+  { description: 'CONTRACT: a fixed label, never a path. The per-user Startup folder path contains the user name.' },
+);
+
 export const Autostart = Type.Object({
+  // Why a fixed label and not a path: the per-user Startup folder path
+  // contains the user name, which would break the privacy promise through
+  // a field nobody thinks of as personal. A user field was removed in v2:
+  // HKLM vs HKCU in the label already says whose entry it is.
   startupEntries: ListField(
-    Type.Object({ name: Str, command: Maybe(Str), location: Maybe(Str), user: Maybe(Str) }),
+    Type.Object({
+      name: Str,
+      /** Raw command line or shortcut target + arguments; may contain user paths (redacted on export). */
+      command: Maybe(Str),
+      location: StartupLocation,
+    }),
+    'CONTRACT: exactly these locations: HKLM and HKCU Software\\Microsoft\\Windows\\CurrentVersion\\Run and RunOnce, their Wow6432Node copies, and the common and per-user Startup folders. NOT a full persistence inventory: no Winlogon, IFEO, AppInit, services or scheduled tasks here (tasks and services have lists of their own).',
   ),
   // Why: the task path is chosen by whoever created the task. v3 skipped
   // \Microsoft\ and so hid any miner that registered itself there.

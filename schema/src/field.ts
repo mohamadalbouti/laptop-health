@@ -20,6 +20,20 @@ export const FieldStatus = Type.Union(
 );
 export type FieldStatus = Static<typeof FieldStatus>;
 
+// Why a non-ok value is missing, when the collector knows (schema v2,
+// ADR 0011). Optional: status alone stays the contract; reason only
+// sharpens what Diagnostics shows. A fixed set, never free text: the
+// collector must not put system strings here.
+export const FIELD_REASONS = ['timeout', 'access_denied', 'not_present', 'query_failed', 'not_supported'] as const;
+export const FieldReason = Type.Union(
+  FIELD_REASONS.map((s) => Type.Literal(s)),
+  {
+    description:
+      'Optional, only on a non-ok status. timeout = the source exceeded its deadline and was abandoned; access_denied = the OS refused at this privilege level; not_present = the hardware or component does not exist; query_failed = the source returned an error; not_supported = this Windows version or device lacks the source.',
+  },
+);
+export type FieldReason = Static<typeof FieldReason>;
+
 /** Marker stored on the schema so the normalizer can recognise wrappers. */
 export const LH_KIND = 'x-lh-kind';
 
@@ -31,6 +45,7 @@ export const Field = <T extends TSchema>(value: T, description?: string) =>
       status: FieldStatus,
       source: Type.String({ description: 'Where the value came from, e.g. "wmi:Win32_Processor.Name".' }),
       raw: Type.Optional(Type.Unknown({ description: 'Original value when status is parse_failed.' })),
+      reason: Type.Optional(FieldReason),
     },
     { [LH_KIND]: 'field', ...(description ? { description } : {}) },
   );
@@ -43,6 +58,7 @@ export const ListField = <T extends TSchema>(item: T, description?: string) =>
       status: FieldStatus,
       source: Type.String(),
       raw: Type.Optional(Type.Unknown()),
+      reason: Type.Optional(FieldReason),
     },
     { [LH_KIND]: 'list', ...(description ? { description } : {}) },
   );
@@ -53,5 +69,5 @@ export const List = <T extends TSchema>(item: T) => Type.Array(item, { default: 
 /** Nullable primitive inside a list item. */
 export const Maybe = <T extends TSchema>(t: T) => Type.Union([t, Type.Null()], { default: null });
 
-export type FieldOf<T> = { value: T | null; status: FieldStatus; source: string; raw?: unknown };
-export type ListOf<T> = { value: T[]; status: FieldStatus; source: string; raw?: unknown };
+export type FieldOf<T> = { value: T | null; status: FieldStatus; source: string; raw?: unknown; reason?: FieldReason };
+export type ListOf<T> = { value: T[]; status: FieldStatus; source: string; raw?: unknown; reason?: FieldReason };

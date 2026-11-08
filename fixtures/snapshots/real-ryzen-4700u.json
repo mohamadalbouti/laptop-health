@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "collectedAt": "2026-01-01T00:00:00Z",
   "collector": {
     "name": "v3-report-import",

@@ -27,7 +27,7 @@ describe('redactDeep and export', () => {
 
   it('export is redacted by default; full needs the explicit mode and carries warnings', () => {
     const s = fixture('synth-miner');
-    s.autostart.startupEntries.value.push({ name: 'x', command: 'C:\\Users\\samer\\x.exe', location: 'HKCU', user: 'PC\\samer' });
+    s.autostart.startupEntries.value.push({ name: 'x', command: 'C:\\Users\\samer\\x.exe', location: 'hkcu_run' });
     const red = exportSnapshot(s);
     expect(red.mode).toBe('redacted');
     expect(red.warnings).toEqual([]);

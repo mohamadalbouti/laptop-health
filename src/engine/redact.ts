@@ -2,8 +2,9 @@
 // report and exports (SPEC-SECURITY §8, ADR 0010). Redacted is the default;
 // the full version needs mode 'full' and comes with a warning list.
 //
-// Removed: the user name in any path, IPv4 and IPv6 addresses, the `user`
-// of startup entries (it can be DEVICE\name), and the value of any key
+// Removed: the user name in any path, IPv4 and IPv6 addresses, any `user`
+// key (schema v1 startup entries carried DEVICE\name; v2 dropped the
+// field, ADR 0011), and the value of any key
 // that looks like a device name or a serial number. The schema collects
 // none of the last two; this is defense in depth.
 // Pure, never throws.

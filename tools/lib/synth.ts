@@ -100,8 +100,8 @@ export function hardware(spec: HardwareSpec): Snapshot {
       platform: 'windows',
       elevated: e !== undefined,
       stageTimings: list([
-        { stage: 'hardware', ms: 900 },
-        { stage: 'sample', ms: 3000 },
+        { stage: 'hardware', ms: 900, status: 'ok' },
+        { stage: 'sample', ms: 3000, status: 'ok' },
       ]),
     },
     system: {
@@ -168,7 +168,7 @@ export function hardware(spec: HardwareSpec): Snapshot {
       tcpConnections: list([]),
     },
     autostart: {
-      startupEntries: list([{ name: 'SecurityHealth', command: '%windir%\\system32\\SecurityHealthSystray.exe', location: 'HKLM Run', user: null }]),
+      startupEntries: list([{ name: 'SecurityHealth', command: '%windir%\\system32\\SecurityHealthSystray.exe', location: 'hklm_run' }]),
       scheduledTasks: list([]),
       services: list([]),
     },
@@ -413,8 +413,8 @@ export const injection = (): Snapshot => {
     proc({ pid: 7003, name: long, path: `C:\\${long}`, description: long }),
   );
   s.autostart.startupEntries.value.push(
-    { name: script, command: `cmd /c ${img}`, location: 'HKCU Run', user: null },
-    { name: spoof, command: long, location: 'HKCU Run', user: null },
+    { name: script, command: `cmd /c ${img}`, location: 'hkcu_run' },
+    { name: spoof, command: long, location: 'hkcu_run' },
   );
   s.autostart.services.value.push({ name: img, displayName: `${CH.RLO}${script}`, startMode: 'Auto', state: 'Running', pathName: long });
   s.cpu.name = ok(`${script} ${CH.RLO}U0631-i7`);
