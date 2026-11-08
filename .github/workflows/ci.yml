@@ -51,12 +51,15 @@ jobs:
       - name: npm audit (fail on high)
         run: npm audit --audit-level=high
 
-      # ---- Rust / Tauri (skipped until src-tauri exists) ----
+      # ---- Rust (when src-tauri exists) / Tauri (when tauri.conf.json exists) ----
       - name: Detect Rust workspace
         id: rust
         shell: bash
         run: |
           if [ -f src-tauri/Cargo.toml ]; then echo "present=true" >> "$GITHUB_OUTPUT"; else echo "present=false" >> "$GITHUB_OUTPUT"; fi
+          # The Tauri app crate arrives in phase 3 (ADR 0011); until then the
+          # workspace holds only the collector, and there is nothing to bundle.
+          if [ -f src-tauri/tauri.conf.json ]; then echo "tauri=true" >> "$GITHUB_OUTPUT"; else echo "tauri=false" >> "$GITHUB_OUTPUT"; fi
 
       - name: Cache cargo registry and target
         if: steps.rust.outputs.present == 'true'
@@ -92,5 +95,5 @@ jobs:
           cargo audit
 
       - name: Tauri build
-        if: steps.rust.outputs.present == 'true'
+        if: steps.rust.outputs.tauri == 'true'
         run: npm run tauri -- build

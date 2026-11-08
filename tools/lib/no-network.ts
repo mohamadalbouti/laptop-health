@@ -1,0 +1,88 @@
+// The rules behind `npm run check:no-network` (SPEC-SECURITY §9, ADR 0011 §7).
+// Kept apart from the script so the rules themselves are tested.
+//
+// What is forbidden is what can open a connection, named precisely:
+// socket types, HTTP clients, async runtimes' net modules, and the Windows
+// network APIs the `windows` crate exposes without any extra crate.
+// Address value types (Ipv4Addr, Ipv6Addr, IpAddr, SocketAddr) are allowed
+// from any module, core::net or std::net: they are inert and open nothing.
+// The collector formats TCP-table addresses with them (RFC 5952).
+//
+// The stronger guarantee is the dependency tree: scanCargoLock fails if an
+// HTTP client, TLS stack or socket library is anywhere in Cargo.lock,
+// directly or transitively. Without one of those, HTTP is not possible.
+
+export const FORBIDDEN_SOURCE: ReadonlyArray<readonly [RegExp, string]> = [
+  // Sockets, by name (Rust std/core and common crates).
+  [/\b(?:TcpStream|TcpListener|UdpSocket|ToSocketAddrs)\b/, 'socket type'],
+  [/\btokio::net\b|\basync_std::net\b|\bsocket2\b|\bmio::net\b/, 'async/socket crate net module'],
+  // HTTP and other clients.
+  [/\breqwest\b/, 'reqwest'],
+  [/\bhyper\b/, 'hyper'],
+  [/\bureq\b/, 'ureq'],
+  [/\b(?:isahc|surf|curl|attohttpc)\b/, 'HTTP client crate'],
+  [/\bhttp::Client\b/, 'http::Client'],
+  // Windows network APIs reachable through the windows crate.
+  [/\bWSAStartup\b|\bWSASocket[AW]?\b|\bWinHttp\w*|\bInternet(?:Open|Connect|ReadFile)\w*|\bURLDownloadTo\w*/, 'Windows network API'],
+  [/\bWin32_Networking_(?:WinHttp|WinInet|HttpServer|WebSocket)\b/, 'windows crate network feature'],
+  // Web/Node.
+  [/\bfetch\s*\(/, 'fetch('],
+  [/\bXMLHttpRequest\b/, 'XMLHttpRequest'],
+  [/\bWebSocket\b/, 'WebSocket'],
+  [/\bEventSource\b/, 'EventSource'],
+  [/\bnavigator\.sendBeacon\b/, 'sendBeacon'],
+  [/\bnode:(http|https|net|dgram|tls)\b|require\(['"](http|https|net|dgram|tls)['"]\)/, 'Node network module'],
+  [/\b(?:https?|wss?|ftp):\/\/[^\s'"`)]+/i, 'URL'],
+];
+
+/** Problems in one source file, as "path:line: label — text". */
+export function scanSource(path: string, text: string): string[] {
+  const problems: string[] = [];
+  text.split(/\r?\n/).forEach((line, i) => {
+    for (const [re, label] of FORBIDDEN_SOURCE) {
+      if (re.test(line)) problems.push(`${path}:${i + 1}: ${label} — ${line.trim().slice(0, 120)}`);
+    }
+  });
+  return problems;
+}
+
+/**
+ * Packages that must not be in the Rust dependency tree at all. Matched on
+ * the exact `name = "..."` of each [[package]] in Cargo.lock.
+ */
+export const FORBIDDEN_PACKAGES: ReadonlySet<string> = new Set([
+  'reqwest',
+  'hyper',
+  'hyper-util',
+  'hyper-tls',
+  'hyper-rustls',
+  'h2',
+  'h3',
+  'ureq',
+  'curl',
+  'curl-sys',
+  'isahc',
+  'attohttpc',
+  'surf',
+  'socket2',
+  'tokio-tungstenite',
+  'tungstenite',
+  'native-tls',
+  'rustls',
+  'openssl',
+  'openssl-sys',
+  'quinn',
+]);
+
+/** Problems in a Cargo.lock: every forbidden package, by name. */
+export function scanCargoLock(path: string, text: string): string[] {
+  const problems: string[] = [];
+  text.split(/\r?\n/).forEach((line, i) => {
+    const m = /^name\s*=\s*"([^"]+)"\s*$/.exec(line.trim());
+    const name = m?.[1];
+    if (name !== undefined && FORBIDDEN_PACKAGES.has(name)) {
+      problems.push(`${path}:${i + 1}: network package in the dependency tree — ${name}`);
+    }
+  });
+  return problems;
+}
