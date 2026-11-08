@@ -19,6 +19,12 @@ describe('findTextLeaks', () => {
     expect(kinds('D:/Users/bob/x')).toContain('user-path');
   });
 
+  it('flags an account SID in a task name, accepts the redacted form and well-known SIDs', () => {
+    expect(kinds(String.raw`OneDrive Reporting Task-S-1-5-21-1111111111-2222222222-3333333333-1002`)).toContain('sid');
+    expect(kinds('Task-S-1-5-21-REDACTED-1002')).not.toContain('sid');
+    expect(kinds('S-1-5-18 S-1-5-32-544')).not.toContain('sid');
+  });
+
   it('accepts the USER placeholder', () => {
     expect(kinds('C:\\Users\\USER\\AppData')).not.toContain('user-path');
     expect(kinds('"C:\\\\Users\\\\USER\\\\AppData"')).not.toContain('user-path');

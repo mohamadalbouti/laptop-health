@@ -67,6 +67,9 @@ describe('scrubString', () => {
   it('replaces IPv4 and named identities', () => {
     expect(scrubString('10.1.2.3 on HOSTX1', ['HOSTX1'])).toBe('REDACTED_IP on DEVICE');
   });
+  it('replaces the machine part of an account SID', () => {
+    expect(scrubString('Task-S-1-5-21-1111111111-2222222222-3333333333-1002')).toBe('Task-S-1-5-21-REDACTED-1002');
+  });
 });
 
 describe('sanitizeV3Report', () => {

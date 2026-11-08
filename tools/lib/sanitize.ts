@@ -8,7 +8,7 @@
 // Any remaining leak throws: a fixture is never written with one.
 
 import type { Snapshot } from '../../schema/src/snapshot.ts';
-import { REDACTED_IP, USER_DIR_SOURCE } from '../../src/engine/redact.ts';
+import { ACCOUNT_SID_SOURCE, REDACTED_IP, SID_PLACEHOLDER, USER_DIR_SOURCE } from '../../src/engine/redact.ts';
 import { replaceIps } from '../../src/engine/ip-address.ts';
 import { DEVICE_PLACEHOLDER, USER_PLACEHOLDER, findKeyLeaks, findTextLeaks } from './leak-patterns.ts';
 import { toFixtureJson } from './fixture-json.ts';
@@ -36,14 +36,15 @@ export function extractV3Payload(html: string): Record<string, unknown> {
 
 // Same patterns as the product's export redaction (ADR 0010).
 const USER_DIR = new RegExp(USER_DIR_SOURCE, 'gi');
+const ACCOUNT_SID = new RegExp(ACCOUNT_SID_SOURCE, 'gi');
 
-/** Scrub one string: personal user directory and IP addresses. */
+/** Scrub one string: personal user directory, account SID and IP addresses. */
 export function scrubString(s: string, identities: readonly string[] = []): string {
   let out = s.replace(USER_DIR, (_m, prefix: string, name: string) =>
     /^(Public|Default|All Users)$/i.test(name) ? `${prefix}${name}` : `${prefix}${USER_PLACEHOLDER}`,
   );
   // Not an address at all, so the leak guard has nothing to allow.
-  out = replaceIps(out, () => REDACTED_IP);
+  out = replaceIps(out.replace(ACCOUNT_SID, SID_PLACEHOLDER), () => REDACTED_IP);
   for (const id of identities) {
     if (id.length >= 3) out = out.split(id).join(DEVICE_PLACEHOLDER);
   }

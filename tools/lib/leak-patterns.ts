@@ -4,6 +4,7 @@
 
 import { hostname, userInfo } from 'node:os';
 import { findIps } from '../../src/engine/ip-address.ts';
+import { ACCOUNT_SID_SOURCE } from '../../src/engine/redact.ts';
 
 export const USER_PLACEHOLDER = 'USER';
 export const DEVICE_PLACEHOLDER = 'DEVICE';
@@ -31,7 +32,7 @@ const SERIAL_KEYS = /serial/i;
 const ALLOWED_SERIAL_VALUES = new Set(['', 'REDACTED']);
 
 export interface Leak {
-  kind: 'user-path' | 'ipv4' | 'ipv6' | 'device-name' | 'serial' | 'local-identity';
+  kind: 'user-path' | 'ipv4' | 'ipv6' | 'sid' | 'device-name' | 'serial' | 'local-identity';
   detail: string;
 }
 
@@ -39,6 +40,8 @@ export interface Leak {
 export function findTextLeaks(text: string): Leak[] {
   const leaks: Leak[] = [];
   for (const m of text.matchAll(USER_PATH)) leaks.push({ kind: 'user-path', detail: m[0] });
+  // Account SIDs (machine/domain part); the redacted form has no digits there.
+  for (const m of text.matchAll(new RegExp(ACCOUNT_SID_SOURCE, 'gi'))) leaks.push({ kind: 'sid', detail: m[0] });
   for (const ip of findIps(text)) {
     const allowed = ip.kind === 'ipv4' ? DOCUMENTATION_IPV4.test(ip.value) : DOCUMENTATION_IPV6.test(ip.value);
     if (!allowed) leaks.push({ kind: ip.kind, detail: ip.value });
