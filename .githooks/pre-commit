@@ -1,4 +1,7 @@
 #!/bin/sh
-# Local gate (CLAUDE.md): fast checks only, target < 20 s.
-# The Tauri/Rust build runs in CI, never here.
-exec npm run --silent check
+# Local gate: type check and tests only, target < 15 s cold.
+# Everything else (ESLint and its security-rule test, schema drift, i18n,
+# cpudb, no-network, source chars, npm audit, the Rust build) runs in CI on
+# every push: .github/workflows/ci.yml runs the full `npm run check`.
+# The fixture privacy scan stays local as a test (tools/lib/fixture-scan.test.ts).
+exec npm run --silent gate
