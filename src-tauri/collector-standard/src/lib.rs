@@ -15,6 +15,7 @@ pub mod collect;
 pub mod model;
 pub mod parse;
 pub mod stage;
+pub mod targets;
 
 #[cfg(test)]
 mod schema_tests;
