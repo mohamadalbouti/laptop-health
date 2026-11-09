@@ -35,7 +35,7 @@ fn quick() -> Config {
     }
 }
 
-const ALL_STAGES: [&str; 18] = [
+const ALL_STAGES: [&str; 19] = [
     "wmi.os",
     "wmi.bios",
     "wmi.cpu",
@@ -53,6 +53,7 @@ const ALL_STAGES: [&str; 18] = [
     "startup",
     "sample",
     "file_info",
+    "access",
     "signatures",
 ];
 

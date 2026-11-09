@@ -11,6 +11,7 @@
 //!
 //! Each file's header names the Win32 APIs it calls.
 
+pub mod access;
 pub mod com;
 pub mod dll;
 pub mod dxgi;

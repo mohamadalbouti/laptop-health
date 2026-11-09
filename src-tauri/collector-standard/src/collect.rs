@@ -7,7 +7,8 @@
 //! A. hardware, autostart and battery stages, all in parallel;
 //! B. the process sample (after A, so the collector's own WMI work does not
 //!    land inside the sample window);
-//! C. file version info and signatures for the paths seen in B.
+//! C. kernel access facts and file version info for the paths seen in B,
+//!    then signatures (the system-folder skip depends on the access facts).
 //!
 //! The collector never judges. Merging the GPU lists below joins three
 //! sources describing the same adapters by their exact name; it classifies
@@ -256,10 +257,13 @@ pub trait Sources: Send + Sync + 'static {
         d: &Deadline,
         paths: Vec<String>,
     ) -> (BTreeMap<String, FileInfo>, StageStatus);
+    /// Kernel access facts per path (ADR 0012 §1).
+    fn access(&self, d: &Deadline, paths: Vec<String>) -> (BTreeMap<String, Access>, StageStatus);
     fn signatures(
         &self,
         d: &Deadline,
         paths: Vec<String>,
+        access: BTreeMap<String, Access>,
     ) -> (BTreeMap<String, FileSignature>, StageStatus);
 }
 
@@ -412,12 +416,15 @@ pub fn collect(src: Arc<dyn Sources>, cfg: &Config) -> Snapshot {
         .collect();
     let (s1, p1) = (Arc::clone(&src), paths.clone());
     let info = stage::spawn("file_info", cfg.files, move |d| s1.file_info(d, p1));
-    let (s2, p2) = (Arc::clone(&src), paths);
-    let sigs = stage::spawn("signatures", cfg.files, move |d| s2.signatures(d, p2));
+    let (s2, p2) = (Arc::clone(&src), paths.clone());
+    let access = stage::spawn("access", cfg.files, move |d| s2.access(d, p2));
+    let access = take(access.join(), |_| BTreeMap::new(), &mut timings);
+    let (s3, p3, a3) = (Arc::clone(&src), paths, access.clone());
+    let sigs = stage::spawn("signatures", cfg.files, move |d| s3.signatures(d, p3, a3));
     let info = take(info.join(), |_| BTreeMap::new(), &mut timings);
     let sigs = take(sigs.join(), |_| BTreeMap::new(), &mut timings);
     for p in &mut sample.processes.value {
-        attach_file_facts(p, &info, &sigs);
+        attach_file_facts(p, &info, &access, &sigs);
     }
 
     let collected_at = sample.collected_at.clone().unwrap_or_else(now_iso);
@@ -503,13 +510,22 @@ pub fn collect(src: Arc<dyn Sources>, cfg: &Config) -> Snapshot {
 fn attach_file_facts(
     p: &mut Process,
     info: &BTreeMap<String, FileInfo>,
+    access: &BTreeMap<String, Access>,
     sigs: &BTreeMap<String, FileSignature>,
 ) {
     let Some(path) = p.path.as_ref().filter(|_| p.path_status == PathStatus::Ok) else {
         p.signature.check = SignatureCheck::NoPath;
         p.signature.trust_result = None;
+        p.access = Some(Access::not_probed(AccessCheck::NoPath));
         return;
     };
+    // A path the access stage never reached is an error, not "no rights".
+    p.access = Some(
+        access
+            .get(path)
+            .cloned()
+            .unwrap_or(Access::not_probed(AccessCheck::Error)),
+    );
     if let Some(fi) = info.get(path) {
         p.company = fi.company.clone();
         p.description = fi.description.clone();
@@ -936,10 +952,32 @@ pub(crate) mod fake {
                 .collect();
             (m, StageStatus::Ok)
         }
+        fn access(
+            &self,
+            _: &Deadline,
+            paths: Vec<String>,
+        ) -> (BTreeMap<String, Access>, StageStatus) {
+            self.act("access");
+            let m = paths
+                .into_iter()
+                .map(|p| {
+                    (
+                        p,
+                        Access {
+                            check: AccessCheck::Checked,
+                            folder: Some(vec![FolderRight::DeleteChild, FolderRight::WriteOwner]),
+                            file: Some(vec![FileRight::WriteDac, FileRight::WriteOwner]),
+                        },
+                    )
+                })
+                .collect();
+            (m, StageStatus::Ok)
+        }
         fn signatures(
             &self,
             _: &Deadline,
             paths: Vec<String>,
+            _: BTreeMap<String, Access>,
         ) -> (BTreeMap<String, FileSignature>, StageStatus) {
             self.act("signatures");
             let m = paths

@@ -304,48 +304,87 @@ pub fn file_info(d: &Deadline, paths: Vec<String>) -> (BTreeMap<String, FileInfo
     (out, StageStatus::Ok)
 }
 
-/// Max files whose signature is checked per scan (as v3).
+/// Kernel access facts per image path (ADR 0012 §1). Elevated, the answer
+/// would describe the admin token, not the signed-in user: not_supported.
+/// `ffi::access::probe` refuses remote paths itself (ADR 0012 §0).
+pub fn access(
+    d: &Deadline,
+    paths: Vec<String>,
+    elevated: bool,
+) -> (BTreeMap<String, Access>, StageStatus) {
+    let mut out = BTreeMap::new();
+    for p in paths {
+        if d.expired() {
+            // Paths not reached stay absent: collect.rs reports "error".
+            return (out, StageStatus::Partial);
+        }
+        let a = if elevated {
+            Access::not_probed(AccessCheck::NotSupported)
+        } else {
+            ffi::access::probe(&p)
+        };
+        out.insert(p, a);
+    }
+    (out, StageStatus::Ok)
+}
+
+/// Max process images whose signature is checked per scan (as v3).
 pub const SIGNATURE_BUDGET: usize = 90;
 const SIGNATURE_THREADS: usize = 4;
 
+/// The kernel granted no right at all on the file or its folder.
+pub fn no_rights(a: Option<&Access>) -> bool {
+    a.is_some_and(|a| {
+        a.check == AccessCheck::Checked
+            && a.folder.as_ref().is_some_and(Vec::is_empty)
+            && a.file.as_ref().is_some_and(Vec::is_empty)
+    })
+}
+
 /// Decide, per path, whether it is checked, skipped as remote, skipped as a
 /// system file, or skipped for budget. Pure (`is_local` is injected), so
-/// the policy is tested apart from the API. Remote comes first: such a path
-/// is never opened, whatever else is true of it (ADR 0012 §0).
+/// the policy is tested apart from the API.
+///
+/// - Remote first: such a path is never opened, whatever else is true of
+///   it (ADR 0012 §0).
+/// - Under %SystemRoot%, skipped only when the kernel granted no right on
+///   the file and its folder (ADR 0012 §1). `C:\Windows\Tasks` and
+///   `Tracing` are writable by standard users: a file dropped there is
+///   checked like any other.
+/// - The budget goes to files outside %SystemRoot% first, then to system
+///   files whose folder is writable or unknown (elevated scan, failed
+///   probe), so an elevated scan does not spend it all on System32.
 pub fn signature_plan(
     paths: &[String],
     windows_dir: Option<&str>,
+    access: &BTreeMap<String, Access>,
+    budget: usize,
     is_local: impl Fn(&str) -> bool,
 ) -> (Vec<String>, BTreeMap<String, FileSignature>) {
-    let mut to_check = Vec::new();
     let mut decided = BTreeMap::new();
+    let mut outside = Vec::new();
+    let mut system = Vec::new();
     for p in paths {
+        let in_system = windows_dir.is_some_and(|w| is_under(p, w));
         if !is_local(p) {
+            decided.insert(p.clone(), FileSignature::new(SignatureCheck::SkippedRemote));
+        } else if in_system && no_rights(access.get(p)) {
             decided.insert(
                 p.clone(),
-                FileSignature {
-                    check: SignatureCheck::SkippedRemote,
-                    trust_result: None,
-                },
+                FileSignature::new(SignatureCheck::SkippedSystemDir),
             );
-        } else if windows_dir.is_some_and(|w| is_under(p, w)) {
-            decided.insert(
-                p.clone(),
-                FileSignature {
-                    check: SignatureCheck::SkippedSystemDir,
-                    trust_result: None,
-                },
-            );
-        } else if to_check.len() < SIGNATURE_BUDGET {
-            to_check.push(p.clone());
+        } else if in_system {
+            system.push(p.clone());
         } else {
-            decided.insert(
-                p.clone(),
-                FileSignature {
-                    check: SignatureCheck::SkippedBudget,
-                    trust_result: None,
-                },
-            );
+            outside.push(p.clone());
+        }
+    }
+    let mut to_check = Vec::new();
+    for p in outside.into_iter().chain(system) {
+        if to_check.len() < budget {
+            to_check.push(p);
+        } else {
+            decided.insert(p, FileSignature::new(SignatureCheck::SkippedBudget));
         }
     }
     (to_check, decided)
@@ -354,9 +393,27 @@ pub fn signature_plan(
 pub fn signatures(
     d: &Deadline,
     paths: Vec<String>,
+    access: &BTreeMap<String, Access>,
     windows_dir: Option<&str>,
 ) -> (BTreeMap<String, FileSignature>, StageStatus) {
-    let (to_check, decided) = signature_plan(&paths, windows_dir, ffi::sys::is_local_file_path);
+    let (to_check, decided) = signature_plan(
+        &paths,
+        windows_dir,
+        access,
+        SIGNATURE_BUDGET,
+        ffi::sys::is_local_file_path,
+    );
+    check_all(d, to_check, decided)
+}
+
+/// WinVerifyTrust for each queued path, on a few threads, under the
+/// deadline. Paths not reached stay absent: the caller reports them as
+/// "error", never as clear.
+pub fn check_all(
+    d: &Deadline,
+    to_check: Vec<String>,
+    decided: BTreeMap<String, FileSignature>,
+) -> (BTreeMap<String, FileSignature>, StageStatus) {
     let queue = Mutex::new(VecDeque::from(to_check));
     let results = Mutex::new(decided);
     std::thread::scope(|s| {
@@ -375,10 +432,7 @@ pub fn signatures(
                             check: SignatureCheck::Checked,
                             trust_result: Some(i64::from(hr)),
                         },
-                        Err(_) => FileSignature {
-                            check: SignatureCheck::Error,
-                            trust_result: None,
-                        },
+                        Err(_) => FileSignature::new(SignatureCheck::Error),
                     };
                     if let Ok(mut r) = results.lock() {
                         r.insert(path, sig);
@@ -389,14 +443,20 @@ pub fn signatures(
     });
     let unfinished = queue.lock().map(|q| !q.is_empty()).unwrap_or(true);
     let map = results.into_inner().unwrap_or_default();
-    // Paths not reached stay absent: collect.rs reports them as "error",
-    // never as clear.
     (map, stage_status(!unfinished))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn protected() -> Access {
+        Access {
+            check: AccessCheck::Checked,
+            folder: Some(vec![]),
+            file: Some(vec![]),
+        }
+    }
 
     #[test]
     fn signature_policy() {
@@ -405,7 +465,14 @@ mod tests {
             r"C:\WindowsApps\x.exe".into(),
         ];
         paths.extend((0..100).map(|i| format!(r"C:\Program Files\App{i}\a.exe")));
-        let (check, decided) = signature_plan(&paths, Some(r"C:\Windows"), |_| true);
+        let access = BTreeMap::from([(paths[0].clone(), protected())]);
+        let (check, decided) = signature_plan(
+            &paths,
+            Some(r"C:\Windows"),
+            &access,
+            SIGNATURE_BUDGET,
+            |_| true,
+        );
         assert_eq!(check.len(), SIGNATURE_BUDGET);
         assert!(
             check.contains(&r"C:\WindowsApps\x.exe".to_owned()),
@@ -423,8 +490,67 @@ mod tests {
             101 - SIGNATURE_BUDGET
         );
         // Unknown Windows dir: nothing is skipped as a system file.
-        let (_, d2) = signature_plan(&paths[..1], None, |_| true);
+        let (_, d2) = signature_plan(&paths[..1], None, &access, SIGNATURE_BUDGET, |_| true);
         assert!(d2.is_empty());
+    }
+
+    /// The blind spot ADR 0012 closes: a file dropped in a user-writable
+    /// folder under %SystemRoot% is checked, not skipped as "system".
+    #[test]
+    fn a_writable_folder_under_the_windows_dir_is_not_skipped() {
+        let tasks = r"C:\Windows\Tasks\x.exe".to_owned();
+        let tracing = r"C:\Windows\Tracing\y.exe".to_owned();
+        let unknown = r"C:\Windows\System32\z.exe".to_owned();
+        let access = BTreeMap::from([
+            (
+                tasks.clone(),
+                Access {
+                    check: AccessCheck::Checked,
+                    folder: Some(vec![FolderRight::AddFile]),
+                    file: Some(vec![]),
+                },
+            ),
+            (
+                tracing.clone(),
+                Access {
+                    check: AccessCheck::Checked,
+                    folder: Some(vec![]),
+                    file: Some(vec![FileRight::WriteData]),
+                },
+            ),
+            (
+                unknown.clone(),
+                Access::not_probed(AccessCheck::NotSupported),
+            ),
+        ]);
+        let paths = vec![tasks, tracing, unknown];
+        let (check, decided) = signature_plan(&paths, Some(r"C:\Windows"), &access, 10, |_| true);
+        assert_eq!(check, paths);
+        assert!(decided.is_empty());
+        // No access entry at all (the probe never ran): checked too.
+        let (check, _) = signature_plan(
+            &[r"C:\Windows\a.exe".to_owned()],
+            Some(r"C:\Windows"),
+            &BTreeMap::new(),
+            10,
+            |_| true,
+        );
+        assert_eq!(check.len(), 1);
+    }
+
+    #[test]
+    fn the_budget_goes_to_files_outside_the_windows_dir_first() {
+        let sys = r"C:\Windows\System32\a.exe".to_owned();
+        let app = r"C:\Program Files\App\b.exe".to_owned();
+        let (check, decided) = signature_plan(
+            &[sys.clone(), app.clone()],
+            Some(r"C:\Windows"),
+            &BTreeMap::new(),
+            1,
+            |_| true,
+        );
+        assert_eq!(check, vec![app]);
+        assert_eq!(decided[&sys].check, SignatureCheck::SkippedBudget);
     }
 
     #[test]
@@ -444,7 +570,14 @@ mod tests {
                 }
             })
         };
-        let (check, decided) = signature_plan(&paths, Some(r"C:\Windows"), local);
+        let access = BTreeMap::from([(paths[2].clone(), protected())]);
+        let (check, decided) = signature_plan(
+            &paths,
+            Some(r"C:\Windows"),
+            &access,
+            SIGNATURE_BUDGET,
+            local,
+        );
         assert_eq!(check, vec![r"C:\Program Files\App\a.exe".to_owned()]);
         for remote in &paths[..2] {
             assert_eq!(decided[remote].check, SignatureCheck::SkippedRemote);

@@ -140,11 +140,16 @@ impl Sources for WindowsSources {
         sample::file_info(d, paths)
     }
 
+    fn access(&self, d: &Deadline, paths: Vec<String>) -> (BTreeMap<String, Access>, StageStatus) {
+        sample::access(d, paths, self.elevated)
+    }
+
     fn signatures(
         &self,
         d: &Deadline,
         paths: Vec<String>,
+        access: BTreeMap<String, Access>,
     ) -> (BTreeMap<String, FileSignature>, StageStatus) {
-        sample::signatures(d, paths, self.windows_dir.as_deref())
+        sample::signatures(d, paths, &access, self.windows_dir.as_deref())
     }
 }
