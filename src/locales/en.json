@@ -53,7 +53,8 @@
     "reason": {
       "miner_name": "The program name matches a known mining program ({match}).",
       "masquerade": "Uses the name of a Windows system process ({name}) but runs from outside the system folder.",
-      "hidden_characters": "The name or path contains hidden or text-direction characters, which can disguise a file's real name or extension.",
+      "hidden_characters": "The program's name, path or company details contain characters that reverse text direction. They are used to make a file's extension look like another.",
+      "control_characters": "The file name or path contains control characters that Windows does not allow in file names by ordinary means.",
       "suspicious_path": "Runs from a temporary folder or a folder installed programs do not normally run from.",
       "writable_location": "Its file is in a folder your account can write to without administrator rights, and it is unsigned or its signature is invalid. This is where unwanted programs usually put their files.",
       "writable_location_signed": "Its file is in a folder your account can write to without administrator rights, but it has a valid signature.",

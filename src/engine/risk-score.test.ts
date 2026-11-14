@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { INDICATORS, riskReport, type ProcessRisk } from './risk-score.ts';
+import { INDICATORS, riskReport, scoreAll, type ProcessRisk } from './risk-score.ts';
 import { FIXTURE_NAMES, fixture } from '../../tests/helpers/fixtures.ts';
 import { junk, mutate, rng } from '../../tests/helpers/fuzz.ts';
 import { CH } from '../../tests/helpers/chars.ts';
@@ -107,13 +107,67 @@ describe('false positives from v3 are fixed', () => {
   });
 });
 
-describe('hidden characters', () => {
-  it('a zero-width space does not hide svchost from the masquerade check', () => {
+describe('hidden characters: risk and noise (ADR 0012 section 3)', () => {
+  const APP = 'C:\\Program Files\\App\\app.exe';
+  const hidden = (p: Partial<Proc>) => {
+    const s = withProc({ name: 'app.exe', path: APP, pathStatus: 'ok', ...p });
+    const r = scoreAll(s).find((x) => x.pid === 9000)!;
+    return { indicator: r.indicators.hiddenCharacters, reasons: r.reasons.map((m) => m.key), r };
+  };
+
+  it('a zero-width space does not hide svchost from the masquerade check, and is not itself a hit', () => {
     const s = withProc({ name: `svc${CH.ZWSP}host.exe`, path: 'C:\\ProgramData\\x\\svchost.exe', pathStatus: 'ok' });
     const p = proc9000(s)!;
     expect(p.indicators.masquerade.status).toBe('hit');
-    expect(p.indicators.hiddenCharacters.status).toBe('hit');
+    expect(p.indicators.hiddenCharacters.status).toBe('clear');
     expect(p.name).toBe('svchost.exe');
+  });
+
+  it.each([
+    ['LRE', CH.LRE], ['RLE', CH.RLE], ['PDF', CH.PDF], ['LRO', CH.LRO], ['RLO', CH.RLO],
+    ['LRI', CH.LRI], ['RLI', CH.RLI], ['FSI', CH.FSI], ['PDI', CH.PDI],
+  ])('%s is a hit in every field', (_, ch) => {
+    expect(hidden({ name: `invoice${ch}fdp.exe` }).indicator).toEqual({ status: 'hit', detail: { class: 'bidi_override', field: 'name' } });
+    expect(hidden({ path: `C:\\Users\\USER\\invoice${ch}fdp.exe` }).indicator.detail).toEqual({ class: 'bidi_override', field: 'path' });
+    expect(hidden({ company: `Micro${ch}soft` }).indicator.detail).toEqual({ class: 'bidi_override', field: 'company' });
+    const d = hidden({ description: `Setup${ch}` });
+    expect(d.indicator.detail).toEqual({ class: 'bidi_override', field: 'description' });
+    expect(d.reasons).toEqual(['risk.reason.hidden_characters']);
+  });
+
+  it.each([
+    ['NUL', CH.NUL], ['BEL', CH.BEL], ['ESC', CH.ESC], ['DEL', CH.DEL], ['NEL', CH.NEL], ['C1', CH.C1_LAST],
+    ['TAB', String.fromCharCode(9)], ['LF', String.fromCharCode(10)], ['CR', String.fromCharCode(13)],
+  ])('a control character (%s) is a hit in the name and path only', (_, ch) => {
+    const n = hidden({ name: `app${ch}.exe` });
+    expect(n.indicator).toEqual({ status: 'hit', detail: { class: 'control', field: 'name' } });
+    expect(n.reasons).toEqual(['risk.reason.control_characters']);
+    expect(hidden({ path: `C:\\Program Files\\App${ch}\\app.exe` }).indicator.detail).toEqual({ class: 'control', field: 'path' });
+    // In a version resource it is cleaned for display and not counted.
+    const c = hidden({ company: `Contoso${ch}`, description: `App${ch}` });
+    expect(c.indicator).toEqual({ status: 'clear' });
+    expect(c.r.score).toBe(0);
+  });
+
+  it.each([
+    ['ZWSP', CH.ZWSP], ['BOM', CH.BOM], ['WJ', CH.WJ], ['LRM', CH.LRM], ['RLM', CH.RLM], ['ALM', CH.ALM],
+    ['ZWNJ', CH.ZWNJ], ['ZWJ', CH.ZWJ],
+  ])('noise (%s) is not counted in any field', (_, ch) => {
+    const h = hidden({ name: `app${ch}.exe`, path: `C:\\Program Files\\App${ch}\\app.exe`, company: `ASUSTeK COMPUTER INC.${ch}`, description: `x${ch}` });
+    expect(h.indicator).toEqual({ status: 'clear' });
+    expect(h.r.score).toBe(0);
+  });
+
+  it('the real case: ASUSTeK COMPUTER INC. followed by U+200B is not flagged', () => {
+    const h = hidden({ company: `ASUSTeK COMPUTER INC.${CH.ZWSP}` });
+    expect(h.indicator.status).toBe('clear');
+    expect(h.r.level).toBe('none');
+  });
+
+  it('an Arabic file name with direction marks and ZWNJ is not flagged', () => {
+    const arabic = [0x62a, 0x642, 0x631, 0x64a, 0x631].map((c) => String.fromCodePoint(c)).join('');
+    const name = `${CH.RLM}${arabic}${CH.ZWNJ}${arabic}${CH.LRM}.exe`;
+    expect(hidden({ name, path: `C:\\Program Files\\App\\${name}` }).indicator).toEqual({ status: 'clear' });
   });
 
   it('RLO extension spoofing is an indicator, and the displayed name is cleaned', () => {

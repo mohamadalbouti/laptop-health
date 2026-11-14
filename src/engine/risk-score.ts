@@ -12,8 +12,9 @@
 // it exposes a miner that throttles itself while Task Manager is open.
 //
 // All matching runs on safeText-cleaned, lower-cased strings, so invisible
-// characters cannot slip "svc<ZWSP>host.exe" past the masquerade check; their
-// presence is itself an indicator. Reference data: mining-indicators.json.
+// characters cannot slip "svc<ZWSP>host.exe" past the masquerade check.
+// Which of them are themselves an indicator depends on the character and on
+// the field (ADR 0012 §3). Reference data: mining-indicators.json.
 // Pure, never throws.
 
 import data from '../data/mining-indicators.json' with { type: 'json' };
@@ -32,7 +33,7 @@ import {
   type Msg,
 } from './fields.ts';
 import { safeText } from './safe-text.ts';
-import { BIDI_RANGES, CONTROL_RANGES, INVISIBLE_RANGES, charClass } from './unicode-classes.ts';
+import { BIDI_OVERRIDE_RANGES, CONTROL_RANGES, TAB_LF_CR, charClass } from './unicode-classes.ts';
 
 export type IndicatorStatus = 'hit' | 'clear' | 'excluded' | 'unavailable' | 'needs_admin';
 export interface Indicator {
@@ -114,7 +115,10 @@ export type RiskReport =
 // ---------------------------------------------------------------------------
 
 const MATCH_LIMIT = 32_768;
-const HIDDEN = new RegExp(`[${charClass([...BIDI_RANGES, ...INVISIBLE_RANGES, ...CONTROL_RANGES])}]`);
+/** Reorders the text around it: can show a file's extension as another. */
+const BIDI_OVERRIDE = new RegExp(`[${charClass(BIDI_OVERRIDE_RANGES)}]`);
+/** C0 (TAB, LF and CR included) and C1 controls. */
+const CONTROL = new RegExp(`[${charClass([...CONTROL_RANGES, ...TAB_LF_CR])}]`);
 
 const compile = (patterns: string[]): RegExp[] =>
   patterns.flatMap((p) => {
@@ -177,7 +181,33 @@ export function locationOf(access: unknown): Location {
   return Array.isArray(folder) && Array.isArray(file) ? 'protected' : 'unknown';
 }
 
-const hasHidden = (v: unknown): boolean => typeof v === 'string' && HIDDEN.test(v);
+/**
+ * Hidden characters that are a risk, by field (ADR 0012 §3).
+ *
+ * - Bidi overrides, embeddings and isolates: in any field. They hide the
+ *   real extension wherever the string is shown.
+ * - Control characters: in the name and path only. Windows refuses
+ *   0x00-0x1F in file names, so one there means the file was created by an
+ *   unusual route, a known hiding technique. In a version resource they
+ *   are a vendor's sloppiness.
+ * - ZWSP, BOM, word joiners and direction marks (LRM, RLM, ALM) are noise:
+ *   safeText strips them, nothing is counted. A real vendor ships U+200B
+ *   in its company name, and direction marks occur in Arabic file names.
+ * - ZWNJ and ZWJ are part of Arabic and Persian text: never touched.
+ */
+function hiddenIn(proc: unknown): { class: 'bidi_override' | 'control'; field: string } | null {
+  const text = (k: string): string => {
+    const v = own(proc, k);
+    return typeof v === 'string' ? v : '';
+  };
+  for (const field of ['name', 'path', 'company', 'description']) {
+    if (BIDI_OVERRIDE.test(text(field))) return { class: 'bidi_override', field };
+  }
+  for (const field of ['name', 'path']) {
+    if (CONTROL.test(text(field))) return { class: 'control', field };
+  }
+  return null;
+}
 
 const pathUnreadable = (proc: unknown): IndicatorStatus =>
   own(proc, 'pathStatus') === 'needs_admin' ? 'needs_admin' : 'unavailable';
@@ -302,10 +332,12 @@ export function scoreProcess(proc: unknown, ctx: Ctx): ProcessRisk {
     add(W.masquerade, msg('risk.reason.masquerade', { name: base }));
   }
 
-  // 3. Bidi, invisible or control characters in the name or path.
-  const hidden = hasHidden(rawName) || hasHidden(rawPath);
-  const hiddenCharacters: Indicator = hidden ? { status: 'hit' } : { status: 'clear' };
-  if (hidden) add(W.hiddenCharacters, msg('risk.reason.hidden_characters'));
+  // 3. Characters that hide what the file really is.
+  const hidden = hiddenIn(proc);
+  const hiddenCharacters: Indicator = hidden ? { status: 'hit', detail: { ...hidden } } : { status: 'clear' };
+  if (hidden) {
+    add(W.hiddenCharacters, msg(hidden.class === 'control' ? 'risk.reason.control_characters' : 'risk.reason.hidden_characters'));
+  }
 
   // 5 (computed first: 4 depends on it). Digital signature.
   const sig = signatureOf(proc);
