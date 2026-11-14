@@ -64,8 +64,32 @@ fn counters() -> Option<Counters> {
     })
 }
 
+/// Package facts from the raw answers (ADR 0012 §4). A signature kind
+/// outside the documented five is not passed on as one of them.
+pub fn package_facts(raw: &ffi::package::RawPackage, image: Option<&str>) -> Option<PackageFacts> {
+    let signature_kind = match raw.signature_kind {
+        0 => PackageSignatureKind::None,
+        1 => PackageSignatureKind::Developer,
+        2 => PackageSignatureKind::Enterprise,
+        3 => PackageSignatureKind::Store,
+        4 => PackageSignatureKind::System,
+        _ => return None,
+    };
+    Some(PackageFacts {
+        signature_kind,
+        status_ok: raw.status_ok,
+        // Unknown install folder or unknown image path: not "in the
+        // package". The engine then treats the file as any unsigned file.
+        image_in_package: image
+            .zip(raw.install_path.as_deref())
+            .is_some_and(|(img, dir)| is_under(img, dir)),
+    })
+}
+
 pub fn sample(d: &Deadline, window: Duration, elevated: bool) -> (SamplePart, StageStatus) {
     let mut all_ok = true;
+    let _com = ffi::com::init(); // PackageManager
+    let mut packages = ffi::package::Lookup::new();
     let pdh = counters();
     let t0_ft = now_filetime();
     let before = times_now();
@@ -91,7 +115,14 @@ pub fn sample(d: &Deadline, window: Duration, elevated: bool) -> (SamplePart, St
                     all_ok = false;
                     break;
                 }
-                out.push(one_process(&p, &before, t0_ft, elevated, windows.as_ref()));
+                out.push(one_process(
+                    &p,
+                    &before,
+                    t0_ft,
+                    elevated,
+                    windows.as_ref(),
+                    &mut packages,
+                ));
             }
             ListField::ok(out, "toolhelp+GetProcessTimes")
         }
@@ -202,6 +233,7 @@ fn one_process(
     t0_ft: u64,
     elevated: bool,
     windows: Option<&std::collections::BTreeSet<u32>>,
+    packages: &mut ffi::package::Lookup,
 ) -> Process {
     let denied = if elevated {
         PathStatus::Unavailable
@@ -228,7 +260,8 @@ fn one_process(
         signature: Signature {
             check: SignatureCheck::NoPath,
             trust_result: None,
-            package: None,
+            // null: no package, or the process could not be opened.
+            package: Some(None),
         },
     };
     let h = match ffi::process::open(p.pid) {
@@ -277,6 +310,16 @@ fn one_process(
         Err(OsError::AccessDenied) => out.path_status = denied,
         Err(_) => out.path_status = PathStatus::Unavailable,
     }
+    out.signature.package = match h.package_identity() {
+        ffi::process::PackageIdentity::None => Some(None),
+        // Packaged, but the facts could not be read: the field is left
+        // out ("not reported") rather than sent as "no package".
+        ffi::process::PackageIdentity::Unknown => None,
+        ffi::process::PackageIdentity::FullName(name) => packages
+            .find(&name)
+            .and_then(|raw| package_facts(&raw, out.path.as_deref()))
+            .map(Some),
+    };
     out
 }
 
@@ -493,6 +536,44 @@ mod tests {
             folder: Some(vec![]),
             file: Some(vec![]),
         }
+    }
+
+    #[test]
+    fn package_facts_from_raw_answers() {
+        let raw = |kind, dir: Option<&str>| ffi::package::RawPackage {
+            signature_kind: kind,
+            status_ok: true,
+            install_path: dir.map(str::to_owned),
+        };
+        let dir = r"C:\Program Files\WindowsApps\Contoso.App_1.0.0.0_x64__abc";
+        let image = format!(r"{dir}\app.exe");
+        let f = package_facts(&raw(3, Some(dir)), Some(&image)).unwrap();
+        assert_eq!(f.signature_kind, PackageSignatureKind::Store);
+        assert!(f.status_ok && f.image_in_package);
+        // An image elsewhere claiming the package's identity.
+        let f = package_facts(&raw(3, Some(dir)), Some(r"C:\Users\U\x.exe")).unwrap();
+        assert!(!f.image_in_package);
+        // A sibling folder with the same prefix is not inside.
+        let f = package_facts(&raw(3, Some(dir)), Some(&format!(r"{dir}2\app.exe"))).unwrap();
+        assert!(!f.image_in_package);
+        // Unknown folder or unknown image: never "in the package".
+        assert!(
+            !package_facts(&raw(4, None), Some(&image))
+                .unwrap()
+                .image_in_package
+        );
+        assert!(
+            !package_facts(&raw(4, Some(dir)), None)
+                .unwrap()
+                .image_in_package
+        );
+        assert_eq!(
+            package_facts(&raw(1, Some(dir)), Some(&image))
+                .unwrap()
+                .signature_kind,
+            PackageSignatureKind::Developer
+        );
+        assert_eq!(package_facts(&raw(9, Some(dir)), Some(&image)), None);
     }
 
     #[test]

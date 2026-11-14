@@ -15,6 +15,7 @@ pub mod access;
 pub mod com;
 pub mod dll;
 pub mod dxgi;
+pub mod package;
 pub mod pdh;
 pub mod process;
 pub mod registry;

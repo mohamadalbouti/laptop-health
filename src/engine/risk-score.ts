@@ -144,6 +144,7 @@ const WRITABLE_FILE = new Set<string>(data.writableRights.file);
 const SIG_TRUSTED = new Set(data.signature.trusted.map(hresult));
 const SIG_UNSIGNED = new Set(data.signature.unsigned.map(hresult));
 const SIG_INVALID = new Set(data.signature.invalid.map(hresult));
+const PACKAGE_TRUSTED_KINDS = new Set<string>(data.signature.packageTrustedKinds);
 const W = data.weights;
 
 /** Lower-case, invisible-free, backslash-separated, no \\?\ prefix. */
@@ -231,6 +232,7 @@ const listStatusAsIndicator = (s: FactStatus): IndicatorStatus => (s === 'needs_
 
 type SigState =
   | 'valid'
+  | 'package_signed'
   | 'unsigned'
   | 'invalid'
   | 'skipped_system_dir'
@@ -240,6 +242,20 @@ type SigState =
   | 'no_path'
   | 'error';
 
+/**
+ * An image WinVerifyTrust calls unsigned, judged by its package facts.
+ * - A tampered or damaged package (statusOk false) is an invalid signature.
+ * - Store, system and enterprise packages vouch for the images inside
+ *   them. A developer package does not: anyone can make that certificate.
+ * - An image outside the package's folder gets nothing from the package.
+ */
+function packagedState(pkg: unknown): 'package_signed' | 'unsigned' | 'invalid' {
+  const kind = own(pkg, 'signatureKind');
+  if (typeof kind !== 'string' || !PACKAGE_TRUSTED_KINDS.has(kind)) return 'unsigned';
+  if (own(pkg, 'statusOk') !== true) return 'invalid';
+  return own(pkg, 'imageInPackage') === true ? 'package_signed' : 'unsigned';
+}
+
 /** The state of a bare {check, trustResult} (a persistence target has no process). */
 const fileSigState = (signature: unknown): SigState => signatureOf({ signature }).state;
 
@@ -248,7 +264,13 @@ function signatureOf(proc: unknown): { indicator: Indicator; state: SigState } {
   const code = finite(at(proc, 'signature', 'trustResult'));
   if (check === 'checked') {
     if (code !== null && SIG_TRUSTED.has(code | 0)) return { indicator: { status: 'clear', detail: { state: 'valid' } }, state: 'valid' };
-    if (code !== null && SIG_UNSIGNED.has(code | 0)) return { indicator: { status: 'hit', detail: { state: 'unsigned' } }, state: 'unsigned' };
+    if (code !== null && SIG_UNSIGNED.has(code | 0)) {
+      // WinVerifyTrust does not see a package signature: the files of a
+      // Store app carry none of their own (ADR 0012 §4). The package the
+      // process runs in answers instead, by identity, not by its path.
+      const state = packagedState(at(proc, 'signature', 'package'));
+      return { indicator: { status: state === 'package_signed' ? 'clear' : 'hit', detail: { state } }, state };
+    }
     if (code !== null && SIG_INVALID.has(code | 0)) return { indicator: { status: 'hit', detail: { state: 'invalid' } }, state: 'invalid' };
     return { indicator: { status: 'unavailable', detail: { state: 'unknown_code' } }, state: 'unknown_code' };
   }
@@ -363,7 +385,7 @@ export function scoreProcess(proc: unknown, ctx: Ctx): ProcessRisk {
     else if (sig.state === 'unsigned' || sig.state === 'invalid') {
       writableLocation = { status: 'hit', detail: { basis: 'kernel_probe', reason: sig.state === 'unsigned' ? 'unsigned_in_writable' : 'invalid_in_writable' } };
       add(W.writableLocation, msg('risk.reason.writable_location'));
-    } else if (sig.state === 'valid') {
+    } else if (sig.state === 'valid' || sig.state === 'package_signed') {
       // A valid signature refutes exactly what this indicator looks for:
       // someone dropping an executable where no installer puts one.
       writableLocation = { status: 'excluded', detail: { basis: 'kernel_probe', reason: 'signed_in_writable' } };

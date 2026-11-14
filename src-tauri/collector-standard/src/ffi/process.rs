@@ -1,7 +1,8 @@
 //! APIs: CreateToolhelp32Snapshot, Process32FirstW/NextW,
 //! OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION), GetProcessTimes,
 //! QueryFullProcessImageNameW(PROCESS_NAME_WIN32), GetProcessIoCounters,
-//! GetProcessMemoryInfo, ProcessIdToSessionId, CloseHandle.
+//! GetProcessMemoryInfo, ProcessIdToSessionId, GetPackageFullName,
+//! CloseHandle.
 //!
 //! PROCESS_QUERY_LIMITED_INFORMATION only (ADR 0003): never PROCESS_VM_READ,
 //! so no other process's memory or command line is ever read.
@@ -73,6 +74,16 @@ pub struct ProcFacts {
     pub working_set: Option<u64>,
 }
 
+/// The package identity of a process (ADR 0012 §4).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum PackageIdentity {
+    /// APPMODEL_ERROR_NO_PACKAGE: an ordinary, unpackaged process.
+    None,
+    FullName(String),
+    /// The question could not be answered.
+    Unknown,
+}
+
 /// What opening a process for limited query gave.
 pub struct Opened {
     h: Handle,
@@ -128,6 +139,24 @@ impl Opened {
             out.working_set = Some(mem.WorkingSetSize as u64);
         }
         out
+    }
+
+    /// The package this process runs in, from its token. The identity is
+    /// the system's, not a guess from a path under `WindowsApps`.
+    pub fn package_identity(&self) -> PackageIdentity {
+        use windows::Win32::Storage::Packaging::Appx::GetPackageFullName;
+        const ERROR_SUCCESS: u32 = 0;
+        const APPMODEL_ERROR_NO_PACKAGE: u32 = 15_700;
+        let mut buf = [0u16; 256];
+        let mut len = buf.len() as u32;
+        // SAFETY: `buf` holds `len` u16s; the API writes at most that many,
+        // NUL included, on a valid handle.
+        let rc = unsafe { GetPackageFullName(self.h.0, &mut len, Some(PWSTR(buf.as_mut_ptr()))) };
+        match rc.0 {
+            ERROR_SUCCESS => PackageIdentity::FullName(from_wide(&buf)),
+            APPMODEL_ERROR_NO_PACKAGE => PackageIdentity::None,
+            _ => PackageIdentity::Unknown,
+        }
     }
 
     /// The image path as Win32 returns it with dwFlags = 0

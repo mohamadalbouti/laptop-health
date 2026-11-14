@@ -308,3 +308,25 @@ winlogon و fontdrvhost و atieclxx).
   وأدوات التنزيل. بدون هذا يكفي المهاجم أن يبدأ سطره بسكربت موقّع من
   مايكروسوفت.
 - المهمة متعددة الإجراءات تُستبعد فقط إن استُبعدت إجراءاتها كلها.
+
+**الوحدة 6 (المحارف الخفية):**
+
+- TAB و LF و CR تُحسب محارف تحكم في الاسم والمسار (ويندوز يمنع
+  0x00–0x1F كلها في أسماء الملفات)، وتبقى مسافة عادية في بقية الحقول.
+- سببان مترجمان: `hidden_characters` لعكس الاتجاه، و `control_characters`
+  لمحارف التحكم. التفصيل `detail.class` و `detail.field`.
+
+**الوحدة 7 (`package_signed`):**
+
+- مجلد الحزمة يُقرأ بـ `GetPackagePathByFullName` بدل
+  `Package.InstalledLocation`: الحقيقة نفسها بنداء Win32 واحد، دون تفعيل
+  `StorageFolder`.
+- حزمة تعذّرت قراءة حقائقها: الحقل `signature.package` يُترك غائباً
+  ("لم يُبلَّغ")، لا `null` ("بلا حزمة").
+- حزمة `statusOk = false` تُعدّ `invalid` فقط لأنواع التوقيع الموثوقة
+  (`packageTrustedKinds`). حزمة مطوّر معطوبة تبقى `unsigned`.
+- صورة خارج مجلد الحزمة لا تأخذ من الحزمة شيئاً: `unsigned`.
+- `package_signed` يُعامل كتوقيع صالح في `writableLocation`.
+- ميزتا `ApplicationModel` و `Management_Deployment` و
+  `Win32_Storage_Packaging_Appx` من حزمة `windows` الموجودة. `Cargo.lock`
+  لم يتغير.

@@ -51,6 +51,7 @@
   ],
   "signature": {
     "trusted": ["0x00000000"],
+    "packageTrustedKinds": ["store", "system", "enterprise"],
     "unsigned": ["0x800B0100"],
     "invalid": ["0x80096010", "0x80096004", "0x800B0111", "0x800B010C", "0x800B0109", "0x800B010A"]
   },

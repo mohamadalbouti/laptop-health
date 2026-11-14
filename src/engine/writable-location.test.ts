@@ -311,3 +311,63 @@ describe('persistence: judged by the files the entry starts', () => {
     expect(r.banner.key).toBe('risk.banner.none');
   });
 });
+
+describe('package_signed: a packaged app is judged by its package (ADR 0012 section 4)', () => {
+  const APP = 'C:\\Program Files\\WindowsApps\\Contoso.App_1.0.0.0_x64__abc\\app.exe';
+  type Pkg = NonNullable<Proc['signature']['package']>;
+  const sig = (pkg: Partial<Pkg> | null) => {
+    const full = pkg === null ? null : { signatureKind: 'store' as const, statusOk: true, imageInPackage: true, ...pkg };
+    const s = withProc({ name: 'app.exe', path: APP, access: PROTECTED, hasVisibleWindow: false, signature: { ...UNSIGNED, package: full } });
+    s.sample.tcpConnections.value.push({ pid: 9000, remoteAddress: '203.0.113.9', remotePort: 443, localPort: 50001, state: 5 });
+    const p = scoreAll(s).find((x) => x.pid === 9000)!;
+    return { indicator: p.indicators.signature, score: p.score, reasons: p.reasons.map((m) => m.key) };
+  };
+
+  it.each(['store', 'system', 'enterprise'] as const)('a %s package in good state vouches for its image', (signatureKind) => {
+    expect(sig({ signatureKind })).toEqual({ indicator: { status: 'clear', detail: { state: 'package_signed' } }, score: 0, reasons: [] });
+  });
+
+  it('a developer package does not: anyone can make that certificate', () => {
+    const r = sig({ signatureKind: 'developer' });
+    expect(r.indicator).toEqual({ status: 'hit', detail: { state: 'unsigned' } });
+    expect(r.reasons).toEqual(['risk.reason.unsigned', 'risk.reason.background_unsigned_network']);
+  });
+
+  it('no signature kind at all is unsigned', () => {
+    expect(sig({ signatureKind: 'none' }).indicator.detail).toEqual({ state: 'unsigned' });
+  });
+
+  it('a tampered package is an invalid signature', () => {
+    const r = sig({ statusOk: false });
+    expect(r.indicator).toEqual({ status: 'hit', detail: { state: 'invalid' } });
+    expect(r.reasons).toEqual(['risk.reason.invalid_signature']);
+  });
+
+  it('an image outside the package folder gets nothing from the package', () => {
+    expect(sig({ imageInPackage: false }).indicator.detail).toEqual({ state: 'unsigned' });
+  });
+
+  it('no package (null) or no package facts (v2) is unsigned, as before', () => {
+    expect(sig(null).indicator.detail).toEqual({ state: 'unsigned' });
+    const s = withProc({ path: APP, access: PROTECTED, signature: { ...UNSIGNED } });
+    expect(scoreAll(s).find((x) => x.pid === 9000)!.indicators.signature.detail).toEqual({ state: 'unsigned' });
+  });
+
+  it('the package does not override what WinVerifyTrust itself found', () => {
+    const s = withProc({
+      path: APP,
+      access: PROTECTED,
+      signature: { check: 'checked', trustResult: BAD_DIGEST, package: { signatureKind: 'store', statusOk: true, imageInPackage: true } },
+    });
+    expect(scoreAll(s).find((x) => x.pid === 9000)!.indicators.signature.detail).toEqual({ state: 'invalid' });
+  });
+
+  it('a package-signed image in a writable folder is excluded like any signed one', () => {
+    const s = withProc({ access: WRITABLE, signature: { ...UNSIGNED, package: { signatureKind: 'store', statusOk: true, imageInPackage: true } } });
+    expect(indicator(s).status).toBe('excluded');
+  });
+
+  it('the path alone means nothing: under WindowsApps with no package is unsigned', () => {
+    expect(sig(null).indicator.status).toBe('hit');
+  });
+});
