@@ -2,7 +2,9 @@
 //
 // "Indicators worth review", never "threat detected". Each process (by
 // PID, not by name: v3 merged a fake svchost with the real ones) gets one
-// independent status per indicator: hit / clear / unavailable / needs_admin.
+// independent status per indicator: hit / clear / excluded / unavailable /
+// needs_admin. "excluded" = evaluated, and a fact refutes it (ADR 0012): the
+// indicator stays visible with its reason instead of silently reading clear.
 // A missing signature, GPU counter or TCP table makes only that indicator
 // unavailable; the others are still computed.
 //
@@ -32,7 +34,7 @@ import {
 import { safeText } from './safe-text.ts';
 import { BIDI_RANGES, CONTROL_RANGES, INVISIBLE_RANGES, charClass } from './unicode-classes.ts';
 
-export type IndicatorStatus = 'hit' | 'clear' | 'unavailable' | 'needs_admin';
+export type IndicatorStatus = 'hit' | 'clear' | 'excluded' | 'unavailable' | 'needs_admin';
 export interface Indicator {
   status: IndicatorStatus;
   detail?: Record<string, string | number | number[]>;
@@ -42,7 +44,7 @@ export const INDICATORS = [
   'minerName',
   'masquerade',
   'hiddenCharacters',
-  'suspiciousPath',
+  'writableLocation',
   'signature',
   'lifetimeCpu',
   'gpuNoWindow',
@@ -63,14 +65,28 @@ export interface ProcessRisk {
   reasons: Msg[];
 }
 
+export type PersistenceMatch = 'suspicious_dir' | 'miner_name' | 'script_command' | 'writable_target';
+
 export interface PersistenceItem {
   kind: 'startup' | 'task';
   name: string;
   detail: string;
-  matched: Array<'suspicious_dir' | 'miner_name' | 'script_command'>;
+  /** What still stands. Empty when status is "excluded". */
+  matched: PersistenceMatch[];
+  /**
+   * review = worth a look. excluded = evaluated and set aside: every file
+   * the entry starts is signed and in a location the signed-in user cannot
+   * write to (ADR 0012 §2). Shown with its reason, never hidden.
+   */
+  status: 'review' | 'excluded';
+  /** Matches the exclusion set aside. */
+  dropped: PersistenceMatch[];
+  reason?: 'signed_in_protected';
+  /** targets = judged on the collector's resolved files; name_list = on the text alone. */
+  basis: 'targets' | 'name_list';
 }
 
-export type Coverage = Record<IndicatorKey, { evaluated: number; unavailable: number; needsAdmin: number }>;
+export type Coverage = Record<IndicatorKey, { evaluated: number; excluded: number; unavailable: number; needsAdmin: number }>;
 
 export type RiskReport =
   | {
@@ -117,6 +133,10 @@ const SYSTEM = new Map<string, RegExp[]>(
 );
 const SUSPICIOUS_DIRS = data.suspiciousDirs.map((s) => s.toLowerCase());
 const SCRIPT_COMMANDS = compile(data.suspiciousCommandPatterns);
+const SCRIPT_HOSTS = new Set(data.scriptHosts.names.map((s) => s.toLowerCase()));
+const INLINE_CODE = compile(data.scriptHosts.inlineCodePatterns);
+const WRITABLE_FOLDER = new Set<string>(data.writableRights.folder);
+const WRITABLE_FILE = new Set<string>(data.writableRights.file);
 const SIG_TRUSTED = new Set(data.signature.trusted.map(hresult));
 const SIG_UNSIGNED = new Set(data.signature.unsigned.map(hresult));
 const SIG_INVALID = new Set(data.signature.invalid.map(hresult));
@@ -139,6 +159,23 @@ const inSuspiciousDir = (path: string): string | null => {
   const withSep = path.endsWith('\\') ? path : `${path}\\`;
   return SUSPICIOUS_DIRS.find((d) => withSep.includes(d)) ?? null;
 };
+
+export type Location = 'protected' | 'writable' | 'unknown';
+
+/**
+ * What the kernel probe says about a file (schema Access, ADR 0012 §1).
+ * writable: any configured right was granted on the file or its folder.
+ * protected: both probes completed and granted none of them.
+ * unknown: no probe, a skipped or failed one, or half an answer.
+ */
+export function locationOf(access: unknown): Location {
+  if (own(access, 'check') !== 'checked') return 'unknown';
+  const folder = own(access, 'folder');
+  const file = own(access, 'file');
+  const grants = (list: unknown, set: Set<string>) => Array.isArray(list) && list.some((r) => typeof r === 'string' && set.has(r));
+  if (grants(folder, WRITABLE_FOLDER) || grants(file, WRITABLE_FILE)) return 'writable';
+  return Array.isArray(folder) && Array.isArray(file) ? 'protected' : 'unknown';
+}
 
 const hasHidden = (v: unknown): boolean => typeof v === 'string' && HIDDEN.test(v);
 
@@ -172,6 +209,9 @@ type SigState =
   | 'unknown_code'
   | 'no_path'
   | 'error';
+
+/** The state of a bare {check, trustResult} (a persistence target has no process). */
+const fileSigState = (signature: unknown): SigState => signatureOf({ signature }).state;
 
 function signatureOf(proc: unknown): { indicator: Indicator; state: SigState } {
   const check = at(proc, 'signature', 'check');
@@ -267,19 +307,41 @@ export function scoreProcess(proc: unknown, ctx: Ctx): ProcessRisk {
   const hiddenCharacters: Indicator = hidden ? { status: 'hit' } : { status: 'clear' };
   if (hidden) add(W.hiddenCharacters, msg('risk.reason.hidden_characters'));
 
-  // 4. Running from a temp or otherwise unusual directory.
-  let suspiciousPath: Indicator;
-  if (path === null) suspiciousPath = noPath(proc, rawPath);
-  else {
-    const dir = inSuspiciousDir(path);
-    suspiciousPath = dir ? { status: 'hit', detail: { dir } } : { status: 'clear' };
-    if (dir) add(W.suspiciousPath, msg('risk.reason.suspicious_path'));
-  }
-
-  // 5. Digital signature.
+  // 5 (computed first: 4 depends on it). Digital signature.
   const sig = signatureOf(proc);
   if (sig.state === 'unsigned') add(W.unsigned, msg('risk.reason.unsigned'));
   if (sig.state === 'invalid') add(W.invalidSignature, msg('risk.reason.invalid_signature'));
+
+  // 4. Running from a place the signed-in user can write to (ADR 0012 §1).
+  // The kernel's answer decides; the old folder-name list is only the
+  // fallback when there is no answer, and the basis says which one judged.
+  let writableLocation: Indicator;
+  const byNameList = (why: string): Indicator => {
+    const dir = inSuspiciousDir(path ?? '');
+    if (dir) add(W.writableLocation, msg('risk.reason.suspicious_path'));
+    return dir
+      ? { status: 'hit', detail: { basis: 'name_list', reason: why, dir } }
+      : { status: 'clear', detail: { basis: 'name_list', reason: why } };
+  };
+  if (path === null) writableLocation = noPath(proc, rawPath);
+  else {
+    const loc = locationOf(own(proc, 'access'));
+    if (loc === 'protected') writableLocation = { status: 'clear', detail: { basis: 'kernel_probe', reason: 'protected' } };
+    else if (loc === 'unknown') writableLocation = byNameList('no_access_facts');
+    else if (sig.state === 'unsigned' || sig.state === 'invalid') {
+      writableLocation = { status: 'hit', detail: { basis: 'kernel_probe', reason: sig.state === 'unsigned' ? 'unsigned_in_writable' : 'invalid_in_writable' } };
+      add(W.writableLocation, msg('risk.reason.writable_location'));
+    } else if (sig.state === 'valid') {
+      // A valid signature refutes exactly what this indicator looks for:
+      // someone dropping an executable where no installer puts one.
+      writableLocation = { status: 'excluded', detail: { basis: 'kernel_probe', reason: 'signed_in_writable' } };
+      if (W.writableSigned > 0) add(W.writableSigned, msg('risk.reason.writable_location_signed'));
+    } else {
+      // Writable, and nothing known about the signature (budget, error):
+      // the rule needs both facts, so the old list judges, as it did in v2.
+      writableLocation = byNameList('signature_unknown');
+    }
+  }
 
   // 6. CPU averaged over the process lifetime.
   const life = lifetimeCpu(proc, ctx);
@@ -326,7 +388,7 @@ export function scoreProcess(proc: unknown, ctx: Ctx): ProcessRisk {
       minerName,
       masquerade,
       hiddenCharacters,
-      suspiciousPath,
+      writableLocation,
       signature: sig.indicator,
       lifetimeCpu: life,
       gpuNoWindow,
@@ -336,46 +398,111 @@ export function scoreProcess(proc: unknown, ctx: Ctx): ProcessRisk {
   };
 }
 
-function persistenceMatch(text: string): PersistenceItem['matched'] {
-  const out: PersistenceItem['matched'] = [];
+function persistenceMatch(text: string): PersistenceMatch[] {
+  const out: PersistenceMatch[] = [];
   if (inSuspiciousDir(text)) out.push('suspicious_dir');
   if (hasMinerName(text)) out.push('miner_name');
   if (SCRIPT_COMMANDS.some((re) => re.test(text))) out.push('script_command');
   return out;
 }
 
+/** One exec action as the engine judges it: its text and its resolved files. */
+interface ActionFacts {
+  text: string;
+  /** null = the collector resolved nothing for this action. */
+  executable: unknown;
+  argumentFiles: unknown[];
+}
+
+const targetSigned = (t: unknown, allowSystemSkip: boolean): boolean => {
+  const state = fileSigState(own(t, 'signature'));
+  return state === 'valid' || (allowSystemSkip && state === 'skipped_system_dir');
+};
+
+/** Signed, in a location the signed-in user cannot write to. */
+const vouchedFile = (t: unknown, allowSystemSkip: boolean): boolean =>
+  typeof own(t, 'path') === 'string' && locationOf(own(t, 'access')) === 'protected' && targetSigned(t, allowSystemSkip);
+
+/** A file the signed-in user can replace, with no valid signature. */
+const plantableFile = (t: unknown): boolean => {
+  if (typeof own(t, 'path') !== 'string' || locationOf(own(t, 'access')) !== 'writable') return false;
+  const state = fileSigState(own(t, 'signature'));
+  return state === 'unsigned' || state === 'invalid';
+};
+
+const isScriptHost = (t: unknown): boolean => {
+  const p = own(t, 'path');
+  return typeof p === 'string' && SCRIPT_HOSTS.has(baseName(matchText(p)));
+};
+
 /**
- * Each exec action as one line of text: v3 {execute, arguments}, or the
- * strings a v2 collector sent (legacyActions, set by the normalizer).
+ * Does everything this action starts vouch for it (ADR 0012 §2)?
+ * - An ordinary program: the program itself, signed and protected. A file
+ *   the collector skipped as a protected system file counts as signed.
+ * - A script host (powershell, cmd, mshta...): its own signature says
+ *   nothing, it runs what it is given. Only the files its arguments name
+ *   can vouch, each one verified (never the system-folder assumption), and
+ *   there must be at least one.
+ * - Inline code (-EncodedCommand, javascript:, chained statements): never.
  */
-function taskActionTexts(t: unknown): string[] {
-  const out: string[] = [];
-  const actions = own(t, 'actions');
-  if (Array.isArray(actions)) {
-    for (const a of actions) {
-      const exe = own(a, 'execute');
-      const args = own(a, 'arguments');
-      if (typeof exe !== 'string') continue;
-      out.push(typeof args === 'string' && args !== '' ? `${exe} ${args}` : exe);
+function actionVouched(a: ActionFacts): boolean {
+  if (a.executable === null) return false;
+  if (!isScriptHost(a.executable)) return vouchedFile(a.executable, true);
+  const text = matchText(a.text);
+  if (INLINE_CODE.some((re) => re.test(text))) return false;
+  return a.argumentFiles.length > 0 && a.argumentFiles.every((f) => vouchedFile(f, false));
+}
+
+function judgePersistence(kind: PersistenceItem['kind'], name: string, actions: ActionFacts[], hasTargets: boolean): PersistenceItem | null {
+  const joined = actions.map((a) => a.text).join(' ');
+  const matched = persistenceMatch(matchText(joined));
+  const detail = safeText(joined, 300);
+  if (!hasTargets) {
+    return matched.length ? { kind, name, detail, matched, status: 'review', dropped: [], basis: 'name_list' } : null;
+  }
+  const files = actions.flatMap((a) => (a.executable === null ? a.argumentFiles : [a.executable, ...a.argumentFiles]));
+  if (files.some(plantableFile)) matched.push('writable_target');
+  if (matched.length === 0) return null;
+  if (actions.length > 0 && actions.every(actionVouched)) {
+    const dropped: PersistenceMatch[] = matched.filter((m) => m === 'suspicious_dir' || m === 'script_command');
+    const kept = matched.filter((m) => !dropped.includes(m));
+    if (dropped.length > 0) {
+      return kept.length > 0
+        ? { kind, name, detail, matched: kept, status: 'review', dropped, reason: 'signed_in_protected', basis: 'targets' }
+        : { kind, name, detail, matched: [], status: 'excluded', dropped, reason: 'signed_in_protected', basis: 'targets' };
     }
   }
-  const legacy = own(t, 'legacyActions');
-  if (Array.isArray(legacy)) for (const a of legacy) if (typeof a === 'string') out.push(a);
-  return out;
+  return { kind, name, detail, matched, status: 'review', dropped: [], basis: 'targets' };
 }
+
+const targetsOf = (entry: unknown): unknown[] | null => {
+  const t = own(entry, 'targets');
+  return Array.isArray(t) && t.length > 0 ? t : null;
+};
+
+const factsFor = (targets: unknown[] | null, action: number, text: string): ActionFacts => {
+  const mine = (targets ?? []).filter((t) => (finite(own(t, 'action')) ?? 0) === action);
+  return {
+    text,
+    executable: mine.find((t) => own(t, 'role') === 'executable') ?? null,
+    argumentFiles: mine.filter((t) => own(t, 'role') === 'argument_file'),
+  };
+};
 
 function persistence(snapshot: unknown): {
   items: PersistenceItem[];
   status: { startup: FactStatus; tasks: FactStatus };
 } {
   const items: PersistenceItem[] = [];
+  const push = (i: PersistenceItem | null) => {
+    if (i) items.push(i);
+  };
   const startup = listField(at(snapshot, 'autostart', 'startupEntries'));
   if (startup.status === 'ok') {
     for (const e of startup.value) {
-      const matched = persistenceMatch(matchText(own(e, 'command')));
-      if (matched.length) {
-        items.push({ kind: 'startup', name: safeText(own(e, 'name'), 120), detail: safeText(own(e, 'command'), 300), matched });
-      }
+      const command = own(e, 'command');
+      const targets = targetsOf(e);
+      push(judgePersistence('startup', safeText(own(e, 'name'), 120), [factsFor(targets, 0, typeof command === 'string' ? command : '')], targets !== null));
     }
   }
   // Tasks under \Microsoft\ are NOT skipped: the task path is chosen by
@@ -383,12 +510,24 @@ function persistence(snapshot: unknown): {
   const tasks = listField(at(snapshot, 'autostart', 'scheduledTasks'));
   if (tasks.status === 'ok') {
     for (const t of tasks.value) {
-      const joined = taskActionTexts(t).join(' ');
-      const matched = persistenceMatch(matchText(joined));
-      if (matched.length) {
-        const name = `${typeof own(t, 'path') === 'string' ? (own(t, 'path') as string) : ''}${typeof own(t, 'name') === 'string' ? (own(t, 'name') as string) : ''}`;
-        items.push({ kind: 'task', name: safeText(name, 200), detail: safeText(joined, 300), matched });
+      const name = `${typeof own(t, 'path') === 'string' ? (own(t, 'path') as string) : ''}${typeof own(t, 'name') === 'string' ? (own(t, 'name') as string) : ''}`;
+      const targets = targetsOf(t);
+      const actions: ActionFacts[] = [];
+      const raw = own(t, 'actions');
+      if (Array.isArray(raw)) {
+        raw.forEach((a, i) => {
+          const exe = own(a, 'execute');
+          const args = own(a, 'arguments');
+          if (typeof exe !== 'string') return;
+          actions.push(factsFor(targets, i, typeof args === 'string' && args !== '' ? `${exe} ${args}` : exe));
+        });
       }
+      // v2: the joined strings the normalizer kept (legacyActions). Where
+      // the program name ends is unknown, so there is nothing to resolve.
+      const legacy = own(t, 'legacyActions');
+      const legacyTexts = Array.isArray(legacy) ? legacy.filter((a): a is string => typeof a === 'string') : [];
+      for (const text of legacyTexts) actions.push({ text, executable: null, argumentFiles: [] });
+      push(judgePersistence('task', safeText(name, 200), actions, targets !== null && legacyTexts.length === 0));
     }
   }
   return { items, status: { startup: startup.status, tasks: tasks.status } };
@@ -426,7 +565,7 @@ function buildContext(snapshot: unknown): Ctx {
 }
 
 const emptyCoverage = (): Coverage =>
-  Object.fromEntries(INDICATORS.map((k) => [k, { evaluated: 0, unavailable: 0, needsAdmin: 0 }])) as Coverage;
+  Object.fromEntries(INDICATORS.map((k) => [k, { evaluated: 0, excluded: 0, unavailable: 0, needsAdmin: 0 }])) as Coverage;
 
 /**
  * Every scanned process with all its indicators, flagged or not (Idle and
@@ -465,12 +604,16 @@ export function riskReport(snapshot: unknown): RiskReport {
     for (const r of all) {
       for (const k of INDICATORS) {
         const s = r.indicators[k].status;
-        if (s === 'hit' || s === 'clear') coverage[k].evaluated++;
+        // An excluded indicator was evaluated; it is counted apart from
+        // "clear" so the report can say how many were set aside.
+        if (s === 'hit' || s === 'clear' || s === 'excluded') coverage[k].evaluated++;
+        if (s === 'excluded') coverage[k].excluded++;
         else if (s === 'needs_admin') coverage[k].needsAdmin++;
-        else coverage[k].unavailable++;
+        else if (s === 'unavailable') coverage[k].unavailable++;
       }
-      const s = r.indicators.suspiciousPath.status;
-      if (s === 'hit' || s === 'clear') locationBasis.nameList++;
+      const basis = r.indicators.writableLocation.detail?.basis;
+      if (basis === 'kernel_probe') locationBasis.kernelProbe++;
+      else if (basis === 'name_list') locationBasis.nameList++;
     }
 
     const flagged = all.filter((r) => r.level !== 'none').sort((a, b) => b.score - a.score || a.pid - b.pid);
@@ -480,6 +623,7 @@ export function riskReport(snapshot: unknown): RiskReport {
       poolPort: all.filter((r) => r.indicators.poolPort.status === 'hit').length,
     };
     const pers = persistence(snapshot);
+    const persReview = pers.items.filter((i) => i.status === 'review').length;
     const limitedWithoutAdmin =
       procs.status === 'needs_admin' || INDICATORS.some((k) => coverage[k].needsAdmin > 0);
 
@@ -490,8 +634,8 @@ export function riskReport(snapshot: unknown): RiskReport {
           ? msg('risk.banner.strong', { count: counts.strong })
           : counts.poolPort > 0
             ? msg('risk.banner.pool_port', { count: counts.poolPort })
-            : counts.review > 0 || pers.items.length > 0
-              ? msg('risk.banner.review', { count: counts.review + pers.items.length })
+            : counts.review > 0 || persReview > 0
+              ? msg('risk.banner.review', { count: counts.review + persReview })
               : msg('risk.banner.none');
 
     const notes: Msg[] = [msg('risk.note.not_antivirus')];

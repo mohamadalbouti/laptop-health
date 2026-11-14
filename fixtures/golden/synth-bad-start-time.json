@@ -25,7 +25,17 @@
       "key": "risk.banner.none"
     },
     "flagged": [],
-    "persistence": [],
+    "persistence": [
+      "task:excluded:suspicious_dir",
+      "task:excluded:script_command"
+    ],
+    "excluded": [
+      "writableLocation:1"
+    ],
+    "locationBasis": {
+      "kernelProbe": 4,
+      "nameList": 0
+    },
     "lifetimeCpu": [
       "svchost.exe:unavailable:no_start_time",
       "explorer.exe:clear:0.8",

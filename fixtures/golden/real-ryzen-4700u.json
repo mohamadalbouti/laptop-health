@@ -26,6 +26,11 @@
     },
     "flagged": [],
     "persistence": [],
+    "excluded": [],
+    "locationBasis": {
+      "kernelProbe": 0,
+      "nameList": 3
+    },
     "lifetimeCpu": [
       "svchost.exe:unavailable:no_start_time",
       "explorer.exe:clear:0.8",

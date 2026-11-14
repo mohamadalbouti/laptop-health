@@ -27,6 +27,21 @@
     "\\temp\\", "\\tmp\\", "\\programdata\\", "\\users\\public\\", "\\$recycle.bin\\",
     "\\windows\\fonts\\", "\\windows\\help\\", "\\windows\\debug\\"
   ],
+  "writableRights": {
+    "description": "Kernel-granted rights (schema Access) that mean the signed-in user can replace or plant the file without elevation (ADR 0012 §1). Any one of them on the file or on its folder is enough.",
+    "folder": ["add_file", "delete_child", "write_dac", "write_owner"],
+    "file": ["write_data", "delete", "write_dac", "write_owner"]
+  },
+  "scriptHosts": {
+    "description": "Programs that run what they are given (ADR 0012 §2). Their own signature vouches for nothing: a persistence entry that starts one is judged by the files its arguments name. Image names without .exe.",
+    "names": ["powershell", "pwsh", "cmd", "wscript", "cscript", "mshta", "rundll32", "regsvr32"],
+    "inlineCodePatterns": [
+      "(?:^|\\s)[-/]e(?:c|n(?:c(?:o(?:d(?:e(?:d(?:c(?:o(?:m(?:m(?:a(?:n(?:d)?)?)?)?)?)?)?)?)?)?)?)?)?(?:\\s|$)",
+      "\\b(?:javascript|vbscript):",
+      "[;|`\\r\\n]|\\$\\(|&&",
+      "\\b(?:iex|invoke-expression|frombase64string|downloadstring|downloadfile|invoke-webrequest|start-bitstransfer)\\b"
+    ]
+  },
   "suspiciousCommandPatterns": [
     "powershell(?:\\.exe)?\\b.*\\s-e(?:nc(?:odedcommand)?)?\\s",
     "\\bmshta(?:\\.exe)?\\b",
@@ -45,7 +60,8 @@
     "minerName": 60,
     "masquerade": 35,
     "hiddenCharacters": 35,
-    "suspiciousPath": 22,
+    "writableLocation": 22,
+    "writableSigned": 0,
     "unsigned": 15,
     "invalidSignature": 30,
     "lifetimeCpuElevated": 16,

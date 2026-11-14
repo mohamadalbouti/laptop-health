@@ -64,7 +64,7 @@ describe('v3 fields pass through the normalizer', () => {
   });
 
   it('task actions are {execute, arguments} with their targets', () => {
-    const t = normalizeSnapshot(v3()).snapshot.autostart.scheduledTasks.value[0]!;
+    const t = normalizeSnapshot(v3()).snapshot.autostart.scheduledTasks.value.find((x) => x.name === 'WindowsUpdateCheck')!;
     expect(t.actions).toEqual([{ execute: 'C:\\Users\\USER\\AppData\\Local\\Temp\\svchost.exe', arguments: '--donate-level 1' }]);
     expect(t.targets).toEqual([
       expect.objectContaining({ action: 0, role: 'executable', resolution: 'as_written', path: t.actions[0]!.execute }),
@@ -76,7 +76,7 @@ describe('v3 fields pass through the normalizer', () => {
 describe('a v2 snapshot is still accepted', () => {
   it('v2 action strings move to legacyActions, nothing is dropped', () => {
     const r = normalizeSnapshot(asV2(v3()));
-    const t = r.snapshot.autostart.scheduledTasks.value[0]!;
+    const t = r.snapshot.autostart.scheduledTasks.value.find((x) => x.name === 'WindowsUpdateCheck')!;
     expect(t.actions).toEqual([]);
     expect(t.legacyActions).toEqual(['C:\\Users\\USER\\AppData\\Local\\Temp\\svchost.exe --donate-level 1']);
     expect(r.issues.filter((i) => i.code !== 'schema_version')).toEqual([]);

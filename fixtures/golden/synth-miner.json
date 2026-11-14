@@ -35,7 +35,7 @@
         "score": 172,
         "hits": [
           "masquerade",
-          "suspiciousPath",
+          "writableLocation",
           "signature",
           "lifetimeCpu",
           "gpuNoWindow",
@@ -44,8 +44,18 @@
       }
     ],
     "persistence": [
-      "task:suspicious_dir"
+      "startup:review:script_command",
+      "task:excluded:suspicious_dir",
+      "task:excluded:script_command",
+      "task:review:suspicious_dir+writable_target"
     ],
+    "excluded": [
+      "writableLocation:1"
+    ],
+    "locationBasis": {
+      "kernelProbe": 4,
+      "nameList": 0
+    },
     "lifetimeCpu": [
       "svchost.exe:unavailable:no_start_time",
       "explorer.exe:clear:0.8",

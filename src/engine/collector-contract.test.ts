@@ -113,7 +113,7 @@ describe('process paths are absolute Win32 paths', () => {
     const s = withProc({ name: 'svchost.exe', path: device, description: 'xmrig' });
     const p = scored(s).flagged.find((x) => x.pid === 9000)!;
     expect(p.indicators.masquerade).toEqual({ status: 'unavailable', detail: { reason: 'not_win32_path' } });
-    expect(p.indicators.suspiciousPath).toEqual({ status: 'unavailable', detail: { reason: 'not_win32_path' } });
+    expect(p.indicators.writableLocation).toEqual({ status: 'unavailable', detail: { reason: 'not_win32_path' } });
   });
 
   it('drive and UNC paths are judged normally', () => {

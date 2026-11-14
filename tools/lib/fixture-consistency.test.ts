@@ -59,7 +59,7 @@ describe('each consistency rule fires', () => {
     s.autostart.scheduledTasks.value.push({ path: '\\', name: 't', state: null, actions: [], lastRunTime: '2026-07-01T00:00:00Z' });
     expect(consistencyProblems(s)).toEqual([
       'gpus[0].driverDate: 2030-01-01 is after collectedAt 2026-06-01T12:00:00Z',
-      'autostart.scheduledTasks[0].lastRunTime: 2026-07-01T00:00:00Z is after collectedAt 2026-06-01T12:00:00Z',
+      'autostart.scheduledTasks[2].lastRunTime: 2026-07-01T00:00:00Z is after collectedAt 2026-06-01T12:00:00Z',
     ]);
   });
 

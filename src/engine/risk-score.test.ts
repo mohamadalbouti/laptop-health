@@ -44,7 +44,7 @@ describe('synth-miner: the disguised svchost', () => {
   it('is flagged strong with every expected indicator', () => {
     expect(m.level).toBe('strong');
     expect(m.indicators.masquerade.status).toBe('hit');
-    expect(m.indicators.suspiciousPath.status).toBe('hit');
+    expect(m.indicators.writableLocation.status).toBe('hit');
     expect(m.indicators.signature).toEqual({ status: 'hit', detail: { state: 'unsigned' } });
     expect(m.indicators.poolPort).toEqual({ status: 'hit', detail: { ports: [3333] } });
     expect(m.indicators.gpuNoWindow).toMatchObject({ status: 'hit' });
@@ -61,7 +61,12 @@ describe('synth-miner: the disguised svchost', () => {
 
   it('the scheduled task under \\Microsoft\\ pointing into Temp is reported', () => {
     expect(r.persistence).toContainEqual(
-      expect.objectContaining({ kind: 'task', name: '\\Microsoft\\Windows\\Update\\WindowsUpdateCheck', matched: ['suspicious_dir'] }),
+      expect.objectContaining({
+        kind: 'task',
+        name: '\\Microsoft\\Windows\\Update\\WindowsUpdateCheck',
+        matched: ['suspicious_dir', 'writable_target'],
+        status: 'review',
+      }),
     );
   });
 
@@ -130,7 +135,7 @@ describe('graded: each indicator has its own status', () => {
     const s = withProc({ name: 'xmrig.exe', pathStatus: 'needs_admin', startTime: '2026-06-01T00:00:00Z', cpuTimeTotalMs: 0.6 * 12 * 3600_000 * 16 }, 'synth-no-admin');
     const p = proc9000(s)!;
     expect(p.indicators.minerName.status).toBe('hit');
-    expect(p.indicators.suspiciousPath.status).toBe('needs_admin');
+    expect(p.indicators.writableLocation.status).toBe('needs_admin');
     expect(p.indicators.signature.status).toBe('needs_admin');
     expect(p.indicators.lifetimeCpu.status).toBe('hit');
     expect(report(s).limitedWithoutAdmin).toBe(true);

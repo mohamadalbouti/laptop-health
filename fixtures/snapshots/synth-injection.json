@@ -606,7 +606,81 @@
       "source": "synthetic"
     },
     "scheduledTasks": {
-      "value": [],
+      "value": [
+        {
+          "path": "\\Microsoft\\Windows\\Windows Defender\\",
+          "name": "Windows Defender Cache Maintenance",
+          "state": "Ready",
+          "actions": [
+            {
+              "execute": "C:\\ProgramData\\Microsoft\\Windows Defender\\Platform\\4.18.25090.3009-0\\MpCmdRun.exe",
+              "arguments": "-IdleTask -TaskName WdCacheMaintenance"
+            }
+          ],
+          "targets": [
+            {
+              "action": 0,
+              "role": "executable",
+              "resolution": "as_written",
+              "access": {
+                "check": "checked",
+                "folder": [],
+                "file": []
+              },
+              "signature": {
+                "check": "checked",
+                "trustResult": 0
+              },
+              "path": "C:\\ProgramData\\Microsoft\\Windows Defender\\Platform\\4.18.25090.3009-0\\MpCmdRun.exe"
+            }
+          ],
+          "lastRunTime": null
+        },
+        {
+          "path": "\\Microsoft\\Windows\\SMB\\",
+          "name": "UninstallSMB1ClientTask",
+          "state": "Ready",
+          "actions": [
+            {
+              "execute": "%windir%\\system32\\WindowsPowerShell\\v1.0\\powershell.exe",
+              "arguments": "-ExecutionPolicy Unrestricted -NonInteractive -NoProfile -WindowStyle Hidden -Command \"& %windir%\\system32\\WindowsPowerShell\\v1.0\\Modules\\SmbShare\\DisableUnusedSmb1.ps1 -Scenario Client\""
+            }
+          ],
+          "targets": [
+            {
+              "action": 0,
+              "role": "executable",
+              "resolution": "as_written",
+              "access": {
+                "check": "checked",
+                "folder": [],
+                "file": []
+              },
+              "signature": {
+                "check": "skipped_system_dir",
+                "trustResult": null
+              },
+              "path": "C:\\Windows\\system32\\WindowsPowerShell\\v1.0\\powershell.exe"
+            },
+            {
+              "action": 0,
+              "role": "argument_file",
+              "resolution": "as_written",
+              "access": {
+                "check": "checked",
+                "folder": [],
+                "file": []
+              },
+              "signature": {
+                "check": "checked",
+                "trustResult": 0
+              },
+              "path": "C:\\Windows\\system32\\WindowsPowerShell\\v1.0\\Modules\\SmbShare\\DisableUnusedSmb1.ps1"
+            }
+          ],
+          "lastRunTime": null
+        }
+      ],
       "status": "ok",
       "source": "synthetic"
     },

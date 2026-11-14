@@ -36,7 +36,9 @@ function golden(a: Analysis) {
               score: p.score,
               hits: Object.entries(p.indicators).filter(([, i]) => i.status === 'hit').map(([k]) => k),
             })),
-            persistence: risk.persistence.map((x) => `${x.kind}:${x.matched.join('+')}`),
+            persistence: risk.persistence.map((x) => `${x.kind}:${x.status}:${[...x.matched, ...x.dropped].join('+')}`),
+            excluded: Object.entries(risk.coverage).filter(([, c]) => c.excluded > 0).map(([k, c]) => `${k}:${c.excluded}`),
+            locationBasis: risk.locationBasis,
             // Every scanned process, flagged or not: name:status:pct (or :reason).
             // A fixture whose lifetime CPU is never computed shows up here.
             lifetimeCpu: scoreAll(a.normalized.snapshot).map((p) => {

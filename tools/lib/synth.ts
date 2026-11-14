@@ -36,6 +36,11 @@ export const target = (t: Partial<Target> & { path: string }): Target => ({
   ...t,
 });
 
+const DEFENDER = 'C:\\ProgramData\\Microsoft\\Windows Defender\\Platform\\4.18.25090.3009-0\\MpCmdRun.exe';
+export const POWERSHELL = 'C:\\Windows\\system32\\WindowsPowerShell\\v1.0\\powershell.exe';
+const SMB1_SCRIPT_RAW = '%windir%\\system32\\WindowsPowerShell\\v1.0\\Modules\\SmbShare\\DisableUnusedSmb1.ps1';
+const SMB1_SCRIPT = 'C:\\Windows\\system32\\WindowsPowerShell\\v1.0\\Modules\\SmbShare\\DisableUnusedSmb1.ps1';
+
 export const COLLECTED_AT = '2026-06-01T12:00:00Z';
 const UPTIME_HOURS = 30;
 const SRC = 'synthetic';
@@ -194,7 +199,36 @@ export function hardware(spec: HardwareSpec): Snapshot {
           targets: [target({ path: 'C:\\Windows\\system32\\SecurityHealthSystray.exe', signature: { check: 'skipped_system_dir', trustResult: null } })],
         },
       ]),
-      scheduledTasks: list([]),
+      // What a clean Windows 11 really has (ADR 0012, first real run): a
+      // Defender task that runs from \\ProgramData\\ and a Microsoft task
+      // that starts PowerShell hidden. Both matched the old name rules;
+      // both are signed files in protected folders.
+      scheduledTasks: list([
+        {
+          path: '\\Microsoft\\Windows\\Windows Defender\\',
+          name: 'Windows Defender Cache Maintenance',
+          state: 'Ready',
+          actions: [{ execute: DEFENDER, arguments: '-IdleTask -TaskName WdCacheMaintenance' }],
+          targets: [target({ path: DEFENDER })],
+          lastRunTime: null,
+        },
+        {
+          path: '\\Microsoft\\Windows\\SMB\\',
+          name: 'UninstallSMB1ClientTask',
+          state: 'Ready',
+          actions: [
+            {
+              execute: '%windir%\\system32\\WindowsPowerShell\\v1.0\\powershell.exe',
+              arguments: `-ExecutionPolicy Unrestricted -NonInteractive -NoProfile -WindowStyle Hidden -Command "& ${SMB1_SCRIPT_RAW} -Scenario Client"`,
+            },
+          ],
+          targets: [
+            target({ path: POWERSHELL, signature: { check: 'skipped_system_dir', trustResult: null } }),
+            target({ path: SMB1_SCRIPT, role: 'argument_file' }),
+          ],
+          lastRunTime: null,
+        },
+      ]),
       services: list([]),
     },
     perf: { diskBusyPct: ok(3), diskQueueLength: ok(0) },
@@ -450,6 +484,14 @@ export const miner = (realHardware?: Snapshot): Snapshot => {
       }),
     ],
     lastRunTime: hoursBefore(now, lifetimeH),
+  });
+  // The most common miner persistence line. powershell.exe is signed and
+  // protected; that must not vouch for the code it is handed.
+  s.autostart.startupEntries.value.push({
+    name: 'Updater',
+    command: 'powershell.exe -w hidden -enc SQBFAFgAIAAoAE4AZQB3AC0ATwBiAGoAZQBjAHQAKQA=',
+    location: 'hkcu_run',
+    targets: [target({ path: POWERSHELL, resolution: 'system32', signature: { check: 'skipped_system_dir', trustResult: null } })],
   });
   return s;
 };

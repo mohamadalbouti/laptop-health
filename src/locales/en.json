@@ -55,6 +55,8 @@
       "masquerade": "Uses the name of a Windows system process ({name}) but runs from outside the system folder.",
       "hidden_characters": "The name or path contains hidden or text-direction characters, which can disguise a file's real name or extension.",
       "suspicious_path": "Runs from a temporary folder or a folder installed programs do not normally run from.",
+      "writable_location": "Its file is in a folder your account can write to without administrator rights, and it is unsigned or its signature is invalid. This is where unwanted programs usually put their files.",
+      "writable_location_signed": "Its file is in a folder your account can write to without administrator rights, but it has a valid signature.",
       "unsigned": "The executable has no digital signature.",
       "invalid_signature": "The executable's digital signature is invalid or damaged.",
       "lifetime_cpu_high": "Used {pct}% of the processor on average over the whole {hours} hours it has been running.",
