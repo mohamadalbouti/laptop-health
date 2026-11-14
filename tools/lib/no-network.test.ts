@@ -15,6 +15,7 @@ describe('scanSource: sockets and clients are rejected by name', () => {
     'let h = WinHttpOpen(agent, 0, None, None, 0);',
     'windows = { version = "0.61", features = ["Win32_Networking_WinHttp"] }',
     'unsafe { WNetAddConnection2W(&res, None, None, 0) };',
+    'let h = unsafe { WTSOpenServerW(w!("other")) };',
     'features = ["Win32_NetworkManagement_WNet"]',
     'await fetch(url)',
   ])('rejects %s', (line) => {

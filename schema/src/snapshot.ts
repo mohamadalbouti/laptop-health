@@ -368,7 +368,11 @@ export const Process = Type.Object({
    * handle (times, path, package) is missing for the same reason.
    */
   openStatus: Type.Optional(Type.Union([Type.Literal('ok'), Type.Literal('needs_admin'), Type.Literal('unavailable')])),
-  /** ProcessIdToSessionId (needs no handle); 0 = services. Null when it failed. */
+  /**
+   * Terminal Services session; 0 = services. From the local WTS process
+   * list, which answers for processes that cannot be opened
+   * (ProcessIdToSessionId does not). Null when unknown.
+   */
   sessionId: Type.Optional(Maybe(Type.Integer({ minimum: 0 }))),
   /** Kernel access facts for the image and its folder (v3); absent in v2 snapshots. */
   access: Type.Optional(Access),

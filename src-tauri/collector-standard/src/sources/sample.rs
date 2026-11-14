@@ -102,6 +102,7 @@ pub fn sample(d: &Deadline, window: Duration, elevated: bool) -> (SamplePart, St
     let pdh_ok = pdh.as_ref().is_some_and(|c| c.q.collect().is_ok());
     let duration_ms = t0.elapsed().as_secs_f64() * 1000.0;
     let windows = ffi::window::visible_window_pids();
+    let sessions = ffi::process::sessions();
     let tcp = ffi::tcp::connections();
     // "now" for the engine: the end of the sample, same clock as the
     // process start times (both system time, UTC).
@@ -121,6 +122,7 @@ pub fn sample(d: &Deadline, window: Duration, elevated: bool) -> (SamplePart, St
                     t0_ft,
                     elevated,
                     windows.as_ref(),
+                    &sessions,
                     &mut packages,
                 ));
             }
@@ -233,6 +235,7 @@ fn one_process(
     t0_ft: u64,
     elevated: bool,
     windows: Option<&std::collections::BTreeSet<u32>>,
+    sessions: &BTreeMap<u32, u32>,
     packages: &mut ffi::package::Lookup,
 ) -> Process {
     let denied = if elevated {
@@ -247,7 +250,12 @@ fn one_process(
         path: None,
         path_status: PathStatus::Unavailable,
         open_status: PathStatus::Unavailable,
-        session_id: ffi::process::session_of(p.pid),
+        // The list answers for processes that cannot be opened; the
+        // direct call covers one born after the list was taken.
+        session_id: sessions
+            .get(&p.pid)
+            .copied()
+            .or_else(|| ffi::process::session_of(p.pid)),
         access: None,
         company: None,
         description: None,

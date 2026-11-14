@@ -28,6 +28,9 @@ export const FORBIDDEN_SOURCE: ReadonlyArray<readonly [RegExp, string]> = [
   // Mounting a share is a connection too (ADR 0012 §0: files are opened
   // only on local drives; nothing may create a remote one).
   [/\bWNet(?:AddConnection|UseConnection)\w*|\bNetUseAdd\b|\bWin32_NetworkManagement_WNet\b/, 'network share API'],
+  // Terminal Services is asked about the local machine only: opening
+  // another server is a connection.
+  [/\bWTSOpenServer\w*|\bWTSEnumerateServers\w*/, 'remote Terminal Services API'],
   // Web/Node.
   [/\bfetch\s*\(/, 'fetch('],
   [/\bXMLHttpRequest\b/, 'XMLHttpRequest'],

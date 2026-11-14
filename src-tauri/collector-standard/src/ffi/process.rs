@@ -2,7 +2,7 @@
 //! OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION), GetProcessTimes,
 //! QueryFullProcessImageNameW(PROCESS_NAME_WIN32), GetProcessIoCounters,
 //! GetProcessMemoryInfo, ProcessIdToSessionId, GetPackageFullName,
-//! CloseHandle.
+//! WTSEnumerateProcessesW (local server only), WTSFreeMemory, CloseHandle.
 //!
 //! PROCESS_QUERY_LIMITED_INFORMATION only (ADR 0003): never PROCESS_VM_READ,
 //! so no other process's memory or command line is ever read.
@@ -64,6 +64,20 @@ pub fn list() -> Result<Vec<ProcEntry>, OsError> {
     Ok(out)
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_session_list_agrees_with_the_direct_answer() {
+        let all = sessions();
+        let me = std::process::id();
+        assert_eq!(all.get(&me).copied(), session_of(me));
+        // It covers more than this process can open: the System process.
+        assert_eq!(all.get(&4), Some(&0));
+    }
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct ProcFacts {
     /// Creation time as raw FILETIME (UTC, 100 ns since 1601).
@@ -89,8 +103,42 @@ pub struct Opened {
     h: Handle,
 }
 
-/// The Terminal Services session of a process. Needs no process handle,
-/// so it is known for processes that cannot be opened (schema v3).
+/// Session of every process, from the local Terminal Services process
+/// list. Unlike `session_of`, this answers for processes the caller cannot
+/// open: on a real machine ProcessIdToSessionId failed for every one of
+/// them (ADR 0012 §5, second real run), and those are exactly the ones the
+/// coverage split is about.
+///
+/// The server handle is always the local machine (`None` =
+/// WTS_CURRENT_SERVER_HANDLE): no caller can name another one, and the
+/// API that opens another server is banned by check:no-network. Only SessionId and
+/// ProcessId are read; the name and SID pointers are never dereferenced.
+pub fn sessions() -> std::collections::BTreeMap<u32, u32> {
+    use windows::Win32::System::RemoteDesktop::{
+        WTS_PROCESS_INFOW, WTSEnumerateProcessesW, WTSFreeMemory,
+    };
+    let mut out = std::collections::BTreeMap::new();
+    let mut list: *mut WTS_PROCESS_INFOW = std::ptr::null_mut();
+    let mut count = 0u32;
+    // SAFETY: valid out pointers; reserved 0 and version 1 as documented.
+    if unsafe { WTSEnumerateProcessesW(None, 0, 1, &mut list, &mut count) }.is_err()
+        || list.is_null()
+    {
+        return out;
+    }
+    // SAFETY: on success `list` points to `count` initialized entries that
+    // stay valid until WTSFreeMemory below; it is freed exactly once.
+    unsafe {
+        for entry in std::slice::from_raw_parts(list, count as usize) {
+            out.insert(entry.ProcessId, entry.SessionId);
+        }
+        WTSFreeMemory(list.cast());
+    }
+    out
+}
+
+/// The Terminal Services session of one process. Fails for a process the
+/// caller cannot open; `sessions` covers those.
 pub fn session_of(pid: u32) -> Option<u32> {
     use windows::Win32::System::RemoteDesktop::ProcessIdToSessionId;
     let mut session = 0u32;
