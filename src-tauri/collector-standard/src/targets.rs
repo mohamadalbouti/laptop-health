@@ -296,12 +296,12 @@ pub fn task_action(
 pub fn command_line(env: &dyn Env, command: &str) -> Vec<PersistenceTarget> {
     let cmd = env.expand(command);
     let trimmed = cmd.trim_start();
-    if trimmed.starts_with('"') {
+    if let Some(after_quote) = trimmed.strip_prefix('"') {
         let first = split_args(trimmed, true)
             .into_iter()
             .next()
             .unwrap_or_default();
-        let rest = trimmed[1..].find('"').map_or("", |i| &trimmed[i + 2..]);
+        let rest = after_quote.find('"').map_or("", |i| &after_quote[i + 1..]);
         let t = match program(env, &first) {
             Some((p, r)) => target(0, TargetRole::Executable, Some(p), r),
             None => target(0, TargetRole::Executable, None, TargetResolution::NotFound),
@@ -317,7 +317,10 @@ pub fn command_line(env: &dyn Env, command: &str) -> Vec<PersistenceTarget> {
             // the match spans words, or a shorter prefix matched while the
             // next word still continues a path ("C:\Program" + ".exe"
             // before "Files\App\app.exe").
-            let splits_path = n > 1 || words.get(n).is_some_and(|w| w.contains('\\'));
+            // A next word that starts a path of its own is an argument,
+            // not a continuation.
+            let continues = |w: &&str| w.contains('\\') && !is_drive_absolute(w) && !is_unc(w);
+            let splits_path = n > 1 || words.get(n).is_some_and(continues);
             let r = if splits_path {
                 TargetResolution::UnquotedWithSpaces
             } else {

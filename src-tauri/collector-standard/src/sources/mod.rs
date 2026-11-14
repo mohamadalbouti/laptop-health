@@ -148,8 +148,9 @@ impl Sources for WindowsSources {
         &self,
         d: &Deadline,
         paths: Vec<String>,
+        targets: TargetPaths,
         access: BTreeMap<String, Access>,
     ) -> (BTreeMap<String, FileSignature>, StageStatus) {
-        sample::signatures(d, paths, &access, self.windows_dir.as_deref())
+        sample::signatures(d, paths, &targets, &access, self.windows_dir.as_deref())
     }
 }

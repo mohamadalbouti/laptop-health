@@ -390,17 +390,54 @@ pub fn signature_plan(
     (to_check, decided)
 }
 
+/// Max persistence target files whose signature is checked per scan, on
+/// top of `SIGNATURE_BUDGET`.
+pub const TARGET_SIGNATURE_BUDGET: usize = 60;
+
+/// The plan for process images plus the plan for persistence targets
+/// (ADR 0012 §2). A target that is also a running image is decided once,
+/// by the process plan. Argument files come first in the target budget and
+/// are never skipped as system files: for a script host they are the only
+/// evidence there is, so their signature is always the verified answer,
+/// not an assumption about the folder.
+pub fn full_signature_plan(
+    paths: &[String],
+    targets: &TargetPaths,
+    windows_dir: Option<&str>,
+    access: &BTreeMap<String, Access>,
+    is_local: impl Fn(&str) -> bool + Copy,
+) -> (Vec<String>, BTreeMap<String, FileSignature>) {
+    let (mut to_check, mut decided) =
+        signature_plan(paths, windows_dir, access, SIGNATURE_BUDGET, is_local);
+    let known: std::collections::BTreeSet<&String> = paths.iter().collect();
+    let fresh = |v: &[String]| -> Vec<String> {
+        v.iter().filter(|p| !known.contains(p)).cloned().collect()
+    };
+    let args = fresh(&targets.argument_files);
+    let exes = fresh(&targets.executables);
+    let (check_args, decided_args) =
+        signature_plan(&args, None, access, TARGET_SIGNATURE_BUDGET, is_local);
+    let left = TARGET_SIGNATURE_BUDGET - check_args.len();
+    let (check_exes, decided_exes) = signature_plan(&exes, windows_dir, access, left, is_local);
+    to_check.extend(check_args);
+    to_check.extend(check_exes);
+    decided.extend(decided_args);
+    decided.extend(decided_exes);
+    (to_check, decided)
+}
+
 pub fn signatures(
     d: &Deadline,
     paths: Vec<String>,
+    targets: &TargetPaths,
     access: &BTreeMap<String, Access>,
     windows_dir: Option<&str>,
 ) -> (BTreeMap<String, FileSignature>, StageStatus) {
-    let (to_check, decided) = signature_plan(
+    let (to_check, decided) = full_signature_plan(
         &paths,
+        targets,
         windows_dir,
         access,
-        SIGNATURE_BUDGET,
         ffi::sys::is_local_file_path,
     );
     check_all(d, to_check, decided)
@@ -551,6 +588,45 @@ mod tests {
         );
         assert_eq!(check, vec![app]);
         assert_eq!(decided[&sys].check, SignatureCheck::SkippedBudget);
+    }
+
+    #[test]
+    fn persistence_targets_join_the_plan() {
+        let ps = r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe".to_owned();
+        let script = r"C:\Windows\System32\x\task.ps1".to_owned();
+        let running = r"C:\Program Files\App\a.exe".to_owned();
+        let remote = r"\\attacker\share\m.exe".to_owned();
+        let access = BTreeMap::from([(ps.clone(), protected()), (script.clone(), protected())]);
+        let targets = TargetPaths {
+            executables: vec![ps.clone(), running.clone(), remote.clone()],
+            argument_files: vec![script.clone()],
+        };
+        let local = |p: &str| !p.starts_with(r"\\");
+        let (check, decided) = full_signature_plan(
+            std::slice::from_ref(&running),
+            &targets,
+            Some(r"C:\Windows"),
+            &access,
+            local,
+        );
+        // The running image once; the protected script checked although it
+        // is under the Windows dir; the protected host skipped like any
+        // system image; the remote target never opened.
+        assert_eq!(check, vec![running, script]);
+        assert_eq!(decided[&ps].check, SignatureCheck::SkippedSystemDir);
+        assert_eq!(decided[&remote].check, SignatureCheck::SkippedRemote);
+
+        // Argument files are served before executables.
+        let many = TargetPaths {
+            executables: (0..TARGET_SIGNATURE_BUDGET)
+                .map(|i| format!(r"C:\e\{i}.exe"))
+                .collect(),
+            argument_files: vec![r"C:\s\a.ps1".to_owned()],
+        };
+        let (check, decided) = full_signature_plan(&[], &many, None, &BTreeMap::new(), local);
+        assert_eq!(check.len(), TARGET_SIGNATURE_BUDGET);
+        assert_eq!(check[0], r"C:\s\a.ps1");
+        assert_eq!(decided.len(), 1);
     }
 
     #[test]

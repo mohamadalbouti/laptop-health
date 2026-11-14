@@ -9,6 +9,8 @@
 //!    land inside the sample window);
 //! C. kernel access facts and file version info for the paths seen in B,
 //!    then signatures (the system-folder skip depends on the access facts).
+//!    The persistence targets resolved in A (ADR 0012 §2) get their access
+//!    facts and signatures in the same two stages.
 //!
 //! The collector never judges. Merging the GPU lists below joins three
 //! sources describing the same adapters by their exact name; it classifies
@@ -219,6 +221,14 @@ impl SamplePart {
     }
 }
 
+/// Persistence target paths for the signature stage, by role: an argument
+/// file is always checked, an executable follows the process-image rules.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct TargetPaths {
+    pub executables: Vec<String>,
+    pub argument_files: Vec<String>,
+}
+
 /// Company and description from a file's version resource.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct FileInfo {
@@ -263,6 +273,7 @@ pub trait Sources: Send + Sync + 'static {
         &self,
         d: &Deadline,
         paths: Vec<String>,
+        targets: TargetPaths,
         access: BTreeMap<String, Access>,
     ) -> (BTreeMap<String, FileSignature>, StageStatus);
 }
@@ -385,12 +396,12 @@ pub fn collect(src: Arc<dyn Sources>, cfg: &Config) -> Snapshot {
         |r| ListField::unavailable("wmi:Win32_Service", r),
         &mut timings,
     );
-    let tasks = take(
+    let mut tasks = take(
         tasks.join(),
         |r| ListField::unavailable("taskschd:ITaskService", r),
         &mut timings,
     );
-    let startup = take(
+    let mut startup = take(
         startup.join(),
         |r| ListField::unavailable("registry+startup_folders", r),
         &mut timings,
@@ -414,17 +425,47 @@ pub fn collect(src: Arc<dyn Sources>, cfg: &Config) -> Snapshot {
         .collect::<BTreeSet<_>>()
         .into_iter()
         .collect();
+    let target_paths = target_paths(
+        tasks
+            .value
+            .iter()
+            .flat_map(|t| &t.targets)
+            .chain(startup.value.iter().flat_map(|e| &e.targets)),
+    );
     let (s1, p1) = (Arc::clone(&src), paths.clone());
     let info = stage::spawn("file_info", cfg.files, move |d| s1.file_info(d, p1));
-    let (s2, p2) = (Arc::clone(&src), paths.clone());
-    let access = stage::spawn("access", cfg.files, move |d| s2.access(d, p2));
+    // Process images first: if the deadline cuts the stage short, the
+    // paths left unprobed are persistence targets.
+    let mut probe = paths.clone();
+    let seen: BTreeSet<&String> = paths.iter().collect();
+    probe.extend(
+        target_paths
+            .executables
+            .iter()
+            .chain(&target_paths.argument_files)
+            .filter(|p| !seen.contains(p))
+            .cloned()
+            .collect::<BTreeSet<_>>(),
+    );
+    let s2 = Arc::clone(&src);
+    let access = stage::spawn("access", cfg.files, move |d| s2.access(d, probe));
     let access = take(access.join(), |_| BTreeMap::new(), &mut timings);
-    let (s3, p3, a3) = (Arc::clone(&src), paths, access.clone());
-    let sigs = stage::spawn("signatures", cfg.files, move |d| s3.signatures(d, p3, a3));
+    let (s3, p3, t3, a3) = (Arc::clone(&src), paths, target_paths, access.clone());
+    let sigs = stage::spawn("signatures", cfg.files, move |d| {
+        s3.signatures(d, p3, t3, a3)
+    });
     let info = take(info.join(), |_| BTreeMap::new(), &mut timings);
     let sigs = take(sigs.join(), |_| BTreeMap::new(), &mut timings);
     for p in &mut sample.processes.value {
         attach_file_facts(p, &info, &access, &sigs);
+    }
+    for t in tasks
+        .value
+        .iter_mut()
+        .flat_map(|t| &mut t.targets)
+        .chain(startup.value.iter_mut().flat_map(|e| &mut e.targets))
+    {
+        attach_target_facts(t, &access, &sigs);
     }
 
     let collected_at = sample.collected_at.clone().unwrap_or_else(now_iso);
@@ -540,6 +581,46 @@ fn attach_file_facts(
         .unwrap_or(FileSignature::new(SignatureCheck::Error));
     p.signature.check = file.check;
     p.signature.trust_result = file.trust_result;
+}
+
+/// Unique target paths by role. A path named both as an executable and as
+/// an argument file counts as an argument file (always checked).
+pub fn target_paths<'a>(targets: impl Iterator<Item = &'a PersistenceTarget>) -> TargetPaths {
+    let mut exe = BTreeSet::new();
+    let mut arg = BTreeSet::new();
+    for t in targets {
+        let Some(p) = &t.path else { continue };
+        match t.role {
+            TargetRole::Executable => exe.insert(p.clone()),
+            TargetRole::ArgumentFile => arg.insert(p.clone()),
+        };
+    }
+    TargetPaths {
+        executables: exe.difference(&arg).cloned().collect(),
+        argument_files: arg.into_iter().collect(),
+    }
+}
+
+/// A target the access or signature stage never reached keeps "error":
+/// the engine must not read a missing answer as protected or signed.
+fn attach_target_facts(
+    t: &mut PersistenceTarget,
+    access: &BTreeMap<String, Access>,
+    sigs: &BTreeMap<String, FileSignature>,
+) {
+    let Some(path) = &t.path else {
+        t.access = Access::not_probed(AccessCheck::NoPath);
+        t.signature = FileSignature::new(SignatureCheck::NoPath);
+        return;
+    };
+    t.access = access
+        .get(path)
+        .cloned()
+        .unwrap_or(Access::not_probed(AccessCheck::Error));
+    t.signature = sigs
+        .get(path)
+        .cloned()
+        .unwrap_or(FileSignature::new(SignatureCheck::Error));
 }
 
 /// One item per DXGI adapter (the contract), enriched by exact name with
@@ -850,7 +931,14 @@ pub(crate) mod fake {
                 name: "SecurityHealth".into(),
                 command: Some("x.exe".into()),
                 location: StartupLocation::HklmRun,
-                targets: Vec::new(),
+                targets: vec![PersistenceTarget {
+                    action: 0,
+                    role: TargetRole::Executable,
+                    path: None,
+                    resolution: TargetResolution::NotFound,
+                    access: Access::not_probed(AccessCheck::NoPath),
+                    signature: FileSignature::new(SignatureCheck::NoPath),
+                }],
             };
             (ListField::ok(vec![e], "fake"), StageStatus::Ok)
         }
@@ -977,11 +1065,14 @@ pub(crate) mod fake {
             &self,
             _: &Deadline,
             paths: Vec<String>,
+            targets: TargetPaths,
             _: BTreeMap<String, Access>,
         ) -> (BTreeMap<String, FileSignature>, StageStatus) {
             self.act("signatures");
             let m = paths
                 .into_iter()
+                .chain(targets.executables)
+                .chain(targets.argument_files)
                 .map(|p| {
                     (
                         p,
@@ -1057,6 +1148,41 @@ mod tests {
         );
         assert_eq!(s.collected_at.as_deref(), Some("2026-11-08T12:00:00.000Z"));
         assert_eq!(s.tpm.present.status, Status::NeedsAdmin);
+        // Persistence targets get the stages' answers, not the resolver's
+        // placeholders.
+        let targets = &s.autostart.scheduled_tasks.value[0].targets;
+        for t in targets {
+            assert_eq!(t.signature.trust_result, Some(0), "{:?}", t.path);
+            assert_eq!(
+                t.access.folder.as_deref(),
+                Some(&[FolderRight::DeleteChild, FolderRight::WriteOwner][..])
+            );
+        }
+        let unresolved = &s.autostart.startup_entries.value[0].targets[0];
+        assert_eq!(unresolved.access.check, AccessCheck::NoPath);
+        assert_eq!(unresolved.signature.check, SignatureCheck::NoPath);
+    }
+
+    #[test]
+    fn target_paths_are_unique_and_an_argument_file_wins() {
+        let t = |role, path: Option<&str>| PersistenceTarget {
+            action: 0,
+            role,
+            path: path.map(str::to_owned),
+            resolution: TargetResolution::AsWritten,
+            access: Access::not_probed(AccessCheck::Error),
+            signature: FileSignature::new(SignatureCheck::Error),
+        };
+        let list = [
+            t(TargetRole::Executable, Some(r"C:\a.exe")),
+            t(TargetRole::Executable, Some(r"C:\a.exe")),
+            t(TargetRole::Executable, Some(r"C:\b.cmd")),
+            t(TargetRole::ArgumentFile, Some(r"C:\b.cmd")),
+            t(TargetRole::Executable, None),
+        ];
+        let p = target_paths(list.iter());
+        assert_eq!(p.executables, vec![r"C:\a.exe".to_owned()]);
+        assert_eq!(p.argument_files, vec![r"C:\b.cmd".to_owned()]);
     }
 
     /// The acceptance test for the timeout requirement: a WMI query that
@@ -1117,6 +1243,10 @@ mod tests {
             s.sample.processes.value[0].company.as_deref(),
             Some("Contoso")
         );
+        // The same for a persistence target.
+        let t = &s.autostart.scheduled_tasks.value[0].targets[1];
+        assert_eq!(t.signature.check, SignatureCheck::Error);
+        assert_eq!(t.access.check, AccessCheck::Checked);
     }
 
     #[test]

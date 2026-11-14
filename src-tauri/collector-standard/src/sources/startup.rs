@@ -12,6 +12,35 @@ use super::{reason, stage_status};
 use crate::ffi::{self, OsError};
 use crate::model::*;
 use crate::stage::Deadline;
+use crate::targets::{self, Env};
+
+/// The system as the target resolver sees it (ADR 0012 §2).
+struct RealEnv {
+    system32: Option<String>,
+}
+
+impl RealEnv {
+    fn new() -> Self {
+        Self {
+            system32: ffi::sys::system_dir(),
+        }
+    }
+}
+
+impl Env for RealEnv {
+    fn expand(&self, s: &str) -> String {
+        ffi::sys::expand_env(s)
+    }
+    fn is_local(&self, path: &str) -> bool {
+        ffi::sys::is_local_file_path(path)
+    }
+    fn is_file(&self, path: &str) -> bool {
+        ffi::sys::is_existing_file(path)
+    }
+    fn system32(&self) -> Option<String> {
+        self.system32.clone()
+    }
+}
 
 const RUN_KEYS: [(ffi::registry::Root, &str, StartupLocation); 8] = {
     use StartupLocation::*;
@@ -54,6 +83,7 @@ const RUN_KEYS: [(ffi::registry::Root, &str, StartupLocation); 8] = {
 
 pub fn startup_entries(d: &Deadline) -> (ListField<StartupEntry>, StageStatus) {
     let _com = ffi::com::init(); // IShellLinkW
+    let env = RealEnv::new();
     let mut out = Vec::new();
     let mut all_ok = true;
 
@@ -61,11 +91,16 @@ pub fn startup_entries(d: &Deadline) -> (ListField<StartupEntry>, StageStatus) {
         match ffi::registry::open(root, path) {
             Ok(key) => {
                 for (name, value) in key.values() {
+                    let command = value.as_str().map(str::to_owned);
+                    let targets = command
+                        .as_deref()
+                        .map(|c| targets::command_line(&env, c))
+                        .unwrap_or_default();
                     out.push(StartupEntry {
                         name,
-                        command: value.as_str().map(str::to_owned),
+                        command,
                         location,
-                        targets: Vec::new(),
+                        targets,
                     });
                 }
             }
@@ -111,26 +146,31 @@ pub fn startup_entries(d: &Deadline) -> (ListField<StartupEntry>, StageStatus) {
             // The command is what runs: a shortcut's target and arguments,
             // or the file itself. It may contain the user name; redaction
             // on export handles that (ADR 0011 §6).
-            let command = if name.to_ascii_lowercase().ends_with(".lnk") {
+            let (command, targets) = if name.to_ascii_lowercase().ends_with(".lnk") {
                 match ffi::shell::shortcut_target(&full) {
-                    Ok((target, args)) => Some(if args.is_empty() {
-                        target
-                    } else {
-                        format!("{target} {args}")
-                    }),
+                    Ok((target, args)) => {
+                        let t = targets::startup_file(&env, &full, Some((&target, &args)));
+                        let command = if args.is_empty() {
+                            target
+                        } else {
+                            format!("{target} {args}")
+                        };
+                        (Some(command), t)
+                    }
                     Err(_) => {
                         all_ok = false;
-                        None
+                        (None, Vec::new())
                     }
                 }
             } else {
-                Some(full)
+                let t = targets::startup_file(&env, &full, None);
+                (Some(full), t)
             };
             out.push(StartupEntry {
                 name,
                 command,
                 location,
-                targets: Vec::new(),
+                targets,
             });
         }
     }
@@ -160,6 +200,7 @@ pub fn scheduled_tasks(d: &Deadline) -> (ListField<ScheduledTask>, StageStatus) 
     let src = "taskschd:ITaskService";
     match ffi::tasks::enumerate(d) {
         Ok(e) => {
+            let env = RealEnv::new();
             let list = e
                 .tasks
                 .into_iter()
@@ -167,12 +208,19 @@ pub fn scheduled_tasks(d: &Deadline) -> (ListField<ScheduledTask>, StageStatus) 
                     path: t.path,
                     name: t.name,
                     state: state_name(t.state),
+                    targets: t
+                        .actions
+                        .iter()
+                        .enumerate()
+                        .flat_map(|(i, (execute, arguments))| {
+                            targets::task_action(&env, i as u32, execute, arguments)
+                        })
+                        .collect(),
                     actions: t
                         .actions
                         .into_iter()
                         .map(|(execute, arguments)| TaskAction { execute, arguments })
                         .collect(),
-                    targets: Vec::new(),
                     last_run_time: t.last_run_time,
                 })
                 .collect();
