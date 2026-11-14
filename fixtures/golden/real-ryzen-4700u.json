@@ -31,6 +31,13 @@
       "kernelProbe": 0,
       "nameList": 3
     },
+    "coverage": {
+      "key": "risk.coverage.indicator_complete",
+      "params": {
+        "evaluated": 3,
+        "total": 4
+      }
+    },
     "lifetimeCpu": [
       "svchost.exe:unavailable:no_start_time",
       "explorer.exe:clear:0.8",

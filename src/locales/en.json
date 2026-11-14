@@ -73,6 +73,15 @@
       "review": "Some indicators worth review. Items: {count}. This is not a verdict that anything is malicious.",
       "none": "No indicators worth review were found in what this scan can see."
     },
+    "coverage": {
+      "indicator_complete": "Checked for this indicator: {evaluated} of {total} running programs. None was blocked for lack of rights.",
+      "indicator": "Checked for this indicator: {evaluated} of {total} running programs. Needing elevated rights: {needsAdmin}, of which system services: {services}, and system processes or programs started elevated in your session: {inSession}. No program you started from your account without elevation is blocked for lack of rights.",
+      "indicator_other_sessions": "Checked for this indicator: {evaluated} of {total} running programs. Needing elevated rights: {needsAdmin}, of which system services: {services}, system processes or programs started elevated in your session: {inSession}, and programs in other users' sessions: {otherSessions}. No program you started from your account without elevation is blocked for lack of rights."
+    },
+    "excluded": {
+      "signed_in_writable": "Evaluated and set aside: the file is in a writable location but has a valid signature.",
+      "signed_in_protected": "Evaluated and set aside: everything this entry starts is a signed file in a location your account cannot write to."
+    },
     "note": {
       "not_antivirus": "This is a triage tool, not an antivirus. It shows indicators worth review; it cannot confirm or rule out malware.",
       "unlock_adds_paths": "Some program paths and signatures need administrator rights. Unlock adds them; the other indicators are already computed.",

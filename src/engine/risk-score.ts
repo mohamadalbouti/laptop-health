@@ -57,6 +57,8 @@ export type RiskLevel = 'none' | 'review' | 'strong';
 
 export interface ProcessRisk {
   pid: number;
+  /** Terminal Services session (v3); null when the collector did not say. */
+  sessionId: number | null;
   /** Display-safe (safeText). */
   name: string;
   path: string | null;
@@ -87,7 +89,24 @@ export interface PersistenceItem {
   basis: 'targets' | 'name_list';
 }
 
-export type Coverage = Record<IndicatorKey, { evaluated: number; excluded: number; unavailable: number; needsAdmin: number }>;
+/**
+ * Per indicator, over every scanned process (ADR 0012 §5):
+ * evaluated (hit, clear or excluded) + unavailable + needsAdmin = total.
+ * needsAdmin is split by where the blocked process lives: services (session
+ * 0), inSession (the session the scan ran in: system processes, or programs
+ * started elevated there), otherSessions (another user, or session unknown).
+ */
+export interface IndicatorCoverage {
+  total: number;
+  evaluated: number;
+  excluded: number;
+  unavailable: number;
+  needsAdmin: number;
+  services: number;
+  inSession: number;
+  otherSessions: number;
+}
+export type Coverage = Record<IndicatorKey, IndicatorCoverage>;
 
 export type RiskReport =
   | {
@@ -99,6 +118,8 @@ export type RiskReport =
       persistence: PersistenceItem[];
       persistenceStatus: { startup: FactStatus; tasks: FactStatus };
       coverage: Coverage;
+      /** One translatable sentence per indicator saying what was and was not checked. */
+      coverageMessages: Record<IndicatorKey, Msg>;
       /**
        * How "unusual location" was decided, counted per process: by the
        * kernel's access answer (v3) or by the old folder-name list (v2
@@ -298,6 +319,9 @@ interface Ctx {
 
 function lifetimeCpu(proc: unknown, ctx: Ctx): Indicator {
   const cfg = data.lifetimeCpu;
+  // The process could not be opened at user privilege, so its times were
+  // never read. That is "needs elevation", not "no data" (ADR 0012 §5).
+  if (own(proc, 'openStatus') === 'needs_admin') return { status: 'needs_admin', detail: { reason: 'process_not_opened' } };
   const start = toEpochMs(own(proc, 'startTime'));
   const total = finite(own(proc, 'cpuTimeTotalMs'));
   if (start === null) return { status: 'unavailable', detail: { reason: 'no_start_time' } };
@@ -434,6 +458,7 @@ export function scoreProcess(proc: unknown, ctx: Ctx): ProcessRisk {
   const level: RiskLevel = score >= data.levels.strong ? 'strong' : score >= data.levels.review ? 'review' : 'none';
   return {
     pid,
+    sessionId: finite(own(proc, 'sessionId')),
     name: safeText(rawName, 120),
     path: typeof rawPath === 'string' && rawPath !== '' ? safeText(rawPath, 300) : null,
     score,
@@ -619,7 +644,25 @@ function buildContext(snapshot: unknown): Ctx {
 }
 
 const emptyCoverage = (): Coverage =>
-  Object.fromEntries(INDICATORS.map((k) => [k, { evaluated: 0, excluded: 0, unavailable: 0, needsAdmin: 0 }])) as Coverage;
+  Object.fromEntries(
+    INDICATORS.map((k) => [k, { total: 0, evaluated: 0, excluded: 0, unavailable: 0, needsAdmin: 0, services: 0, inSession: 0, otherSessions: 0 }]),
+  ) as Coverage;
+
+/**
+ * The sentence for one indicator. It states counts and one structural
+ * fact: Windows lets a program opened from an unelevated session be read
+ * by that session. It does not claim "everything running as you is
+ * covered": who owns a blocked process is not readable without elevation,
+ * and a program you start elevated runs as you and is blocked.
+ */
+function coverageMessage(c: IndicatorCoverage): Msg {
+  const base = { evaluated: c.evaluated, total: c.total };
+  if (c.needsAdmin === 0) return msg('risk.coverage.indicator_complete', base);
+  const split = { ...base, needsAdmin: c.needsAdmin, services: c.services, inSession: c.inSession };
+  return c.otherSessions === 0
+    ? msg('risk.coverage.indicator', split)
+    : msg('risk.coverage.indicator_other_sessions', { ...split, otherSessions: c.otherSessions });
+}
 
 /**
  * Every scanned process with all its indicators, flagged or not (Idle and
@@ -654,16 +697,24 @@ export function riskReport(snapshot: unknown): RiskReport {
     const coverage = emptyCoverage();
     const all = scoreAll(snapshot, ctx);
     const locationBasis = { kernelProbe: 0, nameList: 0 };
+    const scanSession = finite(at(snapshot, 'collector', 'sessionId'));
 
     for (const r of all) {
       for (const k of INDICATORS) {
         const s = r.indicators[k].status;
+        const c = coverage[k];
+        c.total++;
         // An excluded indicator was evaluated; it is counted apart from
         // "clear" so the report can say how many were set aside.
-        if (s === 'hit' || s === 'clear' || s === 'excluded') coverage[k].evaluated++;
-        if (s === 'excluded') coverage[k].excluded++;
-        else if (s === 'needs_admin') coverage[k].needsAdmin++;
-        else if (s === 'unavailable') coverage[k].unavailable++;
+        if (s === 'hit' || s === 'clear' || s === 'excluded') c.evaluated++;
+        if (s === 'excluded') c.excluded++;
+        else if (s === 'unavailable') c.unavailable++;
+        else if (s === 'needs_admin') {
+          c.needsAdmin++;
+          if (r.sessionId === 0) c.services++;
+          else if (r.sessionId !== null && r.sessionId === scanSession) c.inSession++;
+          else c.otherSessions++;
+        }
       }
       const basis = r.indicators.writableLocation.detail?.basis;
       if (basis === 'kernel_probe') locationBasis.kernelProbe++;
@@ -707,6 +758,7 @@ export function riskReport(snapshot: unknown): RiskReport {
       persistence: pers.items,
       persistenceStatus: pers.status,
       coverage,
+      coverageMessages: Object.fromEntries(INDICATORS.map((k) => [k, coverageMessage(coverage[k])])) as Record<IndicatorKey, Msg>,
       locationBasis,
       limitedWithoutAdmin,
       banner,

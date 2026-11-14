@@ -49,8 +49,18 @@
       "kernelProbe": 6,
       "nameList": 0
     },
+    "coverage": {
+      "key": "risk.coverage.indicator",
+      "params": {
+        "evaluated": 6,
+        "total": 7,
+        "needsAdmin": 1,
+        "services": 1,
+        "inSession": 0
+      }
+    },
     "lifetimeCpu": [
-      "svchost.exe:unavailable:no_start_time",
+      "svchost.exe:needs_admin:process_not_opened",
       "explorer.exe:clear:0.8",
       "msedge.exe:clear:4",
       "Code.exe:clear:2.5",

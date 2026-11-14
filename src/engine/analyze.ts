@@ -107,7 +107,7 @@ function derivedRows(p: Omit<Prepared, 'diagnostics'>): DerivedRow[] {
     rows.push({
       key: 'lifetime_cpu',
       source: 'process_times',
-      status: risk.coverage.lifetimeCpu.evaluated > 0 ? 'ok' : 'unavailable',
+      status: risk.coverage.lifetimeCpu.evaluated > 0 ? 'ok' : risk.coverage.lifetimeCpu.needsAdmin > 0 ? 'needs_admin' : 'unavailable',
       value: { kind: 'value', text: `${risk.coverage.lifetimeCpu.evaluated}/${risk.scanned}` },
     });
   }

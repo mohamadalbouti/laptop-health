@@ -330,3 +330,18 @@ winlogon و fontdrvhost و atieclxx).
 - ميزتا `ApplicationModel` و `Management_Deployment` و
   `Win32_Storage_Packaging_Appx` من حزمة `windows` الموجودة. `Cargo.lock`
   لم يتغير.
+
+**الوحدة 8 (التغطية):**
+
+- ثلاثة مفاتيح بدل واحد: `risk.coverage.indicator_complete` (لا شيء
+  محجوب)، `risk.coverage.indicator` (الحالة المعتادة)، و
+  `risk.coverage.indicator_other_sessions` حين توجد عمليات محجوبة في جلسة
+  مستخدم آخر أو جلستها مجهولة. بدون الثالث لا يساوي مجموع الأقسام
+  `needsAdmin` على جهاز فيه أكثر من مستخدم.
+- الجملة الختامية صيغت عن الصلاحيات لا عن النتيجة: "نقص الصلاحيات لا
+  يحجب أي برنامج شغّلته من حسابك دون رفع صلاحيات". "مغطّى" وحدها لا تصدق
+  على مؤشر تعذّر لسبب آخر (ميزانية التوقيع، عملية عمرها أقل من دقيقة).
+- جلسة الفحص مجهولة أو هي الجلسة 0: لا يُنسب شيء إلى "جلستك".
+- لقطة v2 (بلا `openStatus`) تبقى على القراءة القديمة `unavailable`.
+- مفتاحان للعرض في الواجهة: `risk.excluded.signed_in_writable` و
+  `risk.excluded.signed_in_protected`.
