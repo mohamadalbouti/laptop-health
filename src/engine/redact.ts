@@ -2,8 +2,10 @@
 // report and exports (SPEC-SECURITY §8, ADR 0010). Redacted is the default;
 // the full version needs mode 'full' and comes with a warning list.
 //
-// Removed: the user name in any path, IPv4 and IPv6 addresses, the `user`
-// of startup entries (it can be DEVICE\name), and the value of any key
+// Removed: the user name in any path, the machine part of account SIDs
+// (per-user task names carry them), IPv4 and IPv6 addresses, any `user`
+// key (schema v1 startup entries carried DEVICE\name; v2 dropped the
+// field, ADR 0011), and the value of any key
 // that looks like a device name or a serial number. The schema collects
 // none of the last two; this is defense in depth.
 // Pure, never throws.
@@ -25,6 +27,16 @@ export const USER_DIR_SOURCE = String.raw`([A-Za-z]:[\\/]Users[\\/])([^\\/"\r\n]
 const USER_DIR = new RegExp(USER_DIR_SOURCE, 'gi');
 const SHARED_PROFILES = /^(Public|Default|Default User|All Users)$/i;
 
+/**
+ * The machine or domain part of an account SID: S-1-5-21-<a>-<b>-<c>.
+ * Windows names per-user scheduled tasks after it. The RID that follows
+ * (-1001, -500) and well-known SIDs (S-1-5-18) are not identifying and
+ * are kept. Shared with tools/lib/sanitize.ts and leak-patterns.ts.
+ */
+export const ACCOUNT_SID_SOURCE = String.raw`\bS-1-5-21-\d+-\d+-\d+`;
+export const SID_PLACEHOLDER = 'S-1-5-21-REDACTED';
+const ACCOUNT_SID = new RegExp(ACCOUNT_SID_SOURCE, 'gi');
+
 const DEVICE_KEYS = /^(computer|computerName|hostname|hostName|deviceName|machineName|user|userName|owner)$/i;
 const SERIAL_KEYS = /serial/i;
 
@@ -35,7 +47,7 @@ export function redactText(s: string): string {
     const noUser = s.replace(USER_DIR, (_m, prefix: string, name: string) =>
       SHARED_PROFILES.test(name) ? `${prefix}${name}` : `${prefix}${USER_PLACEHOLDER}`,
     );
-    return replaceIps(noUser, () => REDACTED_IP);
+    return replaceIps(noUser.replace(ACCOUNT_SID, SID_PLACEHOLDER), () => REDACTED_IP);
   } catch {
     return REDACTED;
   }

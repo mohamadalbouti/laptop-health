@@ -35,7 +35,7 @@
         "score": 172,
         "hits": [
           "masquerade",
-          "suspiciousPath",
+          "writableLocation",
           "signature",
           "lifetimeCpu",
           "gpuNoWindow",
@@ -44,10 +44,30 @@
       }
     ],
     "persistence": [
-      "task:suspicious_dir"
+      "startup:review:script_command",
+      "task:excluded:suspicious_dir",
+      "task:excluded:script_command",
+      "task:review:suspicious_dir+writable_target"
     ],
+    "excluded": [
+      "writableLocation:1"
+    ],
+    "locationBasis": {
+      "kernelProbe": 4,
+      "nameList": 0
+    },
+    "coverage": {
+      "key": "risk.coverage.indicator",
+      "params": {
+        "evaluated": 4,
+        "total": 5,
+        "needsAdmin": 1,
+        "services": 1,
+        "inSession": 0
+      }
+    },
     "lifetimeCpu": [
-      "svchost.exe:clear:1",
+      "svchost.exe:needs_admin:process_not_opened",
       "explorer.exe:clear:0.8",
       "msedge.exe:clear:4",
       "Code.exe:clear:2.5",

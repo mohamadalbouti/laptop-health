@@ -53,8 +53,11 @@
     "reason": {
       "miner_name": "The program name matches a known mining program ({match}).",
       "masquerade": "Uses the name of a Windows system process ({name}) but runs from outside the system folder.",
-      "hidden_characters": "The name or path contains hidden or text-direction characters, which can disguise a file's real name or extension.",
+      "hidden_characters": "The program's name, path or company details contain characters that reverse text direction. They are used to make a file's extension look like another.",
+      "control_characters": "The file name or path contains control characters that Windows does not allow in file names by ordinary means.",
       "suspicious_path": "Runs from a temporary folder or a folder installed programs do not normally run from.",
+      "writable_location": "Its file is in a folder your account can write to without administrator rights, and it is unsigned or its signature is invalid. This is where unwanted programs usually put their files.",
+      "writable_location_signed": "Its file is in a folder your account can write to without administrator rights, but it has a valid signature.",
       "unsigned": "The executable has no digital signature.",
       "invalid_signature": "The executable's digital signature is invalid or damaged.",
       "lifetime_cpu_high": "Used {pct}% of the processor on average over the whole {hours} hours it has been running.",
@@ -69,6 +72,15 @@
       "pool_port": "Connections to mining-pool ports worth review. Programs: {count}.",
       "review": "Some indicators worth review. Items: {count}. This is not a verdict that anything is malicious.",
       "none": "No indicators worth review were found in what this scan can see."
+    },
+    "coverage": {
+      "indicator_complete": "Checked for this indicator: {evaluated} of {total} running programs. None was blocked for lack of rights.",
+      "indicator": "Checked for this indicator: {evaluated} of {total} running programs. Needing elevated rights: {needsAdmin}, of which system services: {services}, and system processes or programs started elevated in your session: {inSession}. No program you started from your account without elevation is blocked for lack of rights.",
+      "indicator_other_sessions": "Checked for this indicator: {evaluated} of {total} running programs. Needing elevated rights: {needsAdmin}, of which system services: {services}, system processes or programs started elevated in your session: {inSession}, and programs in other users' sessions: {otherSessions}. No program you started from your account without elevation is blocked for lack of rights."
+    },
+    "excluded": {
+      "signed_in_writable": "Evaluated and set aside: the file is in a writable location but has a valid signature.",
+      "signed_in_protected": "Evaluated and set aside: everything this entry starts is a signed file in a location your account cannot write to."
     },
     "note": {
       "not_antivirus": "This is a triage tool, not an antivirus. It shows indicators worth review; it cannot confirm or rule out malware.",

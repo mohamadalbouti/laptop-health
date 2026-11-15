@@ -1,18 +1,20 @@
-// Turns a v3 laptop-report.html into a sanitized snapshot (ADR 0006).
-// Pure: takes the HTML text, returns data. The CLI wrapper is
-// tools/sanitize-fixture.ts.
+// Turns a real capture into a sanitized hardware fixture (ADR 0006): a
+// snapshot written by the collector (lh-collect), or a laptop-report.html
+// from the PowerShell reference (v3). Pure: takes the input, returns data.
+// The CLI wrapper is tools/sanitize-fixture.ts.
 //
 // Defense in depth: v3ToSnapshot already drops every software-inventory
 // section; afterwards every string is scrubbed for user paths and IPs, and
 // the result is re-scanned with the exact patterns check:fixtures uses.
 // Any remaining leak throws: a fixture is never written with one.
 
-import type { Snapshot } from '../../schema/src/snapshot.ts';
-import { REDACTED_IP, USER_DIR_SOURCE } from '../../src/engine/redact.ts';
+import { SCHEMA_VERSION, type Snapshot } from '../../schema/src/snapshot.ts';
+import { normalizeSnapshot } from '../../src/engine/normalize.ts';
+import { ACCOUNT_SID_SOURCE, REDACTED_IP, SID_PLACEHOLDER, USER_DIR_SOURCE } from '../../src/engine/redact.ts';
 import { replaceIps } from '../../src/engine/ip-address.ts';
 import { DEVICE_PLACEHOLDER, USER_PLACEHOLDER, findKeyLeaks, findTextLeaks } from './leak-patterns.ts';
 import { toFixtureJson } from './fixture-json.ts';
-import { v3ToSnapshot, type V3Overrides } from './v3-to-snapshot.ts';
+import { FIXED_INSTALL_DATE, v3ToSnapshot, type V3Overrides } from './v3-to-snapshot.ts';
 
 const PAYLOAD = /<script\b[^>]*\bid\s*=\s*["']payload["'][^>]*>([\s\S]*?)<\/script\s*>/i;
 
@@ -36,14 +38,15 @@ export function extractV3Payload(html: string): Record<string, unknown> {
 
 // Same patterns as the product's export redaction (ADR 0010).
 const USER_DIR = new RegExp(USER_DIR_SOURCE, 'gi');
+const ACCOUNT_SID = new RegExp(ACCOUNT_SID_SOURCE, 'gi');
 
-/** Scrub one string: personal user directory and IP addresses. */
+/** Scrub one string: personal user directory, account SID and IP addresses. */
 export function scrubString(s: string, identities: readonly string[] = []): string {
   let out = s.replace(USER_DIR, (_m, prefix: string, name: string) =>
     /^(Public|Default|All Users)$/i.test(name) ? `${prefix}${name}` : `${prefix}${USER_PLACEHOLDER}`,
   );
   // Not an address at all, so the leak guard has nothing to allow.
-  out = replaceIps(out, () => REDACTED_IP);
+  out = replaceIps(out.replace(ACCOUNT_SID, SID_PLACEHOLDER), () => REDACTED_IP);
   for (const id of identities) {
     if (id.length >= 3) out = out.split(id).join(DEVICE_PLACEHOLDER);
   }
@@ -76,6 +79,53 @@ export function sanitizeV3Report(html: string, overrides: V3Overrides = {}, coll
   const snapshot = scrubDeep(v3ToSnapshot(payload, overrides, collectedAt), identities);
   const json = toFixtureJson(snapshot);
 
+  refuseLeaks(snapshot, json);
+  return { snapshot, json };
+}
+
+const REMOVED = 'removed_by_sanitizer';
+
+/**
+ * A collector snapshot (current schema) reduced to its hardware section.
+ * The same rules as the v3 path, applied to the same fields (ADR 0006):
+ *
+ * - removed: every process, GPU-per-process row and TCP connection;
+ *   every startup entry, scheduled task and service (with their targets,
+ *   paths and signatures); stage timings;
+ * - replaced: the Windows install date (fixed placeholder), disk model
+ *   names and volume labels (null), the time of day of the capture;
+ * - then every remaining string is scrubbed (user directory, account SID,
+ *   IP address, and the `identities` given: computer and user name), and
+ *   the result must pass the exact patterns check:fixtures enforces.
+ *
+ * Only a snapshot of the current schema version is accepted, and only one
+ * the normalizer does not have to repair: a fixture built from a payload
+ * that needed fixing would hide the collector bug that caused it.
+ */
+export function sanitizeCollectorSnapshot(raw: unknown, identities: readonly string[] = []): SanitizeResult {
+  const { snapshot: s, issues, schema } = normalizeSnapshot(raw);
+  if (schema.received !== SCHEMA_VERSION) {
+    throw new SanitizeError(`not a schema v${SCHEMA_VERSION} snapshot (schemaVersion ${schema.received ?? 'missing'})`);
+  }
+  if (issues.length > 0) {
+    throw new SanitizeError(`the snapshot needed ${issues.length} repair(s), first: ${issues[0]!.code} ${issues[0]!.path}`);
+  }
+  const day = /^\d{4}-\d{2}-\d{2}(?=T)/.exec(s.collectedAt ?? '')?.[0];
+  if (day === undefined) throw new SanitizeError('the snapshot has no collectedAt');
+
+  const removed = <T>() => ({ value: [] as T[], status: 'unavailable' as const, source: REMOVED });
+  const reduced: Snapshot = {
+    ...s,
+    collectedAt: `${day}T00:00:00Z`,
+    collector: { ...s.collector, stageTimings: removed() },
+    system: { ...s.system, installDate: { value: FIXED_INSTALL_DATE, status: 'ok', source: 'sanitizer_placeholder' } },
+    disks: { ...s.disks, value: s.disks.value.map((d) => ({ ...d, friendlyName: null })) },
+    volumes: { ...s.volumes, value: s.volumes.value.map((v) => ({ ...v, label: null })) },
+    sample: { ...s.sample, processes: removed(), gpuEngineUsage: removed(), tcpConnections: removed() },
+    autostart: { startupEntries: removed(), scheduledTasks: removed(), services: removed() },
+  };
+  const snapshot = scrubDeep(reduced, identities);
+  const json = toFixtureJson(snapshot);
   refuseLeaks(snapshot, json);
   return { snapshot, json };
 }

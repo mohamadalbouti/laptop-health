@@ -1,5 +1,5 @@
 {
-  "now": "2026-01",
+  "now": "2026-11",
   "sectionErrors": [],
   "age": {
     "date": "2020-01",
@@ -26,8 +26,25 @@
     },
     "flagged": [],
     "persistence": [],
+    "excluded": [
+      "writableLocation:1"
+    ],
+    "locationBasis": {
+      "kernelProbe": 3,
+      "nameList": 0
+    },
+    "coverage": {
+      "key": "risk.coverage.indicator",
+      "params": {
+        "evaluated": 3,
+        "total": 4,
+        "needsAdmin": 1,
+        "services": 1,
+        "inSession": 0
+      }
+    },
     "lifetimeCpu": [
-      "svchost.exe:clear:1",
+      "svchost.exe:needs_admin:process_not_opened",
       "explorer.exe:clear:0.8",
       "msedge.exe:clear:4",
       "Code.exe:clear:2.5"
@@ -50,16 +67,17 @@
   },
   "reco": {
     "inside": [
-      "reco.inside.ram_soldered"
+      "reco.inside.ram_soldered",
+      "reco.inside.free_space"
     ],
     "ceiling": "limited",
     "tier": "mid"
   },
   "diagnostics": {
     "counts": {
-      "ok": 40,
+      "ok": 46,
       "needs_admin": 7,
-      "unavailable": 10,
+      "unavailable": 4,
       "parse_failed": 0,
       "unknown": 0
     },

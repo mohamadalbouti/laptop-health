@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { INDICATORS, riskReport, type ProcessRisk } from './risk-score.ts';
+import { INDICATORS, riskReport, scoreAll, type ProcessRisk } from './risk-score.ts';
 import { FIXTURE_NAMES, fixture } from '../../tests/helpers/fixtures.ts';
 import { junk, mutate, rng } from '../../tests/helpers/fuzz.ts';
 import { CH } from '../../tests/helpers/chars.ts';
@@ -44,7 +44,7 @@ describe('synth-miner: the disguised svchost', () => {
   it('is flagged strong with every expected indicator', () => {
     expect(m.level).toBe('strong');
     expect(m.indicators.masquerade.status).toBe('hit');
-    expect(m.indicators.suspiciousPath.status).toBe('hit');
+    expect(m.indicators.writableLocation.status).toBe('hit');
     expect(m.indicators.signature).toEqual({ status: 'hit', detail: { state: 'unsigned' } });
     expect(m.indicators.poolPort).toEqual({ status: 'hit', detail: { ports: [3333] } });
     expect(m.indicators.gpuNoWindow).toMatchObject({ status: 'hit' });
@@ -61,7 +61,12 @@ describe('synth-miner: the disguised svchost', () => {
 
   it('the scheduled task under \\Microsoft\\ pointing into Temp is reported', () => {
     expect(r.persistence).toContainEqual(
-      expect.objectContaining({ kind: 'task', name: '\\Microsoft\\Windows\\Update\\WindowsUpdateCheck', matched: ['suspicious_dir'] }),
+      expect.objectContaining({
+        kind: 'task',
+        name: '\\Microsoft\\Windows\\Update\\WindowsUpdateCheck',
+        matched: ['suspicious_dir', 'writable_target'],
+        status: 'review',
+      }),
     );
   });
 
@@ -102,13 +107,67 @@ describe('false positives from v3 are fixed', () => {
   });
 });
 
-describe('hidden characters', () => {
-  it('a zero-width space does not hide svchost from the masquerade check', () => {
+describe('hidden characters: risk and noise (ADR 0012 section 3)', () => {
+  const APP = 'C:\\Program Files\\App\\app.exe';
+  const hidden = (p: Partial<Proc>) => {
+    const s = withProc({ name: 'app.exe', path: APP, pathStatus: 'ok', ...p });
+    const r = scoreAll(s).find((x) => x.pid === 9000)!;
+    return { indicator: r.indicators.hiddenCharacters, reasons: r.reasons.map((m) => m.key), r };
+  };
+
+  it('a zero-width space does not hide svchost from the masquerade check, and is not itself a hit', () => {
     const s = withProc({ name: `svc${CH.ZWSP}host.exe`, path: 'C:\\ProgramData\\x\\svchost.exe', pathStatus: 'ok' });
     const p = proc9000(s)!;
     expect(p.indicators.masquerade.status).toBe('hit');
-    expect(p.indicators.hiddenCharacters.status).toBe('hit');
+    expect(p.indicators.hiddenCharacters.status).toBe('clear');
     expect(p.name).toBe('svchost.exe');
+  });
+
+  it.each([
+    ['LRE', CH.LRE], ['RLE', CH.RLE], ['PDF', CH.PDF], ['LRO', CH.LRO], ['RLO', CH.RLO],
+    ['LRI', CH.LRI], ['RLI', CH.RLI], ['FSI', CH.FSI], ['PDI', CH.PDI],
+  ])('%s is a hit in every field', (_, ch) => {
+    expect(hidden({ name: `invoice${ch}fdp.exe` }).indicator).toEqual({ status: 'hit', detail: { class: 'bidi_override', field: 'name' } });
+    expect(hidden({ path: `C:\\Users\\USER\\invoice${ch}fdp.exe` }).indicator.detail).toEqual({ class: 'bidi_override', field: 'path' });
+    expect(hidden({ company: `Micro${ch}soft` }).indicator.detail).toEqual({ class: 'bidi_override', field: 'company' });
+    const d = hidden({ description: `Setup${ch}` });
+    expect(d.indicator.detail).toEqual({ class: 'bidi_override', field: 'description' });
+    expect(d.reasons).toEqual(['risk.reason.hidden_characters']);
+  });
+
+  it.each([
+    ['NUL', CH.NUL], ['BEL', CH.BEL], ['ESC', CH.ESC], ['DEL', CH.DEL], ['NEL', CH.NEL], ['C1', CH.C1_LAST],
+    ['TAB', String.fromCharCode(9)], ['LF', String.fromCharCode(10)], ['CR', String.fromCharCode(13)],
+  ])('a control character (%s) is a hit in the name and path only', (_, ch) => {
+    const n = hidden({ name: `app${ch}.exe` });
+    expect(n.indicator).toEqual({ status: 'hit', detail: { class: 'control', field: 'name' } });
+    expect(n.reasons).toEqual(['risk.reason.control_characters']);
+    expect(hidden({ path: `C:\\Program Files\\App${ch}\\app.exe` }).indicator.detail).toEqual({ class: 'control', field: 'path' });
+    // In a version resource it is cleaned for display and not counted.
+    const c = hidden({ company: `Contoso${ch}`, description: `App${ch}` });
+    expect(c.indicator).toEqual({ status: 'clear' });
+    expect(c.r.score).toBe(0);
+  });
+
+  it.each([
+    ['ZWSP', CH.ZWSP], ['BOM', CH.BOM], ['WJ', CH.WJ], ['LRM', CH.LRM], ['RLM', CH.RLM], ['ALM', CH.ALM],
+    ['ZWNJ', CH.ZWNJ], ['ZWJ', CH.ZWJ],
+  ])('noise (%s) is not counted in any field', (_, ch) => {
+    const h = hidden({ name: `app${ch}.exe`, path: `C:\\Program Files\\App${ch}\\app.exe`, company: `ASUSTeK COMPUTER INC.${ch}`, description: `x${ch}` });
+    expect(h.indicator).toEqual({ status: 'clear' });
+    expect(h.r.score).toBe(0);
+  });
+
+  it('the real case: ASUSTeK COMPUTER INC. followed by U+200B is not flagged', () => {
+    const h = hidden({ company: `ASUSTeK COMPUTER INC.${CH.ZWSP}` });
+    expect(h.indicator.status).toBe('clear');
+    expect(h.r.level).toBe('none');
+  });
+
+  it('an Arabic file name with direction marks and ZWNJ is not flagged', () => {
+    const arabic = [0x62a, 0x642, 0x631, 0x64a, 0x631].map((c) => String.fromCodePoint(c)).join('');
+    const name = `${CH.RLM}${arabic}${CH.ZWNJ}${arabic}${CH.LRM}.exe`;
+    expect(hidden({ name, path: `C:\\Program Files\\App\\${name}` }).indicator).toEqual({ status: 'clear' });
   });
 
   it('RLO extension spoofing is an indicator, and the displayed name is cleaned', () => {
@@ -130,7 +189,7 @@ describe('graded: each indicator has its own status', () => {
     const s = withProc({ name: 'xmrig.exe', pathStatus: 'needs_admin', startTime: '2026-06-01T00:00:00Z', cpuTimeTotalMs: 0.6 * 12 * 3600_000 * 16 }, 'synth-no-admin');
     const p = proc9000(s)!;
     expect(p.indicators.minerName.status).toBe('hit');
-    expect(p.indicators.suspiciousPath.status).toBe('needs_admin');
+    expect(p.indicators.writableLocation.status).toBe('needs_admin');
     expect(p.indicators.signature.status).toBe('needs_admin');
     expect(p.indicators.lifetimeCpu.status).toBe('hit');
     expect(report(s).limitedWithoutAdmin).toBe(true);
@@ -143,6 +202,17 @@ describe('graded: each indicator has its own status', () => {
     m.signature = { check: 'error', trustResult: null };
     const p = report(s).flagged.find((x) => x.pid === 6666)!;
     expect(p.indicators.signature.status).toBe('unavailable');
+    expect(p.level).toBe('strong');
+  });
+
+  // ADR 0012 §0: an image on a share is never opened. Not opening it is
+  // not evidence either way: unavailable with the reason, never clear.
+  it('image on a network share: signature unavailable as skipped_remote, the rest still decide', () => {
+    const s = fixture('synth-miner');
+    const m = s.sample.processes.value.find((p) => p.pid === 6666)!;
+    m.signature = { check: 'skipped_remote', trustResult: null };
+    const p = report(s).flagged.find((x) => x.pid === 6666)!;
+    expect(p.indicators.signature).toEqual({ status: 'unavailable', detail: { state: 'skipped_remote' } });
     expect(p.level).toBe('strong');
   });
 

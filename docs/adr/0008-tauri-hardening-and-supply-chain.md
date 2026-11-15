@@ -66,5 +66,23 @@
 
 ### Rust
 
-يُملأ في المرحلة F. المتوقع: `tauri`، `serde`، `serde_json`، `wmi`
-(FFI/COM)، `windows` (FFI)، و `jsonschema` (تطوير).
+الجامع القياسي (`src-tauri/collector-standard`، ADR 0011):
+
+| الحزمة | السبب |
+|---|---|
+| `serde` (derive) | مرآة المخطط في `model.rs` |
+| `serde_json` | كتابة اللقطة |
+| `windows` (`cfg(windows)`، ميزات محددة) | FFI لكل واجهات النظام، محصور في `src/ffi/`. حزمة مايكروسوفت الرسمية؛ الميزات مذكورة واحدة واحدة في `Cargo.toml` |
+| `jsonschema` (تطوير فقط، `default-features = false`) | التحقق من مخرجات الجامع مقابل `schema/snapshot.json`. بلا الميزات الافتراضية لأنها تجلب عميل HTTP لحل `$ref` البعيدة |
+
+لا `wmi`: طبقة WMI رقيقة فوق `windows` بدلاً منه، لأن واجهته المتزامنة
+تنتظر بلا حد (ADR 0011 §3). `tauri` يُضاف في مرحلة الواجهة.
+
+#### ميزات `windows` أُضيفت بعد ADR 0011
+
+ليست تبعيات جديدة: ميزات من الحزمة نفسها، تُسجَّل هنا لأن كل ميزة تفتح
+سطح واجهات جديداً.
+
+| الميزة | ما تستدعيه | السبب |
+|---|---|---|
+| `Win32_System_RemoteDesktop` | `ProcessIdToSessionId` فقط | `process.sessionId` و `collector.sessionId` في المخطط v3 (ADR 0012 §5) |

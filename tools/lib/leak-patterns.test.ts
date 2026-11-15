@@ -4,10 +4,25 @@ import { findKeyLeaks, findTextLeaks } from './leak-patterns.ts';
 const kinds = (text: string) => findTextLeaks(text).map((l) => l.kind);
 
 describe('findTextLeaks', () => {
+  // ADR 0011: startupEntries.location is a label because this path
+  // carries the user name. If a collector ever sent the path, the
+  // fixture guard must still catch it.
+  it('flags a raw per-user Startup folder path, e.g. in startupEntries.location', () => {
+    const entry = { name: 'x', command: null, location: String.raw`C:\Users\alice\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Startup` };
+    expect(kinds(JSON.stringify({ autostart: { startupEntries: { value: [entry] } } }))).toContain('user-path');
+    expect(kinds(entry.location)).toContain('user-path');
+  });
+
   it('flags a personal user directory, raw and JSON-escaped', () => {
     expect(kinds('C:\\Users\\alice\\AppData')).toContain('user-path');
     expect(kinds('"C:\\\\Users\\\\alice\\\\AppData"')).toContain('user-path');
     expect(kinds('D:/Users/bob/x')).toContain('user-path');
+  });
+
+  it('flags an account SID in a task name, accepts the redacted form and well-known SIDs', () => {
+    expect(kinds(String.raw`OneDrive Reporting Task-S-1-5-21-1111111111-2222222222-3333333333-1002`)).toContain('sid');
+    expect(kinds('Task-S-1-5-21-REDACTED-1002')).not.toContain('sid');
+    expect(kinds('S-1-5-18 S-1-5-32-544')).not.toContain('sid');
   });
 
   it('accepts the USER placeholder', () => {

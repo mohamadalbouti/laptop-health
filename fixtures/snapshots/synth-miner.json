@@ -1,20 +1,23 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 3,
   "collectedAt": "2026-06-01T12:00:00Z",
   "collector": {
     "name": "synthetic",
     "version": "0",
     "platform": "windows",
     "elevated": true,
+    "sessionId": 1,
     "stageTimings": {
       "value": [
         {
           "stage": "hardware",
-          "ms": 900
+          "ms": 900,
+          "status": "ok"
         },
         {
           "stage": "sample",
-          "ms": 3000
+          "ms": 3000,
+          "status": "ok"
         }
       ],
       "status": "ok",
@@ -321,6 +324,13 @@
           "name": "System",
           "path": null,
           "pathStatus": "unavailable",
+          "openStatus": "ok",
+          "sessionId": 0,
+          "access": {
+            "check": "no_path",
+            "folder": null,
+            "file": null
+          },
           "company": null,
           "description": null,
           "workingSetBytes": 52428800,
@@ -331,7 +341,8 @@
           "hasVisibleWindow": false,
           "signature": {
             "check": "no_path",
-            "trustResult": null
+            "trustResult": null,
+            "package": null
           }
         },
         {
@@ -340,17 +351,25 @@
           "name": "svchost.exe",
           "path": null,
           "pathStatus": "needs_admin",
+          "openStatus": "needs_admin",
+          "sessionId": 0,
+          "access": {
+            "check": "no_path",
+            "folder": null,
+            "file": null
+          },
           "company": null,
           "description": null,
-          "workingSetBytes": 52428800,
-          "cpuTimeDeltaMs": 10,
-          "ioBytesDelta": 0,
-          "cpuTimeTotalMs": 8640000,
-          "startTime": "2026-05-31T06:00:00.000Z",
+          "workingSetBytes": null,
+          "cpuTimeDeltaMs": null,
+          "ioBytesDelta": null,
+          "cpuTimeTotalMs": null,
+          "startTime": null,
           "hasVisibleWindow": false,
           "signature": {
             "check": "no_path",
-            "trustResult": null
+            "trustResult": null,
+            "package": null
           }
         },
         {
@@ -359,6 +378,13 @@
           "name": "explorer.exe",
           "path": "C:\\Windows\\explorer.exe",
           "pathStatus": "ok",
+          "openStatus": "ok",
+          "sessionId": 1,
+          "access": {
+            "check": "checked",
+            "folder": [],
+            "file": []
+          },
           "company": "Microsoft Corporation",
           "description": "Windows Explorer",
           "workingSetBytes": 52428800,
@@ -369,7 +395,8 @@
           "hasVisibleWindow": true,
           "signature": {
             "check": "skipped_system_dir",
-            "trustResult": null
+            "trustResult": null,
+            "package": null
           }
         },
         {
@@ -378,6 +405,13 @@
           "name": "msedge.exe",
           "path": "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
           "pathStatus": "ok",
+          "openStatus": "ok",
+          "sessionId": 1,
+          "access": {
+            "check": "checked",
+            "folder": [],
+            "file": []
+          },
           "company": "Microsoft Corporation",
           "description": "Microsoft Edge",
           "workingSetBytes": 419430400,
@@ -388,7 +422,8 @@
           "hasVisibleWindow": true,
           "signature": {
             "check": "checked",
-            "trustResult": 0
+            "trustResult": 0,
+            "package": null
           }
         },
         {
@@ -397,6 +432,19 @@
           "name": "Code.exe",
           "path": "C:\\Users\\USER\\AppData\\Local\\Programs\\Microsoft VS Code\\Code.exe",
           "pathStatus": "ok",
+          "openStatus": "ok",
+          "sessionId": 1,
+          "access": {
+            "check": "checked",
+            "folder": [
+              "add_file",
+              "delete_child"
+            ],
+            "file": [
+              "write_data",
+              "delete"
+            ]
+          },
           "company": "Microsoft Corporation",
           "description": "Visual Studio Code",
           "workingSetBytes": 629145600,
@@ -407,7 +455,8 @@
           "hasVisibleWindow": true,
           "signature": {
             "check": "checked",
-            "trustResult": 0
+            "trustResult": 0,
+            "package": null
           }
         },
         {
@@ -416,6 +465,19 @@
           "name": "svchost.exe",
           "path": "C:\\Users\\USER\\AppData\\Local\\Temp\\svchost.exe",
           "pathStatus": "ok",
+          "openStatus": "ok",
+          "sessionId": 1,
+          "access": {
+            "check": "checked",
+            "folder": [
+              "add_file",
+              "delete_child"
+            ],
+            "file": [
+              "write_data",
+              "delete"
+            ]
+          },
           "company": null,
           "description": null,
           "workingSetBytes": 2147483648,
@@ -426,7 +488,8 @@
           "hasVisibleWindow": false,
           "signature": {
             "check": "checked",
-            "trustResult": -2146762496
+            "trustResult": -2146762496,
+            "package": null
           }
         }
       ],
@@ -463,8 +526,46 @@
         {
           "name": "SecurityHealth",
           "command": "%windir%\\system32\\SecurityHealthSystray.exe",
-          "location": "HKLM Run",
-          "user": null
+          "location": "hklm_run",
+          "targets": [
+            {
+              "action": 0,
+              "role": "executable",
+              "resolution": "as_written",
+              "access": {
+                "check": "checked",
+                "folder": [],
+                "file": []
+              },
+              "signature": {
+                "check": "skipped_system_dir",
+                "trustResult": null
+              },
+              "path": "C:\\Windows\\system32\\SecurityHealthSystray.exe"
+            }
+          ]
+        },
+        {
+          "name": "Updater",
+          "command": "powershell.exe -w hidden -enc SQBFAFgAIAAoAE4AZQB3AC0ATwBiAGoAZQBjAHQAKQA=",
+          "location": "hkcu_run",
+          "targets": [
+            {
+              "action": 0,
+              "role": "executable",
+              "resolution": "system32",
+              "access": {
+                "check": "checked",
+                "folder": [],
+                "file": []
+              },
+              "signature": {
+                "check": "skipped_system_dir",
+                "trustResult": null
+              },
+              "path": "C:\\Windows\\system32\\WindowsPowerShell\\v1.0\\powershell.exe"
+            }
+          ]
         }
       ],
       "status": "ok",
@@ -473,11 +574,110 @@
     "scheduledTasks": {
       "value": [
         {
+          "path": "\\Microsoft\\Windows\\Windows Defender\\",
+          "name": "Windows Defender Cache Maintenance",
+          "state": "Ready",
+          "actions": [
+            {
+              "execute": "C:\\ProgramData\\Microsoft\\Windows Defender\\Platform\\4.18.25090.3009-0\\MpCmdRun.exe",
+              "arguments": "-IdleTask -TaskName WdCacheMaintenance"
+            }
+          ],
+          "targets": [
+            {
+              "action": 0,
+              "role": "executable",
+              "resolution": "as_written",
+              "access": {
+                "check": "checked",
+                "folder": [],
+                "file": []
+              },
+              "signature": {
+                "check": "checked",
+                "trustResult": 0
+              },
+              "path": "C:\\ProgramData\\Microsoft\\Windows Defender\\Platform\\4.18.25090.3009-0\\MpCmdRun.exe"
+            }
+          ],
+          "lastRunTime": null
+        },
+        {
+          "path": "\\Microsoft\\Windows\\SMB\\",
+          "name": "UninstallSMB1ClientTask",
+          "state": "Ready",
+          "actions": [
+            {
+              "execute": "%windir%\\system32\\WindowsPowerShell\\v1.0\\powershell.exe",
+              "arguments": "-ExecutionPolicy Unrestricted -NonInteractive -NoProfile -WindowStyle Hidden -Command \"& %windir%\\system32\\WindowsPowerShell\\v1.0\\Modules\\SmbShare\\DisableUnusedSmb1.ps1 -Scenario Client\""
+            }
+          ],
+          "targets": [
+            {
+              "action": 0,
+              "role": "executable",
+              "resolution": "as_written",
+              "access": {
+                "check": "checked",
+                "folder": [],
+                "file": []
+              },
+              "signature": {
+                "check": "skipped_system_dir",
+                "trustResult": null
+              },
+              "path": "C:\\Windows\\system32\\WindowsPowerShell\\v1.0\\powershell.exe"
+            },
+            {
+              "action": 0,
+              "role": "argument_file",
+              "resolution": "as_written",
+              "access": {
+                "check": "checked",
+                "folder": [],
+                "file": []
+              },
+              "signature": {
+                "check": "checked",
+                "trustResult": 0
+              },
+              "path": "C:\\Windows\\system32\\WindowsPowerShell\\v1.0\\Modules\\SmbShare\\DisableUnusedSmb1.ps1"
+            }
+          ],
+          "lastRunTime": null
+        },
+        {
           "path": "\\Microsoft\\Windows\\Update\\",
           "name": "WindowsUpdateCheck",
           "state": "Ready",
           "actions": [
-            "C:\\Users\\USER\\AppData\\Local\\Temp\\svchost.exe --donate-level 1"
+            {
+              "execute": "C:\\Users\\USER\\AppData\\Local\\Temp\\svchost.exe",
+              "arguments": "--donate-level 1"
+            }
+          ],
+          "targets": [
+            {
+              "action": 0,
+              "role": "executable",
+              "resolution": "as_written",
+              "access": {
+                "check": "checked",
+                "folder": [
+                  "add_file",
+                  "delete_child"
+                ],
+                "file": [
+                  "write_data",
+                  "delete"
+                ]
+              },
+              "signature": {
+                "check": "checked",
+                "trustResult": -2146762496
+              },
+              "path": "C:\\Users\\USER\\AppData\\Local\\Temp\\svchost.exe"
+            }
           ],
           "lastRunTime": "2026-05-30T00:00:00.000Z"
         }

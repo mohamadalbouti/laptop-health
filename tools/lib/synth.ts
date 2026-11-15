@@ -18,6 +18,28 @@ type Tcp = Snapshot['sample']['tcpConnections']['value'][number];
 type Module = Snapshot['memory']['modules']['value'][number];
 type Gpu = Snapshot['gpus']['value'][number];
 type Disk = Snapshot['disks']['value'][number];
+type Access = NonNullable<Proc['access']>;
+type Target = NonNullable<Snapshot['autostart']['scheduledTasks']['value'][number]['targets']>[number];
+
+/** Kernel probe answers (schema v3, ADR 0012 §1). */
+export const PROTECTED: Access = { check: 'checked', folder: [], file: [] };
+export const USER_WRITABLE: Access = { check: 'checked', folder: ['add_file', 'delete_child'], file: ['write_data', 'delete'] };
+const NO_ACCESS: Access = { check: 'no_path', folder: null, file: null };
+
+/** A resolved persistence target (schema v3, ADR 0012 §2). */
+export const target = (t: Partial<Target> & { path: string }): Target => ({
+  action: 0,
+  role: 'executable',
+  resolution: 'as_written',
+  access: PROTECTED,
+  signature: { check: 'checked', trustResult: 0 },
+  ...t,
+});
+
+const DEFENDER = 'C:\\ProgramData\\Microsoft\\Windows Defender\\Platform\\4.18.25090.3009-0\\MpCmdRun.exe';
+export const POWERSHELL = 'C:\\Windows\\system32\\WindowsPowerShell\\v1.0\\powershell.exe';
+const SMB1_SCRIPT_RAW = '%windir%\\system32\\WindowsPowerShell\\v1.0\\Modules\\SmbShare\\DisableUnusedSmb1.ps1';
+const SMB1_SCRIPT = 'C:\\Windows\\system32\\WindowsPowerShell\\v1.0\\Modules\\SmbShare\\DisableUnusedSmb1.ps1';
 
 export const COLLECTED_AT = '2026-06-01T12:00:00Z';
 const UPTIME_HOURS = 30;
@@ -99,9 +121,10 @@ export function hardware(spec: HardwareSpec): Snapshot {
       version: '0',
       platform: 'windows',
       elevated: e !== undefined,
+      sessionId: 1,
       stageTimings: list([
-        { stage: 'hardware', ms: 900 },
-        { stage: 'sample', ms: 3000 },
+        { stage: 'hardware', ms: 900, status: 'ok' },
+        { stage: 'sample', ms: 3000, status: 'ok' },
       ]),
     },
     system: {
@@ -168,8 +191,44 @@ export function hardware(spec: HardwareSpec): Snapshot {
       tcpConnections: list([]),
     },
     autostart: {
-      startupEntries: list([{ name: 'SecurityHealth', command: '%windir%\\system32\\SecurityHealthSystray.exe', location: 'HKLM Run', user: null }]),
-      scheduledTasks: list([]),
+      startupEntries: list([
+        {
+          name: 'SecurityHealth',
+          command: '%windir%\\system32\\SecurityHealthSystray.exe',
+          location: 'hklm_run',
+          targets: [target({ path: 'C:\\Windows\\system32\\SecurityHealthSystray.exe', signature: { check: 'skipped_system_dir', trustResult: null } })],
+        },
+      ]),
+      // What a clean Windows 11 really has (ADR 0012, first real run): a
+      // Defender task that runs from \\ProgramData\\ and a Microsoft task
+      // that starts PowerShell hidden. Both matched the old name rules;
+      // both are signed files in protected folders.
+      scheduledTasks: list([
+        {
+          path: '\\Microsoft\\Windows\\Windows Defender\\',
+          name: 'Windows Defender Cache Maintenance',
+          state: 'Ready',
+          actions: [{ execute: DEFENDER, arguments: '-IdleTask -TaskName WdCacheMaintenance' }],
+          targets: [target({ path: DEFENDER })],
+          lastRunTime: null,
+        },
+        {
+          path: '\\Microsoft\\Windows\\SMB\\',
+          name: 'UninstallSMB1ClientTask',
+          state: 'Ready',
+          actions: [
+            {
+              execute: '%windir%\\system32\\WindowsPowerShell\\v1.0\\powershell.exe',
+              arguments: `-ExecutionPolicy Unrestricted -NonInteractive -NoProfile -WindowStyle Hidden -Command "& ${SMB1_SCRIPT_RAW} -Scenario Client"`,
+            },
+          ],
+          targets: [
+            target({ path: POWERSHELL, signature: { check: 'skipped_system_dir', trustResult: null } }),
+            target({ path: SMB1_SCRIPT, role: 'argument_file' }),
+          ],
+          lastRunTime: null,
+        },
+      ]),
       services: list([]),
     },
     perf: { diskBusyPct: ok(3), diskQueueLength: ok(0) },
@@ -181,21 +240,28 @@ export function hardware(spec: HardwareSpec): Snapshot {
 
 let nextPid = 1000;
 export function proc(p: Partial<Proc> & { name: string }): Proc {
+  const pathStatus = p.pathStatus ?? (p.path ? 'ok' : 'needs_admin');
   return {
     pid: p.pid ?? nextPid++,
     parentPid: p.parentPid ?? null,
     name: p.name,
     path: p.path ?? null,
-    pathStatus: p.pathStatus ?? (p.path ? 'ok' : 'needs_admin'),
+    pathStatus,
+    // v3: a path that needs admin means the process could not be opened.
+    openStatus: p.openStatus ?? (pathStatus === 'needs_admin' ? 'needs_admin' : 'ok'),
+    sessionId: p.sessionId === undefined ? 1 : p.sessionId,
+    access: p.access ?? (p.path ? PROTECTED : NO_ACCESS),
     company: p.company ?? null,
     description: p.description ?? null,
-    workingSetBytes: p.workingSetBytes ?? 50 * 1024 * 1024,
-    cpuTimeDeltaMs: p.cpuTimeDeltaMs ?? 10,
-    ioBytesDelta: p.ioBytesDelta ?? 0,
-    cpuTimeTotalMs: p.cpuTimeTotalMs ?? 5_000,
-    startTime: p.startTime ?? hoursBefore(COLLECTED_AT, 2),
+    // `undefined` means "use the default"; an explicit null is kept (a fact
+    // the collector could not read).
+    workingSetBytes: p.workingSetBytes === undefined ? 50 * 1024 * 1024 : p.workingSetBytes,
+    cpuTimeDeltaMs: p.cpuTimeDeltaMs === undefined ? 10 : p.cpuTimeDeltaMs,
+    ioBytesDelta: p.ioBytesDelta === undefined ? 0 : p.ioBytesDelta,
+    cpuTimeTotalMs: p.cpuTimeTotalMs === undefined ? 5_000 : p.cpuTimeTotalMs,
+    startTime: p.startTime === undefined ? hoursBefore(COLLECTED_AT, 2) : p.startTime,
     hasVisibleWindow: p.hasVisibleWindow ?? false,
-    signature: p.signature ?? { check: p.path ? 'checked' : 'no_path', trustResult: p.path ? 0 : null },
+    signature: p.signature ?? { check: p.path ? 'checked' : 'no_path', trustResult: p.path ? 0 : null, package: null },
   };
 }
 
@@ -223,10 +289,22 @@ export function ordinaryProcesses(collectedAt: string, threads: number, uptimeHo
       pid: 4,
       name: 'System',
       pathStatus: 'unavailable',
-      signature: { check: 'no_path', trustResult: null },
+      sessionId: 0,
+      signature: { check: 'no_path', trustResult: null, package: null },
       ...busy(0.5, uptimeHours),
     }),
-    proc({ name: 'svchost.exe', pathStatus: 'needs_admin', ...busy(1, uptimeHours) }),
+    // A service the standard collector cannot open: no handle, so no
+    // times, no path and no memory figures (schema v3 openStatus).
+    proc({
+      name: 'svchost.exe',
+      pathStatus: 'needs_admin',
+      sessionId: 0,
+      startTime: null,
+      cpuTimeTotalMs: null,
+      cpuTimeDeltaMs: null,
+      workingSetBytes: null,
+      ioBytesDelta: null,
+    }),
     proc({
       ...busy(0.8),
       name: 'explorer.exe',
@@ -234,7 +312,7 @@ export function ordinaryProcesses(collectedAt: string, threads: number, uptimeHo
       company: 'Microsoft Corporation',
       description: 'Windows Explorer',
       hasVisibleWindow: true,
-      signature: { check: 'skipped_system_dir', trustResult: null },
+      signature: { check: 'skipped_system_dir', trustResult: null, package: null },
     }),
     proc({
       ...busy(4),
@@ -254,6 +332,8 @@ export function ordinaryProcesses(collectedAt: string, threads: number, uptimeHo
       description: 'Visual Studio Code',
       workingSetBytes: 600 * 1024 * 1024,
       hasVisibleWindow: true,
+      // Installed per user: its folder is writable by the signed-in user.
+      access: USER_WRITABLE,
     }),
   ];
 }
@@ -384,7 +464,8 @@ export const miner = (realHardware?: Snapshot): Snapshot => {
     cpuTimeDeltaMs: 0.74 * 3000 * threads,
     cpuTimeTotalMs: cpuTotalFor(74, lifetimeH, threads),
     startTime: hoursBefore(now, lifetimeH),
-    signature: { check: 'checked', trustResult: TRUST_E_NOSIGNATURE },
+    access: USER_WRITABLE,
+    signature: { check: 'checked', trustResult: TRUST_E_NOSIGNATURE, package: null },
   });
   s.sample.processes.value.push(m);
   const conn: Tcp = { pid: 6666, remoteAddress: '203.0.113.50', remotePort: 3333, localPort: 51000, state: 5 };
@@ -394,8 +475,23 @@ export const miner = (realHardware?: Snapshot): Snapshot => {
     path: '\\Microsoft\\Windows\\Update\\',
     name: 'WindowsUpdateCheck',
     state: 'Ready',
-    actions: ['C:\\Users\\USER\\AppData\\Local\\Temp\\svchost.exe --donate-level 1'],
+    actions: [{ execute: 'C:\\Users\\USER\\AppData\\Local\\Temp\\svchost.exe', arguments: '--donate-level 1' }],
+    targets: [
+      target({
+        path: 'C:\\Users\\USER\\AppData\\Local\\Temp\\svchost.exe',
+        access: USER_WRITABLE,
+        signature: { check: 'checked', trustResult: TRUST_E_NOSIGNATURE },
+      }),
+    ],
     lastRunTime: hoursBefore(now, lifetimeH),
+  });
+  // The most common miner persistence line. powershell.exe is signed and
+  // protected; that must not vouch for the code it is handed.
+  s.autostart.startupEntries.value.push({
+    name: 'Updater',
+    command: 'powershell.exe -w hidden -enc SQBFAFgAIAAoAE4AZQB3AC0ATwBiAGoAZQBjAHQAKQA=',
+    location: 'hkcu_run',
+    targets: [target({ path: POWERSHELL, resolution: 'system32', signature: { check: 'skipped_system_dir', trustResult: null } })],
   });
   return s;
 };
@@ -413,8 +509,8 @@ export const injection = (): Snapshot => {
     proc({ pid: 7003, name: long, path: `C:\\${long}`, description: long }),
   );
   s.autostart.startupEntries.value.push(
-    { name: script, command: `cmd /c ${img}`, location: 'HKCU Run', user: null },
-    { name: spoof, command: long, location: 'HKCU Run', user: null },
+    { name: script, command: `cmd /c ${img}`, location: 'hkcu_run' },
+    { name: spoof, command: long, location: 'hkcu_run' },
   );
   s.autostart.services.value.push({ name: img, displayName: `${CH.RLO}${script}`, startMode: 'Auto', state: 'Running', pathName: long });
   s.cpu.name = ok(`${script} ${CH.RLO}U0631-i7`);
@@ -463,6 +559,32 @@ export const SYNTHETIC: Record<string, () => Snapshot> = {
   'synth-miner': () => miner(),
   'synth-injection': injection,
   'synth-bad-start-time': badStartTime,
+  'synth-v2-collector': () => v2Collector(),
+};
+
+/**
+ * The clean i7-1360P machine as a schema v2 collector sent it: no access
+ * facts, no openStatus or sessionId, no package facts, task actions as one
+ * joined string, no persistence targets. Keeps the engine's v2 path
+ * (name-list fallback, basis name_list; ADR 0012) under a golden file now
+ * that the real fixture is v3.
+ */
+export const v2Collector = (): Snapshot => {
+  const s = i7_1360p() as unknown as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+  s.schemaVersion = 2;
+  delete s.collector.sessionId;
+  for (const p of s.sample.processes.value) {
+    delete p.openStatus;
+    delete p.sessionId;
+    delete p.access;
+    delete p.signature.package;
+  }
+  for (const t of s.autostart.scheduledTasks.value) {
+    t.actions = t.actions.map((a: { execute: string; arguments: string }) => (a.arguments ? `${a.execute} ${a.arguments}` : a.execute));
+    delete t.targets;
+  }
+  for (const e of s.autostart.startupEntries.value) delete e.targets;
+  return s as unknown as Snapshot;
 };
 
 /** Real sanitized hardware + synthetic processes (ADR 0006). */
@@ -477,5 +599,8 @@ export function withSyntheticProcesses(realHardware: Snapshot): Snapshot {
   s.sample.processes = list(ordinaryProcesses(collectedAt, threads, uptime));
   s.sample.gpuEngineUsage = list([]);
   s.sample.tcpConnections = list([]);
+  // The synthetic processes live in sessions 0 and 1, so the scan does
+  // too, whatever session the real capture ran in.
+  s.collector.sessionId = 1;
   return s;
 }

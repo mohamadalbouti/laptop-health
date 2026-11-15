@@ -59,7 +59,7 @@ describe('each consistency rule fires', () => {
     s.autostart.scheduledTasks.value.push({ path: '\\', name: 't', state: null, actions: [], lastRunTime: '2026-07-01T00:00:00Z' });
     expect(consistencyProblems(s)).toEqual([
       'gpus[0].driverDate: 2030-01-01 is after collectedAt 2026-06-01T12:00:00Z',
-      'autostart.scheduledTasks[0].lastRunTime: 2026-07-01T00:00:00Z is after collectedAt 2026-06-01T12:00:00Z',
+      'autostart.scheduledTasks[2].lastRunTime: 2026-07-01T00:00:00Z is after collectedAt 2026-06-01T12:00:00Z',
     ]);
   });
 
@@ -98,18 +98,22 @@ describe('every committed fixture is consistent', () => {
 describe('real-ryzen-4700u: lifetime CPU is actually computed', () => {
   const s = fixture('real-ryzen-4700u');
   const all = scoreAll(s);
+  // The service svchost cannot be opened at user privilege: no times.
+  const opened = all.filter((p) => p.path !== null);
 
-  it('every scanned process gets a value, none is unavailable', () => {
-    expect(all.length).toBeGreaterThan(0);
-    for (const p of all) expect(['hit', 'clear'], p.name).toContain(p.indicators.lifetimeCpu.status);
+  it('every process the collector could open gets a value, none is unavailable', () => {
+    expect(opened.length).toBe(all.length - 1);
+    for (const p of opened) expect(['hit', 'clear'], p.name).toContain(p.indicators.lifetimeCpu.status);
     const r = riskReport(s);
     if (r.status !== 'ok') throw new Error('expected ok');
-    expect(r.coverage.lifetimeCpu).toEqual({ evaluated: all.length, unavailable: 0, needsAdmin: 0 });
+    const c = r.coverage.lifetimeCpu;
+    expect(c.evaluated).toBe(opened.length);
+    expect(c.unavailable + c.needsAdmin).toBe(1);
   });
 
   it('values are the designed averages, divided by this machine\'s real thread count', () => {
-    const pct = Object.fromEntries(all.map((p) => [p.name, p.indicators.lifetimeCpu.detail?.pct]));
-    expect(pct).toEqual({ 'svchost.exe': 1, 'explorer.exe': 0.8, 'msedge.exe': 4, 'Code.exe': 2.5 });
+    const pct = Object.fromEntries(opened.map((p) => [p.name, p.indicators.lifetimeCpu.detail?.pct]));
+    expect(pct).toEqual({ 'explorer.exe': 0.8, 'msedge.exe': 4, 'Code.exe': 2.5 });
   });
 });
 
@@ -120,7 +124,7 @@ describe('the start-time guard stays covered', () => {
   });
 
   it('the other processes in it are still computed', () => {
-    const rest = scoreAll(fixture('synth-bad-start-time')).filter((x) => x.pid !== BAD_START_PID);
+    const rest = scoreAll(fixture('synth-bad-start-time')).filter((x) => x.pid !== BAD_START_PID && x.path !== null);
     for (const p of rest) expect(p.indicators.lifetimeCpu.status).toBe('clear');
   });
 });

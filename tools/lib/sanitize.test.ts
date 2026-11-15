@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { normalizeSnapshot } from '../../src/engine/normalize.ts';
 import { findKeyLeaks, findTextLeaks } from './leak-patterns.ts';
-import { SanitizeError, extractV3Payload, refuseLeaks, sanitizeV3Report, scrubString } from './sanitize.ts';
+import { SanitizeError, extractV3Payload, refuseLeaks, sanitizeCollectorSnapshot, sanitizeV3Report, scrubString } from './sanitize.ts';
+import { SYNTHETIC } from './synth.ts';
 import { FIXED_INSTALL_DATE } from './v3-to-snapshot.ts';
 
 // A hostile v3 payload: every field ADR 0006 says must not survive is
@@ -66,6 +67,9 @@ describe('scrubString', () => {
   });
   it('replaces IPv4 and named identities', () => {
     expect(scrubString('10.1.2.3 on HOSTX1', ['HOSTX1'])).toBe('REDACTED_IP on DEVICE');
+  });
+  it('replaces the machine part of an account SID', () => {
+    expect(scrubString('Task-S-1-5-21-1111111111-2222222222-3333333333-1002')).toBe('Task-S-1-5-21-REDACTED-1002');
   });
 });
 
@@ -151,5 +155,78 @@ describe('sanitizeV3Report', () => {
     expect(() => refuseLeaks({}, '{"name":"CPU fe80::1c2b:3a4d"}')).toThrow(SanitizeError);
     expect(() => refuseLeaks({ computerName: 'DESKTOP-REAL' }, '{}')).toThrow(SanitizeError);
     expect(() => refuseLeaks({}, '{"at":"12:34:56","mac":"aa:bb:cc:dd:ee:ff"}')).not.toThrow();
+  });
+});
+
+describe('sanitizeCollectorSnapshot: a real lh-collect snapshot (schema v3)', () => {
+  // A full snapshot with everything ADR 0006 says must not survive planted
+  // in it, as a real capture would carry it.
+  const planted = () => {
+    const s = structuredClone(SYNTHETIC['synth-miner']!()) as any; // eslint-disable-line @typescript-eslint/no-explicit-any
+    s.collectedAt = '2026-11-14T21:37:05.123Z';
+    s.system.installDate = { value: '2019-03-14', status: 'ok', source: 'wmi' };
+    s.system.systemModel = { value: 'Book of DESKTOP-PLANTED9', status: 'ok', source: 'wmi' };
+    s.disks.value[0].friendlyName = 'PLANTED-DISK-MODEL';
+    s.volumes.value[0].label = 'Planted Label';
+    s.collector.stageTimings = { value: [{ stage: 'sample', ms: 10, status: 'ok' }], status: 'ok', source: 'collector' };
+    s.sample.processes.value[0].path = 'C:\\Users\\plantedperson\\AppData\\Local\\x.exe';
+    s.sample.tcpConnections.value.push({ pid: 1, remoteAddress: '10.20.30.40', remotePort: 443, localPort: 1, state: 5 });
+    s.autostart.startupEntries.value.push({ name: 'Planted', command: 'C:\\Users\\plantedperson\\run.exe', location: 'hkcu_run' });
+    s.autostart.services.value.push({ name: 'PlantedSvc', displayName: null, startMode: null, state: null, pathName: 'C:\\Users\\plantedperson\\svc.exe' });
+    s.gpus.value[0].name = 'GPU at C:\\Users\\plantedperson\\d with S-1-5-21-1111111111-2222222222-3333333333-1001';
+    return s;
+  };
+
+  it('keeps the hardware, removes the software inventory', () => {
+    const { snapshot, json } = sanitizeCollectorSnapshot(planted(), ['DESKTOP-PLANTED9']);
+    expect(snapshot.schemaVersion).toBe(3);
+    expect(snapshot.cpu).toEqual(planted().cpu);
+    expect(snapshot.battery).toEqual(planted().battery);
+    expect(snapshot.memory.modules.value.length).toBeGreaterThan(0);
+    for (const list of [
+      snapshot.sample.processes,
+      snapshot.sample.gpuEngineUsage,
+      snapshot.sample.tcpConnections,
+      snapshot.autostart.startupEntries,
+      snapshot.autostart.scheduledTasks,
+      snapshot.autostart.services,
+      snapshot.collector.stageTimings,
+    ]) {
+      expect(list).toEqual({ value: [], status: 'unavailable', source: 'removed_by_sanitizer' });
+    }
+    for (const gone of ['plantedperson', 'PLANTED-DISK-MODEL', 'Planted Label', 'PlantedSvc', 'DESKTOP-PLANTED9', '10.20.30.40', 'xmrig', 'svchost', '2019-03-14', '21:37', '1111111111']) {
+      expect(json, gone).not.toContain(gone);
+    }
+    expect(snapshot.system.installDate).toEqual({ value: FIXED_INSTALL_DATE, status: 'ok', source: 'sanitizer_placeholder' });
+    expect(snapshot.collectedAt).toBe('2026-11-14T00:00:00Z');
+    expect(snapshot.disks.value[0]!.friendlyName).toBeNull();
+    expect(snapshot.volumes.value[0]!.label).toBeNull();
+    expect(snapshot.system.systemModel.value).toBe('Book of DEVICE');
+  });
+
+  it('the result passes the exact patterns check:fixtures enforces, and normalizes with no repair', () => {
+    const { snapshot, json } = sanitizeCollectorSnapshot(planted());
+    expect(findTextLeaks(json)).toEqual([]);
+    expect(findKeyLeaks(snapshot)).toEqual([]);
+    expect(normalizeSnapshot(JSON.parse(json)).issues).toEqual([]);
+  });
+
+  it('does not modify its input', () => {
+    const input = planted();
+    const before = JSON.stringify(input);
+    sanitizeCollectorSnapshot(input);
+    expect(JSON.stringify(input)).toBe(before);
+  });
+
+  it('refuses another schema version, a snapshot that needed repair, or one with no date', () => {
+    const v2 = { ...planted(), schemaVersion: 2 };
+    expect(() => sanitizeCollectorSnapshot(v2)).toThrow(SanitizeError);
+    const broken = planted();
+    broken.gpus = [];
+    expect(() => sanitizeCollectorSnapshot(broken)).toThrow(/repair/);
+    const undated = planted();
+    undated.collectedAt = null;
+    expect(() => sanitizeCollectorSnapshot(undated)).toThrow(/collectedAt/);
+    expect(() => sanitizeCollectorSnapshot('not a snapshot')).toThrow(SanitizeError);
   });
 });

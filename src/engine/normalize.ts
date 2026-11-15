@@ -20,7 +20,7 @@ import {
   type TSchema,
 } from '@sinclair/typebox';
 import { Value } from '@sinclair/typebox/value';
-import { FIELD_STATUSES, LH_KIND, type FieldStatus } from '../../schema/src/field.ts';
+import { FIELD_REASONS, FIELD_STATUSES, LH_KIND, type FieldStatus } from '../../schema/src/field.ts';
 import { LH_ELEVATED, SCHEMA_VERSION, Snapshot } from '../../schema/src/snapshot.ts';
 
 export type IssueCode =
@@ -56,6 +56,7 @@ export interface SnapshotResult {
 }
 
 const STATUS_SET = new Set<string>(FIELD_STATUSES);
+const REASON_SET = new Set<string>(FIELD_REASONS);
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 /** Sentinel: a required primitive inside a list item was invalid -> drop the item. */
 const INVALID = Symbol('invalid');
@@ -89,7 +90,7 @@ export function normalizeSnapshot(input: unknown): SnapshotResult {
   const compatibility =
     received === null ? 'unknown' : received === SCHEMA_VERSION ? 'same' : received < SCHEMA_VERSION ? 'older' : 'newer';
 
-  const { value, issues } = normalize(Snapshot, input);
+  const { value, issues } = normalize(Snapshot, received !== null && received < 3 ? upgradeV2(input) : input);
   // The normalized object conforms to SCHEMA_VERSION; what was received is
   // reported separately rather than overwritten silently.
   value.schemaVersion = SCHEMA_VERSION;
@@ -102,6 +103,34 @@ export function normalizeSnapshot(input: unknown): SnapshotResult {
     });
   }
   return { snapshot: value, issues, schema: { received, supported: SCHEMA_VERSION, compatibility } };
+}
+
+/**
+ * v2 -> v3 (ADR 0012 §2). A v2 collector sent each task action as one
+ * string, Execute and Arguments joined by a space; v3 has {execute,
+ * arguments}. Splitting the string again would guess where the program
+ * name ends, so the strings move, unchanged, to legacyActions and actions
+ * is empty. Copies only the objects on that path: the input is never
+ * modified. Everything else in v3 is Optional and simply absent.
+ */
+function upgradeV2(input: unknown): unknown {
+  try {
+    if (!isObj(input)) return input;
+    const auto = own(input, 'autostart');
+    const tasks = isObj(auto) ? own(auto, 'scheduledTasks') : undefined;
+    const list = isObj(tasks) ? own(tasks, 'value') : undefined;
+    if (!isObj(auto) || !isObj(tasks) || !Array.isArray(list)) return input;
+    const value = list.map((t) => {
+      if (!isObj(t)) return t;
+      const raw = own(t, 'actions');
+      const actions = Array.isArray(raw) ? raw : raw === undefined || raw === null ? [] : [raw];
+      if (!actions.some((a) => typeof a === 'string')) return t;
+      return { ...t, actions: [], legacyActions: actions.filter((a) => typeof a === 'string') };
+    });
+    return { ...input, autostart: { ...auto, scheduledTasks: { ...tasks, value } } };
+  } catch {
+    return input;
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -176,7 +205,22 @@ function normField(schema: Sch, input: unknown, path: string, ctx: Ctx, elevated
 
   const out: Record<string, unknown> = { value, status, source };
   if ('raw' in input && input.raw !== undefined) out.raw = input.raw;
+  copyReason(input, out, path, ctx);
   return out;
+}
+
+/**
+ * reason is optional and only sharpens Diagnostics, so an invalid one is
+ * dropped with an issue; it never costs the field its value.
+ */
+function copyReason(input: Record<string, unknown>, out: Record<string, unknown>, path: string, ctx: Ctx): void {
+  const reason = own(input, 'reason');
+  if (reason === undefined) return;
+  if (typeof reason === 'string' && REASON_SET.has(reason)) {
+    out.reason = reason;
+  } else {
+    ctx.issues.push({ path: `${path}.reason`, code: 'parse_failed', detail: 'unknown reason; dropped', raw: reason });
+  }
 }
 
 function normList(schema: Sch, input: unknown, path: string, ctx: Ctx, elevated: boolean) {
@@ -221,6 +265,7 @@ function normList(schema: Sch, input: unknown, path: string, ctx: Ctx, elevated:
 
   const out: Record<string, unknown> = { value: items, status, source };
   if ('raw' in wrapper && wrapper.raw !== undefined) out.raw = wrapper.raw;
+  copyReason(wrapper, out, path, ctx);
   return out;
 }
 

@@ -14,6 +14,16 @@ describe('redactText', () => {
     expect(redactText('peer 192.168.1.20:3333')).toBe('peer REDACTED_IP:3333');
     expect(redactText('fe80::1c2b:3a4d and 2001:db8:0:0:0:0:0:1')).toBe('REDACTED_IP and REDACTED_IP');
   });
+  // A real Windows 11 machine names per-user tasks after the account SID
+  // ("OneDrive Reporting Task-S-1-5-21-<a>-<b>-<c>-1002"). The three
+  // sub-authorities identify the machine or domain; the RID does not.
+  it('the machine part of an account SID, keeping well-known SIDs', () => {
+    expect(redactText(String.raw`\OneDrive Reporting Task-S-1-5-21-1111111111-2222222222-3333333333-1002`)).toBe(
+      String.raw`\OneDrive Reporting Task-S-1-5-21-REDACTED-1002`,
+    );
+    expect(redactText('S-1-5-21-1-2-3')).toBe('S-1-5-21-REDACTED');
+    expect(redactText('runs as S-1-5-18 and S-1-5-32-544')).toBe('runs as S-1-5-18 and S-1-5-32-544');
+  });
   it('leaves versions and times alone', () => {
     expect(redactText('driver 31.0.101.5186 at 12:30')).toBe('driver 31.0.101.5186 at 12:30');
   });
@@ -27,7 +37,7 @@ describe('redactDeep and export', () => {
 
   it('export is redacted by default; full needs the explicit mode and carries warnings', () => {
     const s = fixture('synth-miner');
-    s.autostart.startupEntries.value.push({ name: 'x', command: 'C:\\Users\\samer\\x.exe', location: 'HKCU', user: 'PC\\samer' });
+    s.autostart.startupEntries.value.push({ name: 'x', command: 'C:\\Users\\samer\\x.exe', location: 'hkcu_run' });
     const red = exportSnapshot(s);
     expect(red.mode).toBe('redacted');
     expect(red.warnings).toEqual([]);
