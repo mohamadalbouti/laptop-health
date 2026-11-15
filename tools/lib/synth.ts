@@ -559,6 +559,32 @@ export const SYNTHETIC: Record<string, () => Snapshot> = {
   'synth-miner': () => miner(),
   'synth-injection': injection,
   'synth-bad-start-time': badStartTime,
+  'synth-v2-collector': () => v2Collector(),
+};
+
+/**
+ * The clean i7-1360P machine as a schema v2 collector sent it: no access
+ * facts, no openStatus or sessionId, no package facts, task actions as one
+ * joined string, no persistence targets. Keeps the engine's v2 path
+ * (name-list fallback, basis name_list; ADR 0012) under a golden file now
+ * that the real fixture is v3.
+ */
+export const v2Collector = (): Snapshot => {
+  const s = i7_1360p() as unknown as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+  s.schemaVersion = 2;
+  delete s.collector.sessionId;
+  for (const p of s.sample.processes.value) {
+    delete p.openStatus;
+    delete p.sessionId;
+    delete p.access;
+    delete p.signature.package;
+  }
+  for (const t of s.autostart.scheduledTasks.value) {
+    t.actions = t.actions.map((a: { execute: string; arguments: string }) => (a.arguments ? `${a.execute} ${a.arguments}` : a.execute));
+    delete t.targets;
+  }
+  for (const e of s.autostart.startupEntries.value) delete e.targets;
+  return s as unknown as Snapshot;
 };
 
 /** Real sanitized hardware + synthetic processes (ADR 0006). */
@@ -573,16 +599,8 @@ export function withSyntheticProcesses(realHardware: Snapshot): Snapshot {
   s.sample.processes = list(ordinaryProcesses(collectedAt, threads, uptime));
   s.sample.gpuEngineUsage = list([]);
   s.sample.tcpConnections = list([]);
-  // A pre-v3 hardware file keeps its version, so the processes take the
-  // shape that version had: this fixture is the engine's v2 test case
-  // (name-list fallback, ADR 0012).
-  if (s.schemaVersion < 3) {
-    for (const p of s.sample.processes.value) {
-      delete p.openStatus;
-      delete p.sessionId;
-      delete p.access;
-      delete p.signature.package;
-    }
-  }
+  // The synthetic processes live in sessions 0 and 1, so the scan does
+  // too, whatever session the real capture ran in.
+  s.collector.sessionId = 1;
   return s;
 }

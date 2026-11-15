@@ -1,0 +1,86 @@
+{
+  "now": "2026-06",
+  "sectionErrors": [],
+  "age": {
+    "date": "2023-01",
+    "basis": "cpu",
+    "confidence": "high"
+  },
+  "ai": {
+    "tiers": [
+      "cloud:ok:2",
+      "agents:ok:1",
+      "local:ok:1"
+    ],
+    "memory": {
+      "status": "ok",
+      "mode": "integrated_estimate",
+      "gb": 8,
+      "estimate": true
+    },
+    "copilotPlus": false
+  },
+  "risk": {
+    "banner": {
+      "key": "risk.banner.review",
+      "params": {
+        "count": 2
+      }
+    },
+    "flagged": [],
+    "persistence": [
+      "task:review:suspicious_dir",
+      "task:review:script_command"
+    ],
+    "excluded": [],
+    "locationBasis": {
+      "kernelProbe": 0,
+      "nameList": 3
+    },
+    "coverage": {
+      "key": "risk.coverage.indicator_complete",
+      "params": {
+        "evaluated": 3,
+        "total": 4
+      }
+    },
+    "lifetimeCpu": [
+      "svchost.exe:unavailable:no_start_time",
+      "explorer.exe:clear:0.8",
+      "msedge.exe:clear:4",
+      "Code.exe:clear:2.5"
+    ],
+    "limitedWithoutAdmin": true
+  },
+  "verdict": {
+    "label": "fit",
+    "scorePct": 90,
+    "rows": [
+      "cpu:ok:2",
+      "ram:ok:1",
+      "threads:ok:2",
+      "storage_type:ok:2",
+      "storage_size:ok:2"
+    ],
+    "issues": [
+      "verdict.issue.none"
+    ]
+  },
+  "reco": {
+    "inside": [
+      "reco.inside.ram_soldered"
+    ],
+    "ceiling": "worth",
+    "tier": "mid"
+  },
+  "diagnostics": {
+    "counts": {
+      "ok": 50,
+      "needs_admin": 7,
+      "unavailable": 0,
+      "parse_failed": 0,
+      "unknown": 0
+    },
+    "issues": 1
+  }
+}

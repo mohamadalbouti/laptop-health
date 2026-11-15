@@ -1,11 +1,12 @@
 {
-  "schemaVersion": 2,
-  "collectedAt": "2026-01-01T00:00:00Z",
+  "schemaVersion": 3,
+  "collectedAt": "2026-11-14T00:00:00Z",
   "collector": {
-    "name": "v3-report-import",
-    "version": "v3",
+    "name": "lh-collector-standard",
+    "version": "0.1.0",
     "platform": "windows",
     "elevated": false,
+    "sessionId": 1,
     "stageTimings": {
       "value": [],
       "status": "unavailable",
@@ -16,17 +17,17 @@
     "osCaption": {
       "value": "Microsoft Windows 11 Home",
       "status": "ok",
-      "source": "v3_report"
+      "source": "wmi:Win32_OperatingSystem"
     },
     "osBuild": {
       "value": "26300",
       "status": "ok",
-      "source": "v3_report"
+      "source": "wmi:Win32_OperatingSystem"
     },
     "osArchitecture": {
       "value": "64-bit",
       "status": "ok",
-      "source": "v3_report"
+      "source": "wmi:Win32_OperatingSystem"
     },
     "installDate": {
       "value": "2021-06-01",
@@ -34,126 +35,120 @@
       "source": "sanitizer_placeholder"
     },
     "systemManufacturer": {
-      "value": null,
-      "status": "unavailable",
-      "source": "v3_combined_string",
-      "raw": "ASUSTeK COMPUTER INC. ZenBook UX425IA_UM425IA"
+      "value": "ASUSTeK COMPUTER INC.",
+      "status": "ok",
+      "source": "wmi:Win32_ComputerSystem"
     },
     "systemModel": {
-      "value": null,
-      "status": "unavailable",
-      "source": "v3_combined_string",
-      "raw": "ASUSTeK COMPUTER INC. ZenBook UX425IA_UM425IA"
+      "value": "ZenBook UX425IA_UM425IA",
+      "status": "ok",
+      "source": "wmi:Win32_ComputerSystem"
     },
     "motherboard": {
       "value": "ASUSTeK COMPUTER INC. UX425IA",
       "status": "ok",
-      "source": "v3_report"
+      "source": "wmi:Win32_BaseBoard"
     },
     "biosVendor": {
-      "value": null,
-      "status": "unavailable",
-      "source": "v3_combined_string",
-      "raw": "American Megatrends Inc. UX425IA.311"
+      "value": "American Megatrends Inc.",
+      "status": "ok",
+      "source": "wmi:Win32_BIOS"
     },
     "biosVersion": {
-      "value": null,
-      "status": "unavailable",
-      "source": "v3_combined_string",
-      "raw": "American Megatrends Inc. UX425IA.311"
+      "value": "UX425IA.311",
+      "status": "ok",
+      "source": "wmi:Win32_BIOS"
     },
     "biosReleaseDate": {
       "value": "2022-02-11",
       "status": "ok",
-      "source": "v3_report"
+      "source": "wmi:Win32_BIOS.ReleaseDate"
     },
     "uptimeHours": {
-      "value": 25,
+      "value": 93.06,
       "status": "ok",
-      "source": "v3_report"
+      "source": "GetTickCount64"
     }
   },
   "cpu": {
     "name": {
-      "value": "AMD Ryzen 7 4700U with Radeon Graphics",
+      "value": "AMD Ryzen 7 4700U with Radeon Graphics         ",
       "status": "ok",
-      "source": "v3_report"
+      "source": "wmi:Win32_Processor.Name"
     },
     "manufacturer": {
-      "value": null,
-      "status": "unavailable",
-      "source": "not_in_v3"
+      "value": "AuthenticAMD",
+      "status": "ok",
+      "source": "wmi:Win32_Processor"
     },
     "cores": {
       "value": 8,
       "status": "ok",
-      "source": "v3_report"
+      "source": "wmi:Win32_Processor"
     },
     "threads": {
       "value": 8,
       "status": "ok",
-      "source": "v3_report"
+      "source": "wmi:Win32_ComputerSystem.NumberOfLogicalProcessors"
     },
     "maxClockMHz": {
       "value": 2000,
       "status": "ok",
-      "source": "v3_report"
+      "source": "wmi:Win32_Processor"
     },
     "currentClockMHz": {
       "value": 2000,
       "status": "ok",
-      "source": "v3_report"
+      "source": "wmi:Win32_Processor"
     },
     "l2CacheKB": {
       "value": 4096,
       "status": "ok",
-      "source": "v3_report"
+      "source": "wmi:Win32_Processor"
     },
     "l3CacheKB": {
       "value": 8192,
       "status": "ok",
-      "source": "v3_report"
+      "source": "wmi:Win32_Processor"
     },
     "loadPct": {
-      "value": 17,
+      "value": 6.151412838660331,
       "status": "ok",
-      "source": "v3_report"
+      "source": "pdh:Processor(_Total)\\% Processor Time"
     },
     "virtualizationFirmwareEnabled": {
       "value": true,
       "status": "ok",
-      "source": "v3_report"
+      "source": "wmi:Win32_Processor.VirtualizationFirmwareEnabled"
     },
     "hypervisorPresent": {
       "value": true,
       "status": "ok",
-      "source": "v3_report"
+      "source": "wmi:Win32_ComputerSystem.HypervisorPresent"
     }
   },
   "memory": {
     "totalVisibleBytes": {
-      "value": 16535624090,
+      "value": 16558465024,
       "status": "ok",
-      "source": "v3_report"
+      "source": "wmi:Win32_OperatingSystem"
     },
     "availableBytes": {
-      "value": 6012954214,
+      "value": 7756353536,
       "status": "ok",
-      "source": "v3_report"
+      "source": "wmi:Win32_OperatingSystem"
     },
     "arraySlots": {
       "value": 2,
       "status": "ok",
-      "source": "v3_report"
+      "source": "wmi:Win32_PhysicalMemoryArray"
     },
     "arrayMaxCapacityKB": {
       "value": 33554432,
       "status": "ok",
-      "source": "v3_report"
+      "source": "wmi:Win32_PhysicalMemoryArray"
     },
     "modules": {
-      "status": "ok",
-      "source": "v3_report",
       "value": [
         {
           "slot": "DIMM 0",
@@ -177,147 +172,168 @@
           "manufacturer": "Unknown",
           "partNumber": "K4UBE3D4AA-MGCL"
         }
-      ]
+      ],
+      "status": "ok",
+      "source": "wmi:Win32_PhysicalMemory"
     },
     "pagefileAllocatedMB": {
       "value": 3328,
       "status": "ok",
-      "source": "v3_report"
+      "source": "wmi:Win32_PageFileUsage"
     },
     "pagefileCurrentUsageMB": {
-      "value": 166,
+      "value": 101,
       "status": "ok",
-      "source": "v3_report"
+      "source": "wmi:Win32_PageFileUsage"
     }
   },
   "gpus": {
-    "status": "ok",
-    "source": "v3_report",
     "value": [
       {
         "name": "AMD Radeon(TM) Graphics",
-        "vendorId": null,
-        "dedicatedVideoMemoryBytes": null,
-        "sharedSystemMemoryBytes": null,
+        "vendorId": 4098,
+        "dedicatedVideoMemoryBytes": 519639040,
+        "sharedSystemMemoryBytes": 8279232512,
         "registryMemoryBytes": 536870912,
         "driverVersion": "31.0.12042.4",
         "driverDate": "2022-10-19",
         "horizontalResolution": 1920,
         "verticalResolution": 1080,
         "refreshRateHz": 60
+      },
+      {
+        "name": "Microsoft Basic Render Driver",
+        "vendorId": 5140,
+        "dedicatedVideoMemoryBytes": 0,
+        "sharedSystemMemoryBytes": 8279232512,
+        "registryMemoryBytes": null,
+        "driverVersion": null,
+        "driverDate": null,
+        "horizontalResolution": null,
+        "verticalResolution": null,
+        "refreshRateHz": null
       }
-    ]
+    ],
+    "status": "ok",
+    "source": "dxgi:EnumAdapters1+wmi:Win32_VideoController+registry"
   },
   "computeAccelerators": {
     "value": [],
-    "status": "unavailable",
-    "source": "v3_not_comparable"
+    "status": "ok",
+    "source": "wmi:Win32_PnPEntity(ClassGuid=ComputeAccelerator)"
   },
   "tpm": {
     "present": {
       "value": null,
       "status": "needs_admin",
-      "source": "elevated_helper"
+      "source": "elevated_helper:tpm",
+      "reason": "access_denied"
     },
     "enabled": {
       "value": null,
       "status": "needs_admin",
-      "source": "elevated_helper"
+      "source": "elevated_helper:tpm",
+      "reason": "access_denied"
     },
     "specVersion": {
       "value": null,
       "status": "needs_admin",
-      "source": "elevated_helper"
+      "source": "elevated_helper:tpm",
+      "reason": "access_denied"
     }
   },
   "disks": {
-    "status": "ok",
-    "source": "v3_report",
     "value": [
       {
         "friendlyName": null,
         "mediaType": 4,
         "busType": 17,
-        "sizeBytes": 512174850048,
+        "sizeBytes": 512110190592,
         "healthStatus": 0,
         "wearPct": {
           "value": null,
           "status": "needs_admin",
-          "source": "elevated_helper"
+          "source": "elevated_helper:storage_reliability",
+          "reason": "access_denied"
         },
         "temperatureC": {
           "value": null,
           "status": "needs_admin",
-          "source": "elevated_helper"
+          "source": "elevated_helper:storage_reliability",
+          "reason": "access_denied"
         },
         "powerOnHours": {
           "value": null,
           "status": "needs_admin",
-          "source": "elevated_helper"
+          "source": "elevated_helper:storage_reliability",
+          "reason": "access_denied"
         },
         "readErrorsTotal": {
           "value": null,
           "status": "needs_admin",
-          "source": "elevated_helper"
+          "source": "elevated_helper:storage_reliability",
+          "reason": "access_denied"
         }
       }
-    ]
+    ],
+    "status": "ok",
+    "source": "wmi:MSFT_PhysicalDisk"
   },
   "volumes": {
-    "status": "ok",
-    "source": "v3_report",
     "value": [
       {
         "deviceId": "C:",
         "label": null,
-        "fileSystem": null,
-        "sizeBytes": 510027366400,
-        "freeBytes": 89120571392
+        "fileSystem": "NTFS",
+        "sizeBytes": 510560374784,
+        "freeBytes": 65649000448
       }
-    ]
+    ],
+    "status": "ok",
+    "source": "wmi:Win32_Volume(DriveType=3)"
   },
   "battery": {
     "present": {
       "value": true,
       "status": "ok",
-      "source": "v3_report"
+      "source": "wmi:Win32_Battery"
     },
     "name": {
       "value": "UM425",
       "status": "ok",
-      "source": "v3_report"
+      "source": "wmi:Win32_Battery"
     },
     "chargePct": {
-      "value": 100,
+      "value": 74,
       "status": "ok",
-      "source": "v3_report"
+      "source": "wmi:Win32_Battery"
     },
     "statusCode": {
       "value": 2,
       "status": "ok",
-      "source": "v3_report"
+      "source": "wmi:Win32_Battery"
     },
     "designCapacityMWh": {
       "value": 67292,
       "status": "ok",
-      "source": "powercfg"
+      "source": "powercfg:batteryreport"
     },
     "fullChargeCapacityMWh": {
       "value": 46084,
       "status": "ok",
-      "source": "powercfg"
+      "source": "powercfg:batteryreport"
     },
     "cycleCount": {
-      "value": 150,
+      "value": 151,
       "status": "ok",
-      "source": "powercfg"
+      "source": "powercfg:batteryreport"
     }
   },
   "sample": {
     "durationMs": {
-      "value": 3000,
+      "value": 10014.2,
       "status": "ok",
-      "source": "v3_report"
+      "source": "sample"
     },
     "processes": {
       "value": [
@@ -327,17 +343,25 @@
           "name": "System",
           "path": null,
           "pathStatus": "unavailable",
+          "openStatus": "ok",
+          "sessionId": 0,
+          "access": {
+            "check": "no_path",
+            "folder": null,
+            "file": null
+          },
           "company": null,
           "description": null,
           "workingSetBytes": 52428800,
           "cpuTimeDeltaMs": 10,
           "ioBytesDelta": 0,
-          "cpuTimeTotalMs": 3600000,
-          "startTime": "2025-12-30T23:00:00.000Z",
+          "cpuTimeTotalMs": 13400640,
+          "startTime": "2026-11-10T02:56:24.000Z",
           "hasVisibleWindow": false,
           "signature": {
             "check": "no_path",
-            "trustResult": null
+            "trustResult": null,
+            "package": null
           }
         },
         {
@@ -346,6 +370,13 @@
           "name": "svchost.exe",
           "path": null,
           "pathStatus": "needs_admin",
+          "openStatus": "needs_admin",
+          "sessionId": 0,
+          "access": {
+            "check": "no_path",
+            "folder": null,
+            "file": null
+          },
           "company": null,
           "description": null,
           "workingSetBytes": null,
@@ -356,7 +387,8 @@
           "hasVisibleWindow": false,
           "signature": {
             "check": "no_path",
-            "trustResult": null
+            "trustResult": null,
+            "package": null
           }
         },
         {
@@ -365,17 +397,25 @@
           "name": "explorer.exe",
           "path": "C:\\Windows\\explorer.exe",
           "pathStatus": "ok",
+          "openStatus": "ok",
+          "sessionId": 1,
+          "access": {
+            "check": "checked",
+            "folder": [],
+            "file": []
+          },
           "company": "Microsoft Corporation",
           "description": "Windows Explorer",
           "workingSetBytes": 52428800,
           "cpuTimeDeltaMs": 10,
           "ioBytesDelta": 0,
           "cpuTimeTotalMs": 460800,
-          "startTime": "2025-12-31T22:00:00.000Z",
+          "startTime": "2026-11-13T22:00:00.000Z",
           "hasVisibleWindow": true,
           "signature": {
             "check": "skipped_system_dir",
-            "trustResult": null
+            "trustResult": null,
+            "package": null
           }
         },
         {
@@ -384,17 +424,25 @@
           "name": "msedge.exe",
           "path": "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
           "pathStatus": "ok",
+          "openStatus": "ok",
+          "sessionId": 1,
+          "access": {
+            "check": "checked",
+            "folder": [],
+            "file": []
+          },
           "company": "Microsoft Corporation",
           "description": "Microsoft Edge",
           "workingSetBytes": 419430400,
           "cpuTimeDeltaMs": 300,
           "ioBytesDelta": 0,
           "cpuTimeTotalMs": 2304000,
-          "startTime": "2025-12-31T22:00:00.000Z",
+          "startTime": "2026-11-13T22:00:00.000Z",
           "hasVisibleWindow": true,
           "signature": {
             "check": "checked",
-            "trustResult": 0
+            "trustResult": 0,
+            "package": null
           }
         },
         {
@@ -403,17 +451,31 @@
           "name": "Code.exe",
           "path": "C:\\Users\\USER\\AppData\\Local\\Programs\\Microsoft VS Code\\Code.exe",
           "pathStatus": "ok",
+          "openStatus": "ok",
+          "sessionId": 1,
+          "access": {
+            "check": "checked",
+            "folder": [
+              "add_file",
+              "delete_child"
+            ],
+            "file": [
+              "write_data",
+              "delete"
+            ]
+          },
           "company": "Microsoft Corporation",
           "description": "Visual Studio Code",
           "workingSetBytes": 629145600,
           "cpuTimeDeltaMs": 10,
           "ioBytesDelta": 0,
           "cpuTimeTotalMs": 1440000,
-          "startTime": "2025-12-31T22:00:00.000Z",
+          "startTime": "2026-11-13T22:00:00.000Z",
           "hasVisibleWindow": true,
           "signature": {
             "check": "checked",
-            "trustResult": 0
+            "trustResult": 0,
+            "package": null
           }
         }
       ],
@@ -450,14 +512,14 @@
   },
   "perf": {
     "diskBusyPct": {
-      "value": 0,
+      "value": 2.380081983930747,
       "status": "ok",
-      "source": "v3_report"
+      "source": "pdh:PhysicalDisk(_Total)\\% Disk Time"
     },
     "diskQueueLength": {
-      "value": 0,
+      "value": 0.02380081983930747,
       "status": "ok",
-      "source": "v3_report"
+      "source": "pdh:PhysicalDisk(_Total)\\Avg. Disk Queue Length"
     }
   }
 }

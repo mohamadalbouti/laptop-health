@@ -74,7 +74,11 @@ describe('every fixture survives normalization', () => {
 describe('fixture content matches its purpose', () => {
   it('real-ryzen-4700u keeps the real CPU, BIOS date and raw memory code', () => {
     const s = normalizeSnapshot(load('real-ryzen-4700u')).snapshot;
-    expect(s.cpu.name.value).toBe('AMD Ryzen 7 4700U with Radeon Graphics');
+    // Raw from the collector: WMI pads this name with trailing spaces, and
+    // the fixture keeps it that way (the engine must cope with it).
+    expect(s.cpu.name.value).toMatch(/^AMD Ryzen 7 4700U with Radeon Graphics +$/);
+    expect(s.schemaVersion).toBe(SCHEMA_VERSION);
+    expect(load('real-ryzen-4700u')).toMatchObject({ schemaVersion: SCHEMA_VERSION });
     expect(s.system.biosReleaseDate.value).toBe('2022-02-11');
     expect(s.memory.modules.value.map((m) => m.smbiosMemoryType)).toEqual([30, 30]);
     expect(s.sample.processes.source).toBe('synthetic');
