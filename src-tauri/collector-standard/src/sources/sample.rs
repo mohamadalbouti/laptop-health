@@ -238,10 +238,10 @@ fn one_process(
     sessions: &BTreeMap<u32, u32>,
     packages: &mut ffi::package::Lookup,
 ) -> Process {
-    let denied = if elevated {
-        PathStatus::Unavailable
+    let (denied, open_denied) = if elevated {
+        (PathStatus::Unavailable, OpenStatus::Unavailable)
     } else {
-        PathStatus::NeedsAdmin
+        (PathStatus::NeedsAdmin, OpenStatus::NeedsAdmin)
     };
     let mut out = Process {
         pid: p.pid,
@@ -249,7 +249,7 @@ fn one_process(
         name: p.exe.clone(),
         path: None,
         path_status: PathStatus::Unavailable,
-        open_status: PathStatus::Unavailable,
+        open_status: OpenStatus::Unavailable,
         // The list answers for processes that cannot be opened; the
         // direct call covers one born after the list was taken.
         session_id: sessions
@@ -276,12 +276,12 @@ fn one_process(
         Ok(h) => h,
         Err(OsError::AccessDenied) => {
             out.path_status = denied;
-            out.open_status = denied;
+            out.open_status = open_denied;
             return out;
         }
         Err(_) => return out,
     };
-    out.open_status = PathStatus::Ok;
+    out.open_status = OpenStatus::Ok;
     let f = h.facts();
     out.working_set_bytes = f.working_set.map(|v| v as f64);
     out.cpu_time_total_ms = f.cpu_100ns.map(|t| t as f64 / 10_000.0);

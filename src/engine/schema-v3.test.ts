@@ -41,7 +41,8 @@ describe('v3 fields pass through the normalizer', () => {
   it('a v3 fixture normalizes without a single repair', () => {
     const r = normalizeSnapshot(v3());
     expect(r.issues).toEqual([]);
-    expect(r.schema).toEqual({ received: 3, supported: 3, compatibility: 'same' });
+    // The fixtures are now v4 (ADR 0013), which keeps every v3 field.
+    expect(r.schema).toEqual({ received: 4, supported: 4, compatibility: 'same' });
   });
 
   it('keeps openStatus, sessionId, access and the package facts', () => {

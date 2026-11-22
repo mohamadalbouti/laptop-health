@@ -78,7 +78,11 @@ describe('fixture content matches its purpose', () => {
     // the fixture keeps it that way (the engine must cope with it).
     expect(s.cpu.name.value).toMatch(/^AMD Ryzen 7 4700U with Radeon Graphics +$/);
     expect(s.schemaVersion).toBe(SCHEMA_VERSION);
-    expect(load('real-ryzen-4700u')).toMatchObject({ schemaVersion: SCHEMA_VERSION });
+    // The capture came from the v3 collector and keeps that version: v4
+    // only added openStatus ok_elevated, so it is a valid v4 snapshot, and
+    // the version note is its only issue (ADR 0013). The next real capture
+    // replaces it.
+    expect(load('real-ryzen-4700u')).toMatchObject({ schemaVersion: 3 });
     expect(s.system.biosReleaseDate.value).toBe('2022-02-11');
     expect(s.memory.modules.value.map((m) => m.smbiosMemoryType)).toEqual([30, 30]);
     expect(s.sample.processes.source).toBe('synthetic');

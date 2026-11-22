@@ -4473,6 +4473,10 @@
                         "type": "string"
                       },
                       {
+                        "const": "ok_elevated",
+                        "type": "string"
+                      },
+                      {
                         "const": "needs_admin",
                         "type": "string"
                       },
@@ -6056,5 +6060,5 @@
       }
     }
   },
-  "x-lh-schema-version": 3
+  "x-lh-schema-version": 4
 }

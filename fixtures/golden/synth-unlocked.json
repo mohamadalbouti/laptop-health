@@ -1,0 +1,101 @@
+{
+  "now": "2026-06",
+  "sectionErrors": [],
+  "age": {
+    "date": "2023-01",
+    "basis": "cpu",
+    "confidence": "high"
+  },
+  "ai": {
+    "tiers": [
+      "cloud:ok:2",
+      "agents:ok:1",
+      "local:ok:1"
+    ],
+    "memory": {
+      "status": "ok",
+      "mode": "integrated_estimate",
+      "gb": 8,
+      "estimate": true
+    },
+    "copilotPlus": false
+  },
+  "risk": {
+    "banner": {
+      "key": "risk.banner.strong",
+      "params": {
+        "count": 1
+      }
+    },
+    "flagged": [
+      {
+        "pid": 4242,
+        "name": "svcworker.exe",
+        "level": "strong",
+        "score": 65,
+        "hits": [
+          "writableLocation",
+          "signature",
+          "lifetimeCpu"
+        ]
+      }
+    ],
+    "persistence": [
+      "task:excluded:suspicious_dir",
+      "task:excluded:script_command"
+    ],
+    "excluded": [
+      "writableLocation:1"
+    ],
+    "locationBasis": {
+      "kernelProbe": 5,
+      "nameList": 0
+    },
+    "coverage": {
+      "key": "risk.coverage.indicator_complete",
+      "params": {
+        "evaluated": 5,
+        "total": 5
+      }
+    },
+    "lifetimeCpu": [
+      "svchost.exe:clear:0.3",
+      "explorer.exe:clear:0.8",
+      "msedge.exe:clear:4",
+      "Code.exe:clear:2.5",
+      "svcworker.exe:hit:60"
+    ],
+    "limitedWithoutAdmin": false
+  },
+  "verdict": {
+    "label": "fit",
+    "scorePct": 90,
+    "rows": [
+      "cpu:ok:2",
+      "ram:ok:1",
+      "threads:ok:2",
+      "storage_type:ok:2",
+      "storage_size:ok:2"
+    ],
+    "issues": [
+      "verdict.issue.none"
+    ]
+  },
+  "reco": {
+    "inside": [
+      "reco.inside.ram_soldered"
+    ],
+    "ceiling": "worth",
+    "tier": "mid"
+  },
+  "diagnostics": {
+    "counts": {
+      "ok": 57,
+      "needs_admin": 0,
+      "unavailable": 0,
+      "parse_failed": 0,
+      "unknown": 0
+    },
+    "issues": 0
+  }
+}

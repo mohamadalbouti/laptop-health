@@ -35,7 +35,10 @@ import { Field, List, ListField, Maybe } from './field.ts';
 // resolved persistence targets. Every v3 addition is Optional so a v2
 // snapshot still normalizes; the engine then falls back to the old name
 // list and says so (basis name_list).
-export const SCHEMA_VERSION = 3;
+// v4 (ADR 0013): process openStatus gains ok_elevated (opened by the
+// elevated helper). Nothing else changes: the elevated TPM and disk fields
+// exist since v1, and a v3 snapshot is a valid v4 one.
+export const SCHEMA_VERSION = 4;
 
 /** Marker for fields that need the elevated helper (ADR 0002). */
 export const LH_ELEVATED = 'x-lh-elevated';
@@ -366,8 +369,14 @@ export const Process = Type.Object({
    * ok; needs_admin = access denied at this privilege; unavailable = the
    * process exited or another error. Every per-process fact that needs the
    * handle (times, path, package) is missing for the same reason.
+   * v4: ok_elevated = denied to the collector, opened by the elevated helper
+   * (ADR 0013). Path, startTime, cpuTimeTotalMs and workingSetBytes come
+   * from the helper; cpuTimeDeltaMs and ioBytesDelta stay null (no sample
+   * window in the helper) and signature.package is left out (not read).
    */
-  openStatus: Type.Optional(Type.Union([Type.Literal('ok'), Type.Literal('needs_admin'), Type.Literal('unavailable')])),
+  openStatus: Type.Optional(
+    Type.Union([Type.Literal('ok'), Type.Literal('ok_elevated'), Type.Literal('needs_admin'), Type.Literal('unavailable')]),
+  ),
   /**
    * Terminal Services session; 0 = services. From the local WTS process
    * list, which answers for processes that cannot be opened

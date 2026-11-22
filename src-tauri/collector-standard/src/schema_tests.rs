@@ -5,7 +5,10 @@
 
 #![forbid(unsafe_code)]
 
-use crate::collect::{Config, collect, fake::Fake};
+use crate::collect::{
+    Config, collect, collect_with,
+    fake::{Fake, FakeHelper},
+};
 use crate::model::*;
 use std::sync::Arc;
 use std::time::Duration;
@@ -32,6 +35,7 @@ fn quick() -> Config {
         slow: Duration::from_millis(300),
         sample_extra: Duration::from_millis(300),
         files: Duration::from_millis(300),
+        elevated: Duration::from_millis(300),
     }
 }
 
@@ -62,7 +66,29 @@ fn a_fully_populated_snapshot_matches_the_schema() {
     let snap = collect(Arc::new(Fake::default()), &quick());
     let json = serde_json::to_value(&snap).expect("serialize");
     assert_eq!(errors(&json), Vec::<String>::new());
-    assert_eq!(json["schemaVersion"], 3);
+    assert_eq!(json["schemaVersion"], 4);
+}
+
+/// v4: a process opened by the helper (`ok_elevated`) and the elevated
+/// disk and TPM fields filled.
+#[test]
+fn an_unlocked_snapshot_matches_the_schema() {
+    let snap = collect_with(
+        Arc::new(Fake::default()),
+        Some(Arc::new(FakeHelper::default())),
+        &quick(),
+    );
+    let json = serde_json::to_value(&snap).expect("serialize");
+    assert_eq!(errors(&json), Vec::<String>::new());
+    assert_eq!(
+        json["sample"]["processes"]["value"][1]["openStatus"],
+        "ok_elevated"
+    );
+    assert_eq!(json["tpm"]["present"]["value"], true);
+    assert!(
+        json["disks"]["value"][0].get("deviceId").is_none(),
+        "join key is not serialized"
+    );
 }
 
 #[test]

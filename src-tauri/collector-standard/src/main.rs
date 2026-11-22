@@ -1,12 +1,15 @@
 //! lh-collect: run the standard collector once and write the snapshot JSON.
 //!
-//!   lh-collect [--out FILE] [--sample-seconds N] [--compact]
+//!   lh-collect [--out FILE] [--sample-seconds N] [--compact] [--unlock]
 //!
 //! Without --out the JSON goes to stdout. The snapshot contains raw paths
 //! and addresses from this machine: it is for local analysis and must not
 //! be committed (fixtures go through tools/sanitize-fixture.ts).
 //!
 //! Never elevates itself and never needs elevation (ADR 0002, 0011).
+//! `--unlock` launches lh-elevated from this program's folder (a UAC
+//! prompt), verifies it and merges its answers (ADR 0013 §8). Declined or
+//! refused: the snapshot is the same as without it, and stderr says why.
 
 #![forbid(unsafe_code)]
 
@@ -23,7 +26,7 @@ fn main() -> std::process::ExitCode {
         Ok(a) => a,
         Err(msg) => {
             eprintln!(
-                "lh-collect: {msg}\nusage: lh-collect [--out FILE] [--sample-seconds 1-60] [--compact]"
+                "lh-collect: {msg}\nusage: lh-collect [--out FILE] [--sample-seconds 1-60] [--compact] [--unlock]"
             );
             return std::process::ExitCode::from(2);
         }
@@ -34,10 +37,19 @@ fn main() -> std::process::ExitCode {
         ..Default::default()
     };
     let started = std::time::Instant::now();
-    let snapshot = lh_collector::collect::collect(
+    let helper: Option<std::sync::Arc<dyn lh_collector::collect::ElevatedSource>> = if args.unlock {
+        Some(std::sync::Arc::new(Helper))
+    } else {
+        None
+    };
+    let snapshot = lh_collector::collect::collect_with(
         std::sync::Arc::new(lh_collector::sources::WindowsSources::new()),
+        helper,
         &cfg,
     );
+    if args.unlock {
+        report_coverage(&snapshot);
+    }
     let json = if args.compact {
         serde_json::to_string(&snapshot)
     } else {
@@ -69,6 +81,57 @@ fn main() -> std::process::ExitCode {
     std::process::ExitCode::SUCCESS
 }
 
+/// The helper as the collector's elevated source.
+#[cfg(windows)]
+struct Helper;
+
+#[cfg(windows)]
+impl lh_collector::collect::ElevatedSource for Helper {
+    fn unlock(&self) -> Option<lh_collector::collect::ElevatedFacts> {
+        use lh_collector::elevation::{client, verify};
+        match client::unlock(client::Mode::Elevated) {
+            Ok(u) => {
+                eprintln!(
+                    "lh-collect: helper accepted ({})",
+                    verify::describe(&u.helper)
+                );
+                Some(lh_collector::collect::ElevatedFacts {
+                    disks: u.disks,
+                    tpm: u.tpm,
+                    processes: u.processes,
+                })
+            }
+            Err(e) => {
+                eprintln!("lh-collect: unlock failed: {e}");
+                None
+            }
+        }
+    }
+}
+
+/// Process coverage after the helper, for ADR 0013 §5 (SeDebugPrivilege
+/// only if more than 10% stay blocked). Counts only, no names.
+#[cfg(windows)]
+fn report_coverage(s: &lh_collector::model::Snapshot) {
+    use lh_collector::model::OpenStatus;
+    let p = &s.sample.processes.value;
+    let n = |st: OpenStatus| p.iter().filter(|x| x.open_status == st).count();
+    let blocked = n(OpenStatus::NeedsAdmin);
+    let pct = if p.is_empty() {
+        0.0
+    } else {
+        blocked as f64 * 100.0 / p.len() as f64
+    };
+    eprintln!(
+        "lh-collect: processes {}: opened {}, opened by helper {}, still blocked {} ({pct:.1}%), gone {}",
+        p.len(),
+        n(OpenStatus::Ok),
+        n(OpenStatus::OkElevated),
+        blocked,
+        n(OpenStatus::Unavailable),
+    );
+}
+
 #[cfg(not(windows))]
 fn main() {
     eprintln!("lh-collect runs on Windows only");
@@ -80,6 +143,7 @@ struct Args {
     out: Option<String>,
     sample_seconds: u64,
     compact: bool,
+    unlock: bool,
 }
 
 impl Args {
@@ -89,6 +153,7 @@ impl Args {
             out: None,
             sample_seconds: 10,
             compact: false,
+            unlock: false,
         };
         while let Some(arg) = it.next() {
             match arg.as_str() {
@@ -102,6 +167,7 @@ impl Args {
                         .ok_or("--sample-seconds must be 1-60")?;
                 }
                 "--compact" => a.compact = true,
+                "--unlock" => a.unlock = true,
                 other => return Err(format!("unknown argument {other:?}")),
             }
         }
@@ -124,7 +190,8 @@ mod tests {
             Args {
                 out: None,
                 sample_seconds: 10,
-                compact: false
+                compact: false,
+                unlock: false,
             }
         );
         assert_eq!(
@@ -137,5 +204,7 @@ mod tests {
         assert!(p(&["--sample-seconds", "61"]).is_err());
         assert!(p(&["--out"]).is_err());
         assert!(p(&["--elevate"]).is_err());
+        assert!(p(&["--unlock"]).unwrap().unlock);
+        assert!(p(&["--unlock=yes"]).is_err());
     }
 }

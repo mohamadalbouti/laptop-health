@@ -9,6 +9,8 @@
 //! - `peer`: who is on the other end, judged on injected facts;
 //! - `location`: "could a standard user replace this exe", as a plan of
 //!   targets and rights (the system evaluates the ACLs, `ffi::authz`);
+//! - `merge`: the helper's answers into the snapshot, only where the
+//!   collector was denied;
 //! - `dev_peer`: the development-only peer check. It exists in debug
 //!   builds only, and CI proves on the built binary that it is absent
 //!   from release (tools/check-dev-fallback.ts).
@@ -23,6 +25,7 @@ pub mod client;
 #[cfg(debug_assertions)]
 pub mod dev_peer;
 pub mod location;
+pub mod merge;
 pub mod peer;
 pub mod protocol;
 #[cfg(windows)]

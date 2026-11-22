@@ -63,6 +63,34 @@ pub fn is_iso_utc_ms(s: &str) -> bool {
         })
 }
 
+/// (year, month, day) -> days since 1970-01-01 (Hinnant's days_from_civil).
+fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
+    let y = if m <= 2 { y - 1 } else { y };
+    let era = y.div_euclid(400);
+    let yoe = y.rem_euclid(400);
+    let mp = (m + 9) % 12;
+    let doy = (153 * mp + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146_097 + doe - 719_468
+}
+
+/// The inverse of `iso_from_unix_ms`, for exactly that shape. `None` for
+/// any other text or an out-of-range field.
+pub fn unix_ms_from_iso(s: &str) -> Option<i64> {
+    if !is_iso_utc_ms(s) {
+        return None;
+    }
+    let n = |r: std::ops::Range<usize>| s[r].parse::<i64>().ok();
+    let (y, mo, d) = (n(0..4)?, n(5..7)?, n(8..10)?);
+    let (h, mi, sec, ms) = (n(11..13)?, n(14..16)?, n(17..19)?, n(20..23)?);
+    if !(1..=12).contains(&mo) || !(1..=31).contains(&d) || h > 23 || mi > 59 || sec > 59 {
+        return None;
+    }
+    let v = days_from_civil(y, mo, d) * 86_400_000 + ((h * 60 + mi) * 60 + sec) * 1000 + ms;
+    // Rejects a day past the month's end (e.g. 02-30) by round trip.
+    (iso_from_unix_ms(v) == s).then_some(v)
+}
+
 /// Result of reading a CIM datetime as a date.
 #[derive(Debug, PartialEq, Eq)]
 pub enum CimDate {
@@ -258,6 +286,22 @@ pub fn task_folder(full_path: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn iso_round_trips_and_rejects_other_shapes() {
+        for ms in [0, 1_731_067_200_123, 951_782_400_000, 4_102_444_799_999] {
+            assert_eq!(unix_ms_from_iso(&iso_from_unix_ms(ms)), Some(ms));
+        }
+        for bad in [
+            "2026-02-30T00:00:00.000Z",
+            "2026-13-01T00:00:00.000Z",
+            "2026-11-08T24:00:00.000Z",
+            "2026-11-08T12:00:00Z",
+            "2026-11-08T12:00:00.000+00:00",
+        ] {
+            assert_eq!(unix_ms_from_iso(bad), None, "{bad}");
+        }
+    }
 
     #[test]
     fn task_folder_keeps_the_trailing_backslash() {
