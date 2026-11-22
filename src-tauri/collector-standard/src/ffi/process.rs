@@ -210,20 +210,21 @@ impl Opened {
     /// The image path as Win32 returns it with dwFlags = 0
     /// (PROCESS_NAME_WIN32): drive or UNC, long names.
     pub fn image_path(&self) -> Result<String, OsError> {
-        let mut buf = vec![0u16; 32_768];
-        let mut len = buf.len() as u32;
-        // SAFETY: `buf` holds `len` u16s; the API writes at most that many
-        // and updates `len` to the characters written.
-        unsafe {
-            QueryFullProcessImageNameW(
-                self.h.0,
-                PROCESS_NAME_WIN32,
-                PWSTR(buf.as_mut_ptr()),
-                &mut len,
-            )
-        }?;
-        Ok(String::from_utf16_lossy(
-            &buf[..(len as usize).min(buf.len())],
-        ))
+        image_path_of(self.h.0)
     }
+}
+
+/// QueryFullProcessImageNameW(PROCESS_NAME_WIN32) on a process handle the
+/// caller holds (opened with at least PROCESS_QUERY_LIMITED_INFORMATION).
+pub(super) fn image_path_of(h: HANDLE) -> Result<String, OsError> {
+    let mut buf = vec![0u16; 32_768];
+    let mut len = buf.len() as u32;
+    // SAFETY: `buf` holds `len` u16s; the API writes at most that many
+    // and updates `len` to the characters written.
+    unsafe {
+        QueryFullProcessImageNameW(h, PROCESS_NAME_WIN32, PWSTR(buf.as_mut_ptr()), &mut len)
+    }?;
+    Ok(String::from_utf16_lossy(
+        &buf[..(len as usize).min(buf.len())],
+    ))
 }

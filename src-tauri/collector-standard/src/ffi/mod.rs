@@ -12,14 +12,19 @@
 //! Each file's header names the Win32 APIs it calls.
 
 pub mod access;
+pub mod authz;
 pub mod com;
 pub mod dll;
 pub mod dxgi;
+pub mod hash;
+pub mod launch;
 pub mod package;
 pub mod pdh;
+pub mod pipe;
 pub mod process;
 pub mod registry;
 pub mod shell;
+pub mod signer;
 pub mod sys;
 pub mod tasks;
 pub mod tcp;

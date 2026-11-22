@@ -20,5 +20,6 @@
 
 #[cfg(debug_assertions)]
 pub mod dev_peer;
+pub mod location;
 pub mod peer;
 pub mod protocol;
