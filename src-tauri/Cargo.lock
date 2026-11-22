@@ -243,6 +243,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "lh-collector-elevated"
+version = "0.1.0"
+dependencies = [
+ "lh-collector-standard",
+ "serde_json",
+]
+
+[[package]]
 name = "lh-collector-standard"
 version = "0.1.0"
 dependencies = [

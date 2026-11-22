@@ -67,6 +67,10 @@ pub fn pipe_sddl(user_sid: &str) -> Option<String> {
 /// An owned pipe handle (either end), closed on drop.
 pub struct Pipe(HANDLE);
 
+// SAFETY: a kernel handle is not tied to the thread that opened it; the
+// pipe is used with synchronous I/O by one owner at a time.
+unsafe impl Send for Pipe {}
+
 impl Drop for Pipe {
     fn drop(&mut self) {
         // SAFETY: from CreateNamedPipeW or CreateFileW, closed once.
