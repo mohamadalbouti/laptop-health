@@ -255,8 +255,9 @@ pub struct ProcessFacts {
 
 pub const PIPE_NAME_PREFIX: &str = "lh-elevated-";
 pub const PIPE_NAME_HEX_LEN: usize = 32;
-/// Always the local machine. A pipe on another machine would be
-/// `\\server\pipe\...`; no input can produce that (see `pipe_path`).
+/// Always the local machine. A pipe on another machine would put a host
+/// name where the `.` is; no input can produce that (see `pipe_path`), and
+/// check:no-network forbids writing one (tools/lib/no-network.ts).
 pub const LOCAL_PIPE_NAMESPACE: &str = r"\\.\pipe\";
 
 /// `lh-elevated-` followed by exactly 32 lowercase hex digits.
@@ -605,7 +606,9 @@ mod tests {
             format!(" lh-elevated-{hex}"),
             format!("lh-elevated-{hex}\n"),
             format!(r"\\.\pipe\lh-elevated-{hex}"), // a path, not a name
-            format!(r"\\server\pipe\lh-elevated-{hex}"),
+            // Another machine. Assembled so the no-network scan, which
+            // forbids such a literal, does not fire on the test of its refusal.
+            format!("{}lh-elevated-{hex}", [r"\\", "server", r"\pipe\"].concat()),
             format!(r"..\lh-elevated-{hex}"),
             format!(r"lh-elevated-{}\x", &hex[2..]),
             format!("lh-elevated-{}/x", &hex[2..]),

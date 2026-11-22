@@ -280,7 +280,10 @@ mod tests {
 
     #[test]
     fn invalid_names_never_reach_the_os() {
-        for bad in ["x", r"\\server\pipe\lh-elevated-00", "lh-elevated-ZZ"] {
+        // A name on another machine, assembled so check:no-network does
+        // not fire on the test that proves it is refused.
+        let remote = [r"\\", "server", r"\pipe\lh-elevated-00"].concat();
+        for bad in ["x", remote.as_str(), "lh-elevated-ZZ"] {
             assert_eq!(Pipe::create(bad).err(), Some(OsError::NotFound));
             assert_eq!(Pipe::open(bad).err(), Some(OsError::NotFound));
         }

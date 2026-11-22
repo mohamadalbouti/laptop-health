@@ -23,6 +23,45 @@ describe('scanSource: sockets and clients are rejected by name', () => {
   });
 });
 
+describe('scanSource: pipes and COM only on this machine (ADR 0013)', () => {
+  it.each([
+    String.raw`pub const NS: &str = r"\\server\pipe\";`,
+    String.raw`let p = "\\\\server\\pipe\\lh-elevated-x";`,
+    String.raw`let p = r"\\localhost\pipe\x";`,
+    String.raw`let p = format!(r"\\{host}\pipe\{name}");`,
+    String.raw`let p = format!("\\\\{}\\pipe\\{}", host, name);`,
+    String.raw`let ns = r"\\10.0.0.5\root\cimv2";`,
+    String.raw`let ns = "\\\\fileserver\\ROOT\\CIMV2";`,
+    String.raw`let m = r"\\*\mailslot\browse";`,
+    'let h = unsafe { CreateMailslotW(name, 0, 0, None) };',
+    'CoCreateInstanceEx(&clsid, None, CLSCTX_REMOTE_SERVER, Some(&info), &mut results)',
+    'let info = COSERVERINFO::default();',
+    'unsafe { RpcStringBindingComposeW(None, w!("ncacn_ip_tcp"), host, None, None, &mut s) };',
+    'unsafe { RpcBindingFromStringBindingW(s, &mut binding) };',
+  ])('rejects %s', (line) => {
+    expect(scanSource('x.rs', line)).not.toEqual([]);
+  });
+
+  it.each([
+    // The only pipe namespace the helper and its client use.
+    String.raw`pub const LOCAL_PIPE_NAMESPACE: &str = r"\\.\pipe\";`,
+    String.raw`let p = "\\\\.\\pipe\\lh-elevated-00";`,
+    String.raw`let p = format!("{LOCAL_PIPE_NAMESPACE}{name}");`,
+    // Local WMI namespaces and local COM.
+    String.raw`pub const TPM_NAMESPACE: &str = r"ROOT\CIMV2\Security\MicrosoftTpm";`,
+    String.raw`let ns = r"\\.\root\cimv2";`,
+    'let locator: IWbemLocator = CoCreateInstance(&WbemLocator, None, CLSCTX_INPROC_SERVER)?;',
+    'RPC_C_AUTHN_LEVEL_CALL, RPC_C_IMP_LEVEL_IMPERSONATE,',
+    'use windows::Win32::System::Rpc::{RPC_C_AUTHN_WINNT, RPC_C_AUTHZ_NONE};',
+    '"Win32_System_Rpc",',
+    // A file path the OS reported on a share is data, not a connection.
+    String.raw`assert_eq!(win32_path(r"\\server\share\x.exe"), Some(r"\\server\share\x.exe".into()));`,
+    'let mode = PIPE_REJECT_REMOTE_CLIENTS;',
+  ])('accepts %s', (line) => {
+    expect(scanSource('x.rs', line)).toEqual([]);
+  });
+});
+
 describe('scanSource: inert address value types are allowed', () => {
   it.each([
     'use core::net::Ipv6Addr;',
