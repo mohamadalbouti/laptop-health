@@ -52,6 +52,17 @@ pub fn iso_from_filetime(ft: u64) -> Option<String> {
     (year >= MIN_PLAUSIBLE_YEAR).then(|| iso_from_unix_ms(ms))
 }
 
+/// Exactly the shape `iso_from_unix_ms` writes: `YYYY-MM-DDTHH:MM:SS.mmmZ`,
+/// ASCII digits only. Used to check what the elevated helper sends.
+pub fn is_iso_utc_ms(s: &str) -> bool {
+    const SHAPE: &[u8; 24] = b"dddd-dd-ddTdd:dd:dd.dddZ";
+    s.len() == SHAPE.len()
+        && s.bytes().zip(SHAPE).all(|(c, &want)| match want {
+            b'd' => c.is_ascii_digit(),
+            other => c == other,
+        })
+}
+
 /// Result of reading a CIM datetime as a date.
 #[derive(Debug, PartialEq, Eq)]
 pub enum CimDate {

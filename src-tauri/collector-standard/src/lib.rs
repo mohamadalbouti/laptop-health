@@ -12,6 +12,7 @@
 //! - `sources`: safe code that turns FFI results into contract fields.
 
 pub mod collect;
+pub mod elevation;
 pub mod model;
 pub mod parse;
 pub mod stage;
