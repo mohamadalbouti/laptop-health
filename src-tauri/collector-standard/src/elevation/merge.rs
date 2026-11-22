@@ -190,6 +190,59 @@ pub fn tpm(t: &TpmStatus) -> Option<Tpm> {
     }
 }
 
+/// What an Unlock run achieved, in counts only (no names, no paths): the
+/// numbers the real run is meant to measure (ADR 0013 §5, addendum).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct UnlockSummary {
+    pub processes: usize,
+    pub opened: usize,
+    pub by_helper: usize,
+    pub blocked: usize,
+    pub gone: usize,
+    /// Opened by the helper, start time known, CPU total withheld because
+    /// the answer came too late for the lifetime (`MAX_CPU_SKEW`).
+    pub cpu_withheld: usize,
+    pub disks: usize,
+    /// Disks the helper's counters were joined to (a row existed, even if
+    /// some of its counters are not reported).
+    pub disks_joined: usize,
+}
+
+fn joined(d: &Disk) -> bool {
+    [
+        &d.wear_pct,
+        &d.temperature_c,
+        &d.power_on_hours,
+        &d.read_errors_total,
+    ]
+    .iter()
+    .any(|f| {
+        f.source == DISK_SOURCE
+            && (f.status == Status::Ok || f.reason == Some(Reason::NotSupported))
+    })
+}
+
+pub fn summary(procs: &[Process], disks: &[Disk]) -> UnlockSummary {
+    let n = |st: OpenStatus| procs.iter().filter(|p| p.open_status == st).count();
+    UnlockSummary {
+        processes: procs.len(),
+        opened: n(OpenStatus::Ok),
+        by_helper: n(OpenStatus::OkElevated),
+        blocked: n(OpenStatus::NeedsAdmin),
+        gone: n(OpenStatus::Unavailable),
+        cpu_withheld: procs
+            .iter()
+            .filter(|p| {
+                p.open_status == OpenStatus::OkElevated
+                    && p.start_time.is_some()
+                    && p.cpu_time_total_ms.is_none()
+            })
+            .count(),
+        disks: disks.len(),
+        disks_joined: disks.iter().filter(|d| joined(d)).count(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -377,6 +430,81 @@ mod tests {
             power_on_hours: Some(900.0),
             read_errors_total: None,
         }
+    }
+
+    /// The first real run: one drive reports PowerOnHours, the other does
+    /// not. Availability is per counter, not per disk: the missing one is
+    /// unavailable and its neighbours are filled.
+    #[test]
+    fn a_missing_counter_never_drops_its_neighbours() {
+        let mut d = vec![disk(Some("0")), disk(Some("1"))];
+        let mut r0 = row("0");
+        r0.wear_pct = Some(0.0);
+        r0.temperature_c = Some(44.0);
+        r0.power_on_hours = None;
+        let mut r1 = row("1");
+        r1.wear_pct = Some(0.0);
+        r1.temperature_c = Some(27.0);
+        r1.power_on_hours = Some(150.0);
+        let r = DiskReliability {
+            status: Status::Ok,
+            reason: None,
+            disks: vec![r1, r0],
+        };
+        merge_disks(&mut d, &r);
+        assert_eq!(
+            (d[0].wear_pct.value, d[0].temperature_c.value),
+            (Some(0.0), Some(44.0))
+        );
+        assert_eq!(
+            (d[0].power_on_hours.status, d[0].power_on_hours.reason),
+            (Status::Unavailable, Some(Reason::NotSupported))
+        );
+        assert_eq!(d[1].power_on_hours.value, Some(150.0));
+        assert_eq!(d[1].temperature_c.value, Some(27.0));
+        assert_eq!(summary(&[], &d).disks_joined, 2);
+    }
+
+    #[test]
+    fn the_summary_counts_what_the_run_measures() {
+        let mut opened = denied(1, "a.exe");
+        opened.open_status = OpenStatus::Ok;
+        let mut gone = denied(2, "b.exe");
+        gone.open_status = OpenStatus::Unavailable;
+        let mut p = vec![
+            opened,
+            gone,
+            denied(3, "c.exe"),
+            denied(4, "d.exe"),
+            denied(5, "e.exe"),
+        ];
+        let f = ok(vec![fact(3, r"C:\x\c.exe"), fact(4, r"C:\x\d.exe")]);
+        // 3 h lifetime, 300 s late: over 2%, so both CPU totals are withheld.
+        merge_processes(&mut p, &f, Some(END), Duration::from_secs(300));
+        let mut disks = vec![disk(Some("0")), disk(Some("1"))];
+        merge_disks(
+            &mut disks,
+            &DiskReliability {
+                status: Status::Ok,
+                reason: None,
+                disks: vec![row("1")],
+            },
+        );
+        assert_eq!(
+            summary(&p, &disks),
+            UnlockSummary {
+                processes: 5,
+                opened: 1,
+                by_helper: 2,
+                blocked: 1,
+                gone: 1,
+                cpu_withheld: 2,
+                disks: 2,
+                disks_joined: 1,
+            }
+        );
+        // Before any merge, nothing counts as joined.
+        assert_eq!(summary(&[], &[disk(Some("0"))]).disks_joined, 0);
     }
 
     #[test]

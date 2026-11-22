@@ -95,6 +95,14 @@ impl lh_collector::collect::ElevatedSource for Helper {
                     "lh-collect: helper accepted ({})",
                     verify::describe(&u.helper)
                 );
+                eprintln!(
+                    "lh-collect: helper answered: disks {:?} with {} counter rows, tpm {:?}, processes {:?} with {} rows",
+                    u.disks.status,
+                    u.disks.disks.len(),
+                    u.tpm.status,
+                    u.processes.status,
+                    u.processes.processes.len(),
+                );
                 Some(lh_collector::collect::ElevatedFacts {
                     disks: u.disks,
                     tpm: u.tpm,
@@ -109,26 +117,28 @@ impl lh_collector::collect::ElevatedSource for Helper {
     }
 }
 
-/// Process coverage after the helper, for ADR 0013 §5 (SeDebugPrivilege
-/// only if more than 10% stay blocked). Counts only, no names.
+/// What the Unlock run measured, counts only (no names, no paths): process
+/// coverage for ADR 0013 §5 (SeDebugPrivilege only above 10% blocked), the
+/// CPU totals withheld by the 2% guard, and how many disks got counters.
 #[cfg(windows)]
 fn report_coverage(s: &lh_collector::model::Snapshot) {
-    use lh_collector::model::OpenStatus;
-    let p = &s.sample.processes.value;
-    let n = |st: OpenStatus| p.iter().filter(|x| x.open_status == st).count();
-    let blocked = n(OpenStatus::NeedsAdmin);
-    let pct = if p.is_empty() {
+    let c = lh_collector::elevation::merge::summary(&s.sample.processes.value, &s.disks.value);
+    let pct = if c.processes == 0 {
         0.0
     } else {
-        blocked as f64 * 100.0 / p.len() as f64
+        c.blocked as f64 * 100.0 / c.processes as f64
     };
     eprintln!(
         "lh-collect: processes {}: opened {}, opened by helper {}, still blocked {} ({pct:.1}%), gone {}",
-        p.len(),
-        n(OpenStatus::Ok),
-        n(OpenStatus::OkElevated),
-        blocked,
-        n(OpenStatus::Unavailable),
+        c.processes, c.opened, c.by_helper, c.blocked, c.gone,
+    );
+    eprintln!(
+        "lh-collect: CPU total withheld (answer later than 2% of the lifetime): {} of {} opened by helper",
+        c.cpu_withheld, c.by_helper,
+    );
+    eprintln!(
+        "lh-collect: disks {}: reliability counters joined {}",
+        c.disks, c.disks_joined,
     );
 }
 
