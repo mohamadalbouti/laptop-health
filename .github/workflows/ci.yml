@@ -87,6 +87,26 @@ jobs:
         working-directory: src-tauri
         run: cargo test --locked
 
+      # ADR 0013 §4: the development peer check must be impossible to ship.
+      # Layer 2: on a release build, the helper refuses the unsigned client
+      # next to it (collector-elevated/tests/release.rs).
+      - name: cargo test --release (elevated helper)
+        if: steps.rust.outputs.present == 'true'
+        working-directory: src-tauri
+        run: cargo test --release --locked -p lh-collector-elevated
+
+      # Layer 3: scan the built binaries of both profiles for the marker.
+      - name: Build both profiles
+        if: steps.rust.outputs.present == 'true'
+        working-directory: src-tauri
+        run: |
+          cargo build --locked --bins
+          cargo build --locked --release --bins
+
+      - name: Development peer check absent from release binaries
+        if: steps.rust.outputs.present == 'true'
+        run: npm run check:dev-fallback
+
       - name: cargo audit (fail on vulnerabilities)
         if: steps.rust.outputs.present == 'true'
         working-directory: src-tauri
