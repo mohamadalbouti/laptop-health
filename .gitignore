@@ -19,4 +19,4 @@ Thumbs.db
 /out/
 /build/
 *.local
-LaptopHealth/
+LaptopHealth/src-tauri/gen/

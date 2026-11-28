@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { scanCargoLock, scanSource } from './no-network.ts';
+import { scanCargoLock, scanSource, scanTree, staleUnreachable } from './no-network.ts';
 
 describe('scanSource: sockets and clients are rejected by name', () => {
   it.each([
@@ -93,5 +93,26 @@ describe('scanCargoLock: the dependency tree is the strong guarantee', () => {
 
   it('matches the exact package name, not a prefix', () => {
     expect(scanCargoLock('Cargo.lock', lock('hyperlocal-not-really', 'h2o'))).toEqual([]);
+  });
+});
+
+describe('packages unreachable on the shipped target (ADR 0014 §E)', () => {
+  const lock = (...names: string[]) => names.map((n) => `[[package]]\nname = "${n}"\nversion = "1.0.0"\n`).join('\n');
+
+  it('accepts a listed package in the lock, and only that one', () => {
+    const text = lock('serde', 'reqwest', 'hyper');
+    expect(scanCargoLock('Cargo.lock', text, new Set(['reqwest']))).toEqual([expect.stringContaining('hyper')]);
+    expect(scanCargoLock('Cargo.lock', text, new Set(['reqwest', 'hyper']))).toEqual([]);
+  });
+
+  it('flags list entries that are not forbidden or not in the lock', () => {
+    expect(staleUnreachable(lock('reqwest'), new Set(['reqwest']))).toEqual([]);
+    expect(staleUnreachable(lock('reqwest'), new Set(['reqwest', 'hyper']))).toEqual(['hyper']);
+    expect(staleUnreachable(lock('serde'), new Set(['serde']))).toEqual(['serde']);
+  });
+
+  it('rejects any forbidden package in the built tree, listed or not', () => {
+    expect(scanTree('x86_64-pc-windows-msvc', ['serde', 'tauri'])).toEqual([]);
+    expect(scanTree('x86_64-pc-windows-msvc', ['serde', 'reqwest'])).toEqual([expect.stringContaining('reqwest')]);
   });
 });

@@ -1,10 +1,11 @@
-# Cargo workspace for the native side (ADR 0011). Phase 2 holds only the
-# standard collector and the elevated helper (ADR 0013); the Tauri app crate
-# joins in phase 3. Cargo.lock is committed.
+# Cargo workspace for the native side (ADR 0011), and the Tauri app itself
+# (ADR 0014 §B): Tauri's CLI and CI look for tauri.conf.json next to the
+# app's Cargo.toml, so the workspace root is also the app package.
+# Cargo.lock is committed.
 
 [workspace]
 resolver = "3"
-members = ["collector-standard", "collector-elevated"]
+members = [".", "collector-standard", "collector-elevated"]
 
 [workspace.package]
 edition = "2024"
@@ -22,3 +23,52 @@ print_stdout = "warn"
 # No panic = "abort": a panic inside one collection stage must stay inside
 # that stage's worker thread (ADR 0011 §3). FFI callbacks never panic, and
 # Rust aborts on unwinding out of an extern "system" fn anyway.
+
+# ---- the app: laptop-health.exe (ADR 0014) ---------------------------------
+
+[package]
+name = "laptop-health"
+version = "0.1.0"
+description = "laptop-health desktop app: the UI host around the standard collector (ADR 0014)."
+edition.workspace = true
+# tauri 2.13 needs 1.92; the collector crates keep the workspace's 1.85.
+rust-version = "1.92"
+license.workspace = true
+publish.workspace = true
+build = "build.rs"
+default-run = "laptop-health"
+
+[[bin]]
+name = "laptop-health"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+# Every direct dependency is justified in ADR 0008's dependency log.
+[dependencies]
+lh-collector-standard = { path = "collector-standard" }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+# No plugin, no default features: no dynamic ACL (capabilities are fixed at
+# build time), no tray, no updater. custom-protocol is added by the CLI for
+# release builds.
+tauri = { version = "2.13.0", default-features = false, features = ["wry", "compression", "common-controls-v6"] }
+
+[target.'cfg(windows)'.dependencies.windows]
+version = "0.62.2"
+features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Security_Authorization",
+    "Win32_Storage_FileSystem",
+    "Win32_UI_WindowsAndMessaging",
+]
+
+[build-dependencies]
+tauri-build = "2.8.0"
+
+[features]
+# Tauri's CLI turns this on for `tauri build`; it serves dist/ from the
+# binary instead of a dev server.
+custom-protocol = ["tauri/custom-protocol"]

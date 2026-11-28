@@ -100,7 +100,7 @@
       "cpu_age": "The processor ({date}) is older than this work needs ({floorDate} or newer). Even with enough cores, per-core speed and newer instructions are missing.",
       "cpu_tier": "The processor is recent ({date}), but its performance class is the limit for this work, not its age.",
       "cpu_unknown": "The processor could not be identified, so it is not part of this score. Its raw name is in the Age tab, with a button to copy it for a report.",
-      "cpu_both":"The processor is both older than needed ({date}, needs {floorDate} or newer) and in a lower performance class.",
+      "cpu_both": "The processor is both older than needed ({date}, needs {floorDate} or newer) and in a lower performance class.",
       "ram_below_min": "{gb} GB of memory is below the minimum ({min} GB). This is the most common cause of freezing.",
       "ram_pressure": "Memory is at the minimum ({gb} GB) and {usedPct}% is in use right now: expect freezes with several apps open.",
       "threads_below_min": "The processor has only {threads} threads, weak for this kind of work (minimum {min}).",
@@ -143,10 +143,18 @@
       "one_antivirus": "If you run a third-party antivirus next to Defender, keep only one."
     },
     "tier": {
-      "eco": { "fit": "Office work, browsing and cloud AI apps. Not enough for heavy virtual machines or local models." },
-      "mid": { "fit": "The balanced choice for most people: development, virtual machines, AI agents and small local models." },
-      "high": { "fit": "Security labs with several VMs in parallel, video editing, and local models up to about 14 billion parameters." },
-      "pro": { "fit": "Running 30 to 70 billion parameter models locally, or a full virtual-machine lab." }
+      "eco": {
+        "fit": "Office work, browsing and cloud AI apps. Not enough for heavy virtual machines or local models."
+      },
+      "mid": {
+        "fit": "The balanced choice for most people: development, virtual machines, AI agents and small local models."
+      },
+      "high": {
+        "fit": "Security labs with several VMs in parallel, video editing, and local models up to about 14 billion parameters."
+      },
+      "pro": {
+        "fit": "Running 30 to 70 billion parameter models locally, or a full virtual-machine lab."
+      }
     },
     "gpu": {
       "integrated": "Integrated graphics only",
@@ -187,6 +195,12 @@
         "ip_addresses": "It contains the network addresses your programs are connected to.",
         "software_inventory": "It contains the names and paths of the programs running on this laptop, its startup entries and scheduled tasks."
       }
+    }
+  },
+  "ui": {
+    "native": {
+      "writable_refused_title": "Laptop Health cannot run elevated from this folder",
+      "writable_refused_body": "Laptop Health was started with administrator rights from a folder that a standard user can change. A program planted in this folder would run with administrator rights too, so the app will not start.\n\nInstall the app in a protected location such as Program Files, or start it without administrator rights. Administrator rights are never needed to start it: the Unlock button asks for them only for the one-shot helper."
     }
   }
 }

@@ -96,15 +96,42 @@ export const FORBIDDEN_PACKAGES: ReadonlySet<string> = new Set([
   'quinn',
 ]);
 
-/** Problems in a Cargo.lock: every forbidden package, by name. */
-export function scanCargoLock(path: string, text: string): string[] {
-  const problems: string[] = [];
+/** The `name = "..."` of every [[package]] in a Cargo.lock, with its line. */
+function lockPackages(text: string): Array<{ name: string; line: number }> {
+  const out: Array<{ name: string; line: number }> = [];
   text.split(/\r?\n/).forEach((line, i) => {
     const m = /^name\s*=\s*"([^"]+)"\s*$/.exec(line.trim());
-    const name = m?.[1];
-    if (name !== undefined && FORBIDDEN_PACKAGES.has(name)) {
-      problems.push(`${path}:${i + 1}: network package in the dependency tree — ${name}`);
-    }
+    if (m?.[1] !== undefined) out.push({ name: m[1], line: i + 1 });
   });
-  return problems;
+  return out;
+}
+
+/**
+ * Problems in a Cargo.lock: every forbidden package, by name, except those
+ * in `unreachable`. Cargo.lock lists the packages of EVERY target; `tauri`
+ * needs `reqwest` on Android and iOS only, so it is in the lock without
+ * ever being built for Windows (ADR 0014 §E). A package may be on that list
+ * only while `scanTree` proves it is absent from the tree built for the
+ * shipped targets (tools/check-no-network-tree.ts, CI).
+ */
+export function scanCargoLock(path: string, text: string, unreachable: ReadonlySet<string> = new Set()): string[] {
+  return lockPackages(text)
+    .filter((p) => FORBIDDEN_PACKAGES.has(p.name) && !unreachable.has(p.name))
+    .map((p) => `${path}:${p.line}: network package in the dependency tree — ${p.name}`);
+}
+
+/** Entries of the unreachable list that are not forbidden or no longer in the lock: the list stays tight. */
+export function staleUnreachable(lockText: string, unreachable: ReadonlySet<string>): string[] {
+  const inLock = new Set(lockPackages(lockText).map((p) => p.name));
+  return [...unreachable].filter((n) => !FORBIDDEN_PACKAGES.has(n) || !inLock.has(n));
+}
+
+/**
+ * Problems in the package names of a built tree (`cargo tree --target
+ * <shipped target>`, features resolved): any forbidden package at all.
+ */
+export function scanTree(target: string, names: readonly string[]): string[] {
+  return names
+    .filter((n) => FORBIDDEN_PACKAGES.has(n))
+    .map((n) => `cargo tree --target ${target}: network package in the built tree — ${n}`);
 }

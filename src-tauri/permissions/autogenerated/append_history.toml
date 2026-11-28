@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-append-history"
+description = "Enables the append_history command without any pre-configured scope."
+commands.allow = ["append_history"]
+
+[[permission]]
+identifier = "deny-append-history"
+description = "Denies the append_history command without any pre-configured scope."
+commands.deny = ["append_history"]
