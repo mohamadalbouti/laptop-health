@@ -183,7 +183,7 @@ pub fn parse_reply<T: DeserializeOwned>(body: &[u8]) -> Result<T, ResponseError>
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct DiskCounters {
-    /// MSFT_StorageReliabilityCounter.DeviceId = MSFT_PhysicalDisk.DeviceId.
+    /// The MSFT_PhysicalDisk.DeviceId whose association gave these counters.
     pub device_id: String,
     pub wear_pct: Option<f64>,
     pub temperature_c: Option<f64>,
