@@ -20,6 +20,17 @@ use std::time::{Duration, Instant};
 
 const HELPER: &str = env!("CARGO_BIN_EXE_lh-elevated");
 
+/// Every other test here depends on this. Elevated, the helper refuses
+/// the user-writable target folder (ADR 0009) and all of them fail with
+/// exit code 4. CI runs this file through `tools/run-deelevated.ps1`.
+#[test]
+fn these_tests_run_without_elevation() {
+    assert!(
+        !ffi::token::is_elevated(),
+        "run these tests without elevation (ADR 0013 §9); CI uses tools/run-deelevated.ps1"
+    );
+}
+
 fn fresh_name() -> String {
     protocol::pipe_name(ffi::hash::random16().expect("rng"))
 }
