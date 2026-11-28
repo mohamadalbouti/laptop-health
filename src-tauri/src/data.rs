@@ -38,25 +38,26 @@ pub enum Theme {
     Dark,
 }
 
-/// The saved choices (ADR 0014 §A.11). `profile` is a key of
-/// `src/data/work-profiles.json`, checked against that file as embedded at
-/// build time, so the list has one source.
+/// The saved choices (ADR 0014 §A.11, §C.1). `profile` and `aiUsage` are
+/// keys of `src/data/work-profiles.json`, checked against that file as
+/// embedded at build time, so each list has one source.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct Prefs {
     pub lang: Lang,
     pub theme: Theme,
     pub profile: String,
+    pub ai_usage: String,
 }
 
 const WORK_PROFILES: &str = include_str!("../../src/data/work-profiles.json");
 
-/// The work-type keys, read from the embedded reference data.
-pub fn profile_keys() -> Vec<String> {
+/// The `key` of every entry of one list in the embedded reference data.
+fn keys_of(list: &str) -> Vec<String> {
     let Ok(v) = serde_json::from_str::<serde_json::Value>(WORK_PROFILES) else {
         return Vec::new();
     };
-    v.get("profiles")
+    v.get(list)
         .and_then(|p| p.as_array())
         .map(|a| {
             a.iter()
@@ -66,9 +67,19 @@ pub fn profile_keys() -> Vec<String> {
         .unwrap_or_default()
 }
 
+/// The work-type keys.
+pub fn profile_keys() -> Vec<String> {
+    keys_of("profiles")
+}
+
+/// The AI-usage keys (SPEC-WINDOWS-V1 §4.3).
+pub fn ai_usage_keys() -> Vec<String> {
+    keys_of("aiUsage")
+}
+
 impl Prefs {
     pub fn valid(&self) -> bool {
-        profile_keys().iter().any(|k| *k == self.profile)
+        profile_keys().contains(&self.profile) && ai_usage_keys().contains(&self.ai_usage)
     }
 }
 
@@ -244,7 +255,7 @@ mod tests {
     }
 
     fn prefs() -> Prefs {
-        Prefs { lang: Lang::Ar, theme: Theme::Dark, profile: "virt_lab".into() }
+        Prefs { lang: Lang::Ar, theme: Theme::Dark, profile: "virt_lab".into(), ai_usage: "local".into() }
     }
 
     fn record() -> HistoryRecord {
@@ -272,20 +283,23 @@ mod tests {
             assert!(keys.iter().any(|x| x == k), "{k} missing from {keys:?}");
         }
         assert_eq!(keys.len(), 8);
+        assert_eq!(ai_usage_keys(), ["none", "cloud", "agents", "local"]);
     }
 
     #[test]
     fn prefs_parse_only_exact_valid_objects() {
         assert_eq!(
-            parse_prefs(br#"{"lang":"ar","theme":"dark","profile":"virt_lab"}"#),
+            parse_prefs(br#"{"lang":"ar","theme":"dark","profile":"virt_lab","aiUsage":"local"}"#),
             Some(prefs())
         );
         for bad in [
-            &br#"{"lang":"fr","theme":"dark","profile":"office"}"#[..],
-            br#"{"lang":"en","theme":"blue","profile":"office"}"#,
-            br#"{"lang":"en","theme":"auto","profile":"pentest"}"#,
-            br#"{"lang":"en","theme":"auto","profile":"office","path":"C:\\x"}"#,
-            br#"{"lang":"en","theme":"auto"}"#,
+            &br#"{"lang":"fr","theme":"dark","profile":"office","aiUsage":"cloud"}"#[..],
+            br#"{"lang":"en","theme":"blue","profile":"office","aiUsage":"cloud"}"#,
+            br#"{"lang":"en","theme":"auto","profile":"pentest","aiUsage":"cloud"}"#,
+            br#"{"lang":"en","theme":"auto","profile":"office","aiUsage":"gpt"}"#,
+            br#"{"lang":"en","theme":"auto","profile":"office","ai_usage":"cloud"}"#,
+            br#"{"lang":"en","theme":"auto","profile":"office","aiUsage":"cloud","path":"C:\\x"}"#,
+            br#"{"lang":"en","theme":"auto","profile":"office"}"#,
             br#"["en"]"#,
             b"",
             b"\xff\xfe",
@@ -302,11 +316,13 @@ mod tests {
         assert_eq!(s.read_prefs(), None);
         s.write_prefs(&prefs()).unwrap();
         assert_eq!(s.read_prefs(), Some(prefs()));
-        let p2 = Prefs { lang: Lang::En, theme: Theme::Auto, profile: "office".into() };
+        let p2 = Prefs { lang: Lang::En, theme: Theme::Auto, profile: "office".into(), ai_usage: "cloud".into() };
         s.write_prefs(&p2).unwrap();
         assert_eq!(s.read_prefs(), Some(p2));
         assert!(!s.dir.join(PREFS_TMP).exists());
         let bad = Prefs { profile: "../x".into(), ..prefs() };
+        assert!(s.write_prefs(&bad).is_err());
+        let bad = Prefs { ai_usage: "../x".into(), ..prefs() };
         assert!(s.write_prefs(&bad).is_err());
     }
 
