@@ -51,14 +51,18 @@ jobs:
       - name: npm audit (fail on high)
         run: npm audit --audit-level=high
 
+      # The app crate embeds dist/ at compile time (tauri::generate_context!),
+      # so every cargo step below needs the UI built first (ADR 0014 §B).
+      - name: Build the UI (dist/)
+        run: npm run build:ui
+
       # ---- Rust (when src-tauri exists) / Tauri (when tauri.conf.json exists) ----
       - name: Detect Rust workspace
         id: rust
         shell: bash
         run: |
           if [ -f src-tauri/Cargo.toml ]; then echo "present=true" >> "$GITHUB_OUTPUT"; else echo "present=false" >> "$GITHUB_OUTPUT"; fi
-          # The Tauri app crate arrives in phase 3 (ADR 0011); until then the
-          # workspace holds only the collector, and there is nothing to bundle.
+          # The Tauri app crate (phase 3, ADR 0014).
           if [ -f src-tauri/tauri.conf.json ]; then echo "tauri=true" >> "$GITHUB_OUTPUT"; else echo "tauri=false" >> "$GITHUB_OUTPUT"; fi
 
       - name: Cache cargo registry and target
@@ -76,6 +80,13 @@ jobs:
       - name: Rust toolchain
         if: steps.rust.outputs.present == 'true'
         run: rustup toolchain install stable --profile minimal --component clippy
+
+      # Cargo.lock lists every target's packages; tauri names reqwest for
+      # Android and iOS only. The built Windows tree must hold no network
+      # package at all (ADR 0014 §E, tools/check-no-network-tree.ts).
+      - name: No network package in the shipped dependency tree
+        if: steps.rust.outputs.present == 'true'
+        run: npm run check:no-network-tree
 
       - name: cargo clippy (deny warnings)
         if: steps.rust.outputs.present == 'true'
@@ -103,7 +114,8 @@ jobs:
         shell: powershell
         run: ./tools/run-deelevated.ps1 -Package lh-collector-elevated -Release
 
-      # Layer 3: scan the built binaries of both profiles for the marker.
+      # Layer 3: scan the built binaries of both profiles for the markers
+      # (dev_peer.rs, and the app's dev_unlock.rs, ADR 0014 §D).
       - name: Build both profiles
         if: steps.rust.outputs.present == 'true'
         working-directory: src-tauri
@@ -111,7 +123,7 @@ jobs:
           cargo build --locked --bins
           cargo build --locked --release --bins
 
-      - name: Development peer check absent from release binaries
+      - name: Development-only modules absent from release binaries
         if: steps.rust.outputs.present == 'true'
         run: npm run check:dev-fallback
 
