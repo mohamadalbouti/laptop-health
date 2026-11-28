@@ -12,6 +12,14 @@
 // HTTP client, TLS stack or socket library is anywhere in Cargo.lock,
 // directly or transitively. Without one of those, HTTP is not possible.
 
+/**
+ * Folders the source scan walks. src/engine and src-tauri may never leave
+ * this list: the dependency-tree check (check:no-network-tree) is an
+ * addition to the source scan, not a replacement (ADR 0014 §E, user's
+ * condition). A test holds this.
+ */
+export const SOURCE_ROOTS: readonly string[] = ['src/engine', 'src/ui', 'src-tauri'];
+
 export const FORBIDDEN_SOURCE: ReadonlyArray<readonly [RegExp, string]> = [
   // Sockets, by name (Rust std/core and common crates).
   [/\b(?:TcpStream|TcpListener|UdpSocket|ToSocketAddrs)\b/, 'socket type'],

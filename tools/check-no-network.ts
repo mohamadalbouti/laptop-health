@@ -8,11 +8,10 @@
 // explaining why. Adding a file to EXEMPT_FILES needs an ADR.
 
 import { readFileSync } from 'node:fs';
-import { scanCargoLock, scanSource, staleUnreachable } from './lib/no-network.ts';
+import { scanCargoLock, scanSource, SOURCE_ROOTS, staleUnreachable } from './lib/no-network.ts';
 import { UNREACHABLE } from './lib/no-network-unreachable.ts';
 import { fail, rel, walk } from './lib/walk.ts';
 
-const ROOTS = ['src/engine', 'src/ui', 'src-tauri'];
 const SKIP_DIRS = new Set(['target', 'node_modules', 'gen']);
 const SCANNED_EXT = /\.(ts|tsx|js|mjs|cjs|rs|toml|json)$/;
 
@@ -26,7 +25,7 @@ const isTest = (p: string) => /\.test\.(ts|tsx)$/.test(p) || p.includes('/tests/
 
 const problems: string[] = [];
 
-for (const root of ROOTS) {
+for (const root of SOURCE_ROOTS) {
   for (const file of walk(root, SKIP_DIRS)) {
     const path = rel(file);
     if (path.endsWith('/Cargo.lock') || path === 'Cargo.lock') {
