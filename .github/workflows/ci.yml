@@ -82,10 +82,38 @@ jobs:
         working-directory: src-tauri
         run: cargo clippy --all-targets --locked -- -D warnings
 
+      # The runner is elevated. The elevated helper's tests assume no
+      # elevation (ADR 0013 §9), so its package runs de-elevated, as a
+      # fresh standard user (tools/run-deelevated.ps1).
       - name: cargo test
         if: steps.rust.outputs.present == 'true'
         working-directory: src-tauri
-        run: cargo test --locked
+        run: cargo test --locked --workspace --exclude lh-collector-elevated
+
+      - name: cargo test, de-elevated (elevated helper)
+        if: steps.rust.outputs.present == 'true'
+        shell: powershell
+        run: ./tools/run-deelevated.ps1 -Package lh-collector-elevated
+
+      # ADR 0013 §4: the development peer check must be impossible to ship.
+      # Layer 2: on a release build, the helper refuses the unsigned client
+      # next to it (collector-elevated/tests/release.rs).
+      - name: cargo test --release, de-elevated (elevated helper)
+        if: steps.rust.outputs.present == 'true'
+        shell: powershell
+        run: ./tools/run-deelevated.ps1 -Package lh-collector-elevated -Release
+
+      # Layer 3: scan the built binaries of both profiles for the marker.
+      - name: Build both profiles
+        if: steps.rust.outputs.present == 'true'
+        working-directory: src-tauri
+        run: |
+          cargo build --locked --bins
+          cargo build --locked --release --bins
+
+      - name: Development peer check absent from release binaries
+        if: steps.rust.outputs.present == 'true'
+        run: npm run check:dev-fallback
 
       - name: cargo audit (fail on vulnerabilities)
         if: steps.rust.outputs.present == 'true'

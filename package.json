@@ -17,6 +17,7 @@
     "check:fixtures": "tsx tools/check-fixtures.ts",
     "check:cpudb": "tsx tools/check-cpudb.ts",
     "check:no-network": "tsx tools/check-no-network.ts",
+    "check:dev-fallback": "tsx tools/check-dev-fallback.ts",
     "gate": "node tools/gate.mjs",
     "lint:security": "node tools/lint-staged-security.mjs --all",
     "check": "npm run typecheck && npm run lint && npm run check:schema && npm run check:i18n && npm run check:cpudb && npm run check:fixtures && npm run check:no-network && npm run check:source-chars && npm test",

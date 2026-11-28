@@ -7,6 +7,9 @@
 //! A. hardware, autostart and battery stages, all in parallel;
 //! B. the process sample (after A, so the collector's own WMI work does not
 //!    land inside the sample window);
+//!    then, with `--unlock` only, the elevated helper (ADR 0013 §8): its
+//!    answers fill the processes the collector was denied, the disk
+//!    counters and the TPM, so the new paths go through C like any other;
 //! C. kernel access facts and file version info for the paths seen in B,
 //!    then signatures (the system-folder skip depends on the access facts).
 //!    The persistence targets resolved in A (ADR 0012 §2) get their access
@@ -18,6 +21,8 @@
 
 #![forbid(unsafe_code)]
 
+use crate::elevation::merge;
+use crate::elevation::protocol::{DiskReliability, ProcessFacts, TpmStatus};
 use crate::model::*;
 use crate::stage::{self, Deadline, StageResult};
 use std::collections::{BTreeMap, BTreeSet};
@@ -278,6 +283,25 @@ pub trait Sources: Send + Sync + 'static {
     ) -> (BTreeMap<String, FileSignature>, StageStatus);
 }
 
+/// What the elevated helper answered (ADR 0013 §1).
+#[derive(Clone, Debug, PartialEq)]
+pub struct ElevatedFacts {
+    pub disks: DiskReliability,
+    pub tpm: TpmStatus,
+    pub processes: ProcessFacts,
+}
+
+/// The elevated helper, behind a trait so the merge is tested without one.
+/// The standard collector still reads no elevated field itself (ADR 0011):
+/// it asks the helper.
+pub trait ElevatedSource: Send + Sync + 'static {
+    /// Launch the helper, verify it and ask it everything. `None`: it could
+    /// not be asked (declined, refused, failed). The source reports why
+    /// itself; the reason can name a path, so it stays out of the snapshot,
+    /// where the fields simply remain `needs_admin`.
+    fn unlock(&self) -> Option<ElevatedFacts>;
+}
+
 /// Budgets per stage. Defaults keep the worst case (every stage hanging)
 /// under the 60-second target: A ≈ 15 s, B ≈ window + 10 s, C ≈ 20 s.
 #[derive(Clone, Debug)]
@@ -287,6 +311,9 @@ pub struct Config {
     pub slow: Duration,
     pub sample_extra: Duration,
     pub files: Duration,
+    /// The helper stage: the UAC prompt waits for the user, then the
+    /// helper lives at most 30 s.
+    pub elevated: Duration,
 }
 
 impl Default for Config {
@@ -297,6 +324,7 @@ impl Default for Config {
             slow: Duration::from_secs(15),
             sample_extra: Duration::from_secs(10),
             files: Duration::from_secs(20),
+            elevated: Duration::from_secs(120),
         }
     }
 }
@@ -318,12 +346,15 @@ fn take<T>(r: StageResult<T>, lost: impl FnOnce(Reason) -> T, timings: &mut Vec<
     r.value.unwrap_or_else(|| lost(reason))
 }
 
-fn now_iso() -> String {
-    let ms = SystemTime::now()
+fn unix_now_ms() -> i64 {
+    SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_millis() as i64)
-        .unwrap_or(0);
-    crate::parse::iso_from_unix_ms(ms)
+        .unwrap_or(0)
+}
+
+fn now_iso() -> String {
+    crate::parse::iso_from_unix_ms(unix_now_ms())
 }
 
 macro_rules! stage {
@@ -336,6 +367,15 @@ macro_rules! stage {
 /// Run every stage and assemble the snapshot. Never panics on a source
 /// failure: a hung, failing or panicking source only costs its own fields.
 pub fn collect(src: Arc<dyn Sources>, cfg: &Config) -> Snapshot {
+    collect_with(src, None, cfg)
+}
+
+/// `collect`, then the elevated helper's answers merged in (`--unlock`).
+pub fn collect_with(
+    src: Arc<dyn Sources>,
+    elevated: Option<Arc<dyn ElevatedSource>>,
+    cfg: &Config,
+) -> Snapshot {
     let mut timings = Vec::new();
 
     // --- A. hardware, autostart, battery: in parallel -----------------
@@ -414,6 +454,43 @@ pub fn collect(src: Arc<dyn Sources>, cfg: &Config) -> Snapshot {
         s.sample(d, window)
     });
     let mut sample = take(sample, SamplePart::lost, &mut timings);
+
+    // --- B'. the elevated helper, before the file stages ------------------
+    let mut disks = disks;
+    let mut tpm = Tpm::needs_admin();
+    if let Some(e) = elevated {
+        let r = stage::run("elevated", cfg.elevated, move |_| match e.unlock() {
+            Some(f) => {
+                let all_ok = [f.disks.status, f.tpm.status, f.processes.status]
+                    .iter()
+                    .all(|s| *s == Status::Ok);
+                (
+                    // When the answers arrived, on the clock of collectedAt.
+                    Some((f, unix_now_ms())),
+                    if all_ok {
+                        StageStatus::Ok
+                    } else {
+                        StageStatus::Partial
+                    },
+                )
+            }
+            None => (None, StageStatus::Failed),
+        });
+        if let Some((f, answered_ms)) = take(r, |_| None, &mut timings) {
+            let end = sample.collected_at.as_deref();
+            // Unknown sample end: no bound, so no CPU total (see merge).
+            let delay = end
+                .and_then(crate::parse::unix_ms_from_iso)
+                .map_or(Duration::MAX, |e| {
+                    Duration::from_millis(answered_ms.saturating_sub(e).max(0) as u64)
+                });
+            merge::merge_processes(&mut sample.processes.value, &f.processes, end, delay);
+            merge::merge_disks(&mut disks.value, &f.disks);
+            if let Some(t) = merge::tpm(&f.tpm) {
+                tpm = t;
+            }
+        }
+    }
 
     // --- C. file info and signatures for the paths just seen -------------
     let paths: Vec<String> = sample
@@ -518,7 +595,7 @@ pub fn collect(src: Arc<dyn Sources>, cfg: &Config) -> Snapshot {
         },
         gpus: merge_gpus(dxgi, video, vram),
         compute_accelerators: npu,
-        tpm: Tpm::needs_admin(),
+        tpm,
         disks,
         volumes: vols,
         battery: Battery {
@@ -707,6 +784,69 @@ pub(crate) mod fake {
         Field::ok(v.to_owned(), "fake")
     }
 
+    /// A helper that answers like an elevated one, or not at all.
+    #[derive(Default)]
+    pub struct FakeHelper {
+        pub refuse: bool,
+        pub hang: Option<Duration>,
+    }
+
+    impl FakeHelper {
+        pub fn answers() -> ElevatedFacts {
+            use crate::elevation::protocol::{DiskCounters, ProcessFact};
+            ElevatedFacts {
+                disks: DiskReliability {
+                    status: Status::Ok,
+                    reason: None,
+                    disks: vec![DiskCounters {
+                        device_id: "0".into(),
+                        wear_pct: Some(2.0),
+                        temperature_c: Some(38.0),
+                        power_on_hours: Some(1200.0),
+                        read_errors_total: Some(0.0),
+                    }],
+                },
+                tpm: TpmStatus {
+                    status: Status::Ok,
+                    reason: None,
+                    present: Some(true),
+                    enabled: Some(true),
+                    spec_version: Some("2.0, 0, 1.59".into()),
+                },
+                processes: ProcessFacts {
+                    status: Status::Ok,
+                    reason: None,
+                    processes: vec![
+                        ProcessFact {
+                            pid: 200,
+                            path: Some(r"C:\Program Files\Other\app.exe".into()),
+                            start_time: Some("2026-11-08T11:00:00.000Z".into()),
+                            cpu_time_total_ms: Some(50.0),
+                            working_set_bytes: Some(2e7),
+                        },
+                        // The collector opened this one itself: untouched.
+                        ProcessFact {
+                            pid: 100,
+                            path: Some(r"C:\Elsewhere\app.exe".into()),
+                            start_time: None,
+                            cpu_time_total_ms: None,
+                            working_set_bytes: None,
+                        },
+                    ],
+                },
+            }
+        }
+    }
+
+    impl ElevatedSource for FakeHelper {
+        fn unlock(&self) -> Option<ElevatedFacts> {
+            if let Some(d) = self.hang {
+                std::thread::sleep(d);
+            }
+            (!self.refuse).then(Self::answers)
+        }
+    }
+
     impl Sources for Fake {
         fn elevated(&self) -> bool {
             false
@@ -828,6 +968,7 @@ pub(crate) mod fake {
             self.act("wmi.storage");
             let (w, t, h, e) = elevated_disk_fields();
             let d = Disk {
+                device_id: Some("0".into()),
                 friendly_name: Some("NVMe Disk".into()),
                 media_type: Some(4),
                 bus_type: Some(17),
@@ -964,9 +1105,9 @@ pub(crate) mod fake {
                 start_time: Some("2026-11-08T10:00:00.000Z".into()),
                 has_visible_window: false,
                 open_status: if path.is_some() {
-                    PathStatus::Ok
+                    OpenStatus::Ok
                 } else {
-                    PathStatus::NeedsAdmin
+                    OpenStatus::NeedsAdmin
                 },
                 session_id: Some(1),
                 access: Some(if path.is_some() {
@@ -1090,7 +1231,7 @@ pub(crate) mod fake {
 
 #[cfg(test)]
 mod tests {
-    use super::fake::Fake;
+    use super::fake::{Fake, FakeHelper};
     use super::*;
     use std::time::Instant;
 
@@ -1101,6 +1242,7 @@ mod tests {
             slow: Duration::from_millis(500),
             sample_extra: Duration::from_millis(500),
             files: Duration::from_millis(500),
+            elevated: Duration::from_millis(500),
         }
     }
 
@@ -1161,6 +1303,104 @@ mod tests {
         let unresolved = &s.autostart.startup_entries.value[0].targets[0];
         assert_eq!(unresolved.access.check, AccessCheck::NoPath);
         assert_eq!(unresolved.signature.check, SignatureCheck::NoPath);
+    }
+
+    fn unlocked(helper: FakeHelper) -> Snapshot {
+        collect_with(Arc::new(Fake::default()), Some(Arc::new(helper)), &quick())
+    }
+
+    #[test]
+    fn without_unlock_there_is_no_helper_stage() {
+        let s = collect(Arc::new(Fake::default()), &quick());
+        assert!(
+            s.collector
+                .stage_timings
+                .value
+                .iter()
+                .all(|t| t.stage != "elevated")
+        );
+    }
+
+    /// ADR 0013 §8: the helper's process facts land before the file
+    /// stages, so the new path is probed, checked and described in the
+    /// non-elevated process like any other.
+    #[test]
+    fn unlocked_facts_merge_before_the_file_stages() {
+        let s = unlocked(FakeHelper::default());
+        assert_eq!(stage_status(&s, "elevated"), StageStatus::Ok);
+        let names: Vec<&str> = s
+            .collector
+            .stage_timings
+            .value
+            .iter()
+            .map(|t| t.stage.as_str())
+            .collect();
+        let at = |n| names.iter().position(|x| *x == n).unwrap();
+        assert!(at("sample") < at("elevated") && at("elevated") < at("access"));
+
+        let p = &s.sample.processes.value[1];
+        assert_eq!(p.pid, 200);
+        assert_eq!(p.open_status, OpenStatus::OkElevated);
+        assert_eq!(p.path.as_deref(), Some(r"C:\Program Files\Other\app.exe"));
+        // The fake sample ended on a fixed past date, so the answer is days
+        // late for a one-hour-old process: its CPU total must not be used
+        // against that lifetime (merge::MAX_CPU_SKEW).
+        assert_eq!(p.start_time.as_deref(), Some("2026-11-08T11:00:00.000Z"));
+        assert_eq!(p.cpu_time_total_ms, None);
+        assert_eq!(p.working_set_bytes, Some(2e7));
+        assert_eq!((p.cpu_time_delta_ms, p.io_bytes_delta), (None, None));
+        assert_eq!(p.company.as_deref(), Some("Contoso"));
+        assert_eq!(p.signature.check, SignatureCheck::Checked);
+        assert_eq!(p.signature.package, None);
+        assert_eq!(
+            p.access.as_ref().map(|a| a.check),
+            Some(AccessCheck::Checked)
+        );
+        // The process the collector opened itself keeps its own facts.
+        let own = &s.sample.processes.value[0];
+        assert_eq!(own.open_status, OpenStatus::Ok);
+        assert_eq!(own.path.as_deref(), Some(r"C:\Program Files\App\app.exe"));
+        assert_eq!(own.cpu_time_delta_ms, Some(10.0));
+
+        assert_eq!(s.disks.value[0].wear_pct.value, Some(2.0));
+        assert_eq!(s.disks.value[0].power_on_hours.value, Some(1200.0));
+        assert_eq!(s.tpm.present.value, Some(true));
+        assert_eq!(s.tpm.spec_version.status, Status::Ok);
+        // The collector itself is still not elevated.
+        assert!(!s.collector.elevated);
+    }
+
+    #[test]
+    fn a_refused_or_hung_helper_leaves_needs_admin() {
+        for (helper, status) in [
+            (
+                FakeHelper {
+                    refuse: true,
+                    hang: None,
+                },
+                StageStatus::Failed,
+            ),
+            (
+                FakeHelper {
+                    refuse: false,
+                    hang: Some(Duration::from_secs(5)),
+                },
+                StageStatus::Timeout,
+            ),
+        ] {
+            let s = unlocked(helper);
+            assert_eq!(stage_status(&s, "elevated"), status);
+            assert_eq!(s.tpm.present.status, Status::NeedsAdmin);
+            assert_eq!(s.disks.value[0].wear_pct.status, Status::NeedsAdmin);
+            assert_eq!(
+                s.sample.processes.value[1].open_status,
+                OpenStatus::NeedsAdmin
+            );
+            assert_eq!(
+                s.sample.processes.value[1].signature.check,
+                SignatureCheck::NoPath
+            );
+        }
     }
 
     #[test]

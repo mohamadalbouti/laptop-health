@@ -81,6 +81,13 @@ impl Val {
 #[derive(Clone, Debug, Default)]
 pub struct Row(BTreeMap<String, Val>);
 
+impl From<BTreeMap<String, Val>> for Row {
+    /// For tests of the code that reads rows.
+    fn from(m: BTreeMap<String, Val>) -> Self {
+        Self(m)
+    }
+}
+
 impl Row {
     pub fn get(&self, name: &str) -> &Val {
         self.0.get(name).unwrap_or(&Val::Null)

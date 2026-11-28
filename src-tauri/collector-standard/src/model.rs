@@ -1,4 +1,4 @@
-//! Serde mirror of `schema/snapshot.json` (schema v3, ADR 0004 / 0011 / 0012).
+//! Serde mirror of `schema/snapshot.json` (schema v4, ADR 0004 / 0011 / 0012 / 0013).
 //!
 //! Rules that keep the v3 failure out of Rust (ADR 0003):
 //! - every list is `Vec<T>` with `#[serde(default)]`; `Option<Vec<T>>` is
@@ -11,11 +11,11 @@
 
 #![forbid(unsafe_code)]
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
-pub const SCHEMA_VERSION: u32 = 3;
+pub const SCHEMA_VERSION: u32 = 4;
 
-#[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum Status {
     Ok,
@@ -26,7 +26,7 @@ pub enum Status {
 }
 
 /// Why a non-ok value is missing (schema v2 `FieldReason`).
-#[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum Reason {
     Timeout,
@@ -270,6 +270,10 @@ pub struct Tpm {
 #[derive(Serialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Disk {
+    /// MSFT_PhysicalDisk.DeviceId: the join key for the helper's
+    /// reliability counters (ADR 0013). Not part of the contract.
+    #[serde(skip)]
+    pub device_id: Option<String>,
     pub friendly_name: Option<String>,
     pub media_type: Option<i64>,
     pub bus_type: Option<i64>,
@@ -309,6 +313,19 @@ pub struct Battery {
 #[serde(rename_all = "snake_case")]
 pub enum PathStatus {
     Ok,
+    NeedsAdmin,
+    Unavailable,
+}
+
+/// schema v4 `process.openStatus`.
+#[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum OpenStatus {
+    /// Opened by the collector itself.
+    Ok,
+    /// Opened by the elevated helper (ADR 0013, v4): path, times and
+    /// memory come from it; there is no sample delta and no package fact.
+    OkElevated,
     NeedsAdmin,
     Unavailable,
 }
@@ -439,8 +456,9 @@ pub struct Process {
     pub name: String,
     pub path: Option<String>,
     pub path_status: PathStatus,
-    /// OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION) outcome (v3).
-    pub open_status: PathStatus,
+    /// OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION) outcome (v3; v4
+    /// adds ok_elevated).
+    pub open_status: OpenStatus,
     /// ProcessIdToSessionId; needs no handle (v3).
     pub session_id: Option<u32>,
     /// Kernel access facts for the image (v3). `None` = not reported.

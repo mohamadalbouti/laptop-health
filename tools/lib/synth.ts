@@ -434,6 +434,59 @@ export const noAdmin = (): Snapshot => {
   return s;
 };
 
+/**
+ * Schema v4 (ADR 0013): the standard collector, then `lh-collect --unlock`.
+ * The collector itself is not elevated; the helper filled the TPM, the
+ * disk counters and the processes the collector was denied (openStatus
+ * ok_elevated: no sample delta, package not reported). One of them is a
+ * session-0 worker in a user-writable folder, unsigned, busy for 30 hours:
+ * without the helper it is only "needs elevation".
+ */
+export const UNLOCKED_WORKER_PID = 4242;
+export const unlocked = (): Snapshot => {
+  const s = i7_1360p();
+  const threads = s.cpu.threads.value ?? 16;
+  const helper = 'elevated_helper:Win32_Tpm';
+  s.tpm = { present: ok(true, helper), enabled: ok(true, helper), specVersion: ok('2.0, 0, 1.59', helper) };
+  const counters = 'elevated_helper:MSFT_StorageReliabilityCounter';
+  for (const d of s.disks.value) {
+    d.wearPct = ok(4, counters);
+    d.temperatureC = ok(41, counters);
+    d.powerOnHours = ok(2100, counters);
+    d.readErrorsTotal = ok(0, counters);
+  }
+  const byHelper = (p: Partial<Proc> & { name: string; path: string }): Proc => {
+    const out = proc({ ...p, pathStatus: 'ok', openStatus: 'ok_elevated', sessionId: 0, cpuTimeDeltaMs: null, ioBytesDelta: null });
+    delete (out.signature as { package?: unknown }).package;
+    return out;
+  };
+  const procs = s.sample.processes.value;
+  const svc = procs.findIndex((p) => p.name === 'svchost.exe' && p.openStatus === 'needs_admin');
+  procs[svc] = byHelper({
+    pid: procs[svc]!.pid,
+    name: 'svchost.exe',
+    path: 'C:\\Windows\\System32\\svchost.exe',
+    startTime: hoursBefore(COLLECTED_AT, UPTIME_HOURS),
+    cpuTimeTotalMs: cpuTotalFor(0.3, UPTIME_HOURS, threads),
+    workingSetBytes: 30 * 1024 * 1024,
+    signature: { check: 'skipped_system_dir', trustResult: null },
+  });
+  procs.push(
+    byHelper({
+      pid: UNLOCKED_WORKER_PID,
+      name: 'svcworker.exe',
+      path: 'C:\\ProgramData\\SvcWorker\\svcworker.exe',
+      startTime: hoursBefore(COLLECTED_AT, UPTIME_HOURS),
+      cpuTimeTotalMs: cpuTotalFor(60, UPTIME_HOURS, threads),
+      workingSetBytes: GiB,
+      access: USER_WRITABLE,
+      signature: { check: 'checked', trustResult: TRUST_E_NOSIGNATURE },
+    }),
+  );
+  s.collector.stageTimings.value.push({ stage: 'elevated', ms: 4200, status: 'ok' });
+  return s;
+};
+
 /** Exactly one corrupted field; the rest of the report must survive. */
 export const corruptField = (): Snapshot => {
   const s = i7_1360p() as unknown as { cpu: Record<string, unknown> };
@@ -560,6 +613,7 @@ export const SYNTHETIC: Record<string, () => Snapshot> = {
   'synth-injection': injection,
   'synth-bad-start-time': badStartTime,
   'synth-v2-collector': () => v2Collector(),
+  'synth-unlocked': unlocked,
 };
 
 /**

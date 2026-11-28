@@ -1,0 +1,29 @@
+[package]
+name = "lh-collector-elevated"
+version = "0.1.0"
+description = "laptop-health elevated helper (lh-elevated) and its development client (lh-unlock), ADR 0013."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# The helper: a one-shot, read-only process started with runas
+# (ADR 0002, ADR 0013). Its whole surface is elevation::protocol.
+[[bin]]
+name = "lh-elevated"
+path = "src/main.rs"
+
+# Development client: prints what the helper answered. Not packaged in
+# phase 6 (ADR 0013 §8).
+[[bin]]
+name = "lh-unlock"
+path = "src/unlock.rs"
+
+[lints]
+workspace = true
+
+# No new third-party crate: the FFI, the protocol and the judgment all
+# live in lh_collector (ADR 0013 §8). serde_json is already in the tree.
+[dependencies]
+lh-collector-standard = { path = "../collector-standard" }
+serde_json = "1.0.154"

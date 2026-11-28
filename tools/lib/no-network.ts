@@ -31,6 +31,22 @@ export const FORBIDDEN_SOURCE: ReadonlyArray<readonly [RegExp, string]> = [
   // Terminal Services is asked about the local machine only: opening
   // another server is a connection.
   [/\bWTSOpenServer\w*|\bWTSEnumerateServers\w*/, 'remote Terminal Services API'],
+  // Named pipes are local IPC (ADR 0013 §3), but the same APIs open a pipe
+  // on another machine when the name is \\server\pipe\x, over SMB; so does
+  // \\localhost\, through the SMB redirector. The only pipe path allowed is
+  // the local namespace \\.\pipe\. Any other host, literal or formatted
+  // ({}), is a connection, and so is a WMI namespace on another machine
+  // (\\server\root\...). Matches raw (two backslashes) and escaped (four)
+  // Rust strings.
+  [/\\\\(?:\\\\)?(?!\.\\|\?\\)[^\\\s"'`]+\\{1,2}(?:pipe|root)\\/i, 'pipe or WMI path on another machine'],
+  // Mailslots broadcast to the whole domain (\\*\mailslot\...): never.
+  [/\bCreateMailslot\w*|\\{1,2}mailslot\\/i, 'mailslot'],
+  // Remote activation and RPC bindings: DCOM on another machine, or an RPC
+  // endpoint over TCP. Local COM (CLSCTX_INPROC_SERVER) stays allowed, and
+  // so does the Win32_System_Rpc feature: WMI needs its RPC_C_AUTHN_*
+  // constants for CoSetProxyBlanket.
+  [/\bCoCreateInstanceEx\b|\bCOSERVERINFO\b|\bCLSCTX_REMOTE_SERVER\b|\bCoGetInstanceFromFile\b/, 'remote COM activation'],
+  [/\bRpc(?:BindingFromStringBinding|StringBindingCompose|BindingCreate|ServerUseProtseq)\w*/, 'RPC binding'],
   // Web/Node.
   [/\bfetch\s*\(/, 'fetch('],
   [/\bXMLHttpRequest\b/, 'XMLHttpRequest'],

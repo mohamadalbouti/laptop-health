@@ -3,6 +3,7 @@ import { normalizeSnapshot } from '../../src/engine/normalize.ts';
 import { findKeyLeaks, findTextLeaks } from './leak-patterns.ts';
 import { SanitizeError, extractV3Payload, refuseLeaks, sanitizeCollectorSnapshot, sanitizeV3Report, scrubString } from './sanitize.ts';
 import { SYNTHETIC } from './synth.ts';
+import { SCHEMA_VERSION } from '../../schema/src/snapshot.ts';
 import { FIXED_INSTALL_DATE } from './v3-to-snapshot.ts';
 
 // A hostile v3 payload: every field ADR 0006 says must not survive is
@@ -158,7 +159,7 @@ describe('sanitizeV3Report', () => {
   });
 });
 
-describe('sanitizeCollectorSnapshot: a real lh-collect snapshot (schema v3)', () => {
+describe('sanitizeCollectorSnapshot: a real lh-collect snapshot (current schema)', () => {
   // A full snapshot with everything ADR 0006 says must not survive planted
   // in it, as a real capture would carry it.
   const planted = () => {
@@ -179,7 +180,7 @@ describe('sanitizeCollectorSnapshot: a real lh-collect snapshot (schema v3)', ()
 
   it('keeps the hardware, removes the software inventory', () => {
     const { snapshot, json } = sanitizeCollectorSnapshot(planted(), ['DESKTOP-PLANTED9']);
-    expect(snapshot.schemaVersion).toBe(3);
+    expect(snapshot.schemaVersion).toBe(SCHEMA_VERSION);
     expect(snapshot.cpu).toEqual(planted().cpu);
     expect(snapshot.battery).toEqual(planted().battery);
     expect(snapshot.memory.modules.value.length).toBeGreaterThan(0);

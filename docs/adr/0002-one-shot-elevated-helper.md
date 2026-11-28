@@ -28,7 +28,7 @@ relaunch كود يُرمى لاحقاً وشحن لوضع أمني أسوأ في
 
 | البند | القاعدة |
 |---|---|
-| سطح الأوامر | تعداد ثابت: `GetDiskReliability`، `GetTpmStatus`، `GetBatteryDetail`، `GetProcessPaths`، `Shutdown`. بلا معاملات حرة |
+| سطح الأوامر | تعداد ثابت: `GetDiskReliability`، `GetTpmStatus`، `GetProcessFacts`، `Shutdown`. بلا معاملات إطلاقاً (عُدّل في ADR 0013 §1: كان `GetProcessPaths`، وحُذف `GetBatteryDetail`) |
 | ممنوع | قبول أي مسار أو سطر أوامر أو استعلام WMI أو اسم عداد من العميل (النائب المرتبك) |
 | الصلاحية | قراءة فقط. لا كتابة ولا تعديل |
 | العمر | ينتهي بعد المهمة، ومهلة قصوى ينتهي بعدها تلقائياً حتى بلا طلب |

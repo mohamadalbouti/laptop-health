@@ -454,7 +454,10 @@ pub fn compute_accelerators(d: &Deadline) -> (ListField<ComputeAccelerator>, Sta
 
 pub fn disks(d: &Deadline) -> (ListField<Disk>, StageStatus) {
     let src = "wmi:MSFT_PhysicalDisk";
+    // DeviceId only joins the helper's reliability counters (ADR 0013);
+    // it is not serialized.
     let props = [
+        "DeviceId",
         "FriendlyName",
         "MediaType",
         "BusType",
@@ -473,6 +476,7 @@ pub fn disks(d: &Deadline) -> (ListField<Disk>, StageStatus) {
                 .map(|r| {
                     let (wear, temp, hours, errors) = elevated_disk_fields();
                     Disk {
+                        device_id: opt_text(r.get("DeviceId")),
                         friendly_name: opt_text(r.get("FriendlyName")),
                         // Raw codes: eMMC is BusType 12/13 whatever MediaType
                         // says; the engine decides (schema contract).

@@ -321,6 +321,9 @@ function lifetimeCpu(proc: unknown, ctx: Ctx): Indicator {
   const cfg = data.lifetimeCpu;
   // The process could not be opened at user privilege, so its times were
   // never read. That is "needs elevation", not "no data" (ADR 0012 §5).
+  // ok_elevated (v4, ADR 0013) is an opened process: the elevated helper
+  // read its times, and they are judged like the collector's own
+  // (schema-v4.test.ts).
   if (own(proc, 'openStatus') === 'needs_admin') return { status: 'needs_admin', detail: { reason: 'process_not_opened' } };
   const start = toEpochMs(own(proc, 'startTime'));
   const total = finite(own(proc, 'cpuTimeTotalMs'));

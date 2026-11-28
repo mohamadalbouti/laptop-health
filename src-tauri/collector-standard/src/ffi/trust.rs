@@ -33,7 +33,7 @@ use windows::core::{GUID, HSTRING, PCWSTR, w};
 
 pub const TRUST_E_NOSIGNATURE: i32 = 0x800B_0100_u32 as i32;
 
-fn base_data(
+pub(super) fn base_data(
     choice: windows::Win32::Security::WinTrust::WINTRUST_DATA_UNION_CHOICE,
     u: WINTRUST_DATA_0,
 ) -> WINTRUST_DATA {
