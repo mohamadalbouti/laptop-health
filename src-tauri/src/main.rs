@@ -18,6 +18,8 @@
 #[cfg(windows)]
 mod commands;
 mod data;
+#[cfg(all(windows, debug_assertions))]
+mod dev_unlock;
 #[cfg(windows)]
 mod ffi;
 mod native_text;

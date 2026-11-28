@@ -10,10 +10,10 @@
 /** The Rust declaration the marker is read from, so the two never drift. */
 const MARKER_DECL = /pub const MARKER: &str = "([A-Za-z0-9-]{16,})";/;
 
-/** The marker from dev_peer.rs. Throws if it is missing or ambiguous. */
+/** The marker of a development-only module (dev_peer.rs, dev_unlock.rs). Throws if it is missing or ambiguous. */
 export function readMarker(devPeerSource: string): string {
   const all = [...devPeerSource.matchAll(new RegExp(MARKER_DECL, 'g'))];
-  if (all.length !== 1) throw new Error(`expected one MARKER declaration in dev_peer.rs, found ${all.length}`);
+  if (all.length !== 1) throw new Error(`expected one MARKER declaration, found ${all.length}`);
   return all[0]![1]!;
 }
 
@@ -44,7 +44,7 @@ export function judgeBinary(name: string, profile: Profile, binary: Uint8Array, 
   const c = countMarker(binary, marker);
   const found = c.utf8 + c.utf16;
   if (profile === 'release' && found > 0) {
-    return [`${name} (release) contains the development peer check: marker found ${c.utf8}x UTF-8, ${c.utf16}x UTF-16`];
+    return [`${name} (release) contains a development-only module: marker found ${c.utf8}x UTF-8, ${c.utf16}x UTF-16`];
   }
   if (profile === 'debug' && found === 0) {
     return [`${name} (debug) lacks the marker: the scan cannot see the development module, so its absence from release proves nothing`];

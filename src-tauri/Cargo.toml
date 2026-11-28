@@ -6,6 +6,9 @@
 [workspace]
 resolver = "3"
 members = [".", "collector-standard", "collector-elevated"]
+# A root package would make plain `cargo build` / `clippy` build only the
+# app; CI and the hooks expect every crate.
+default-members = [".", "collector-standard", "collector-elevated"]
 
 [workspace.package]
 edition = "2024"

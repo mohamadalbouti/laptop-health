@@ -115,6 +115,8 @@ impl Progress for Emit {
 pub struct AppInfo {
     elevated: bool,
     unlock_available: bool,
+    /// A debug build: Unlock returns a synthetic snapshot (`dev_unlock`).
+    dev_unlock: bool,
     started_ms: i64,
 }
 
@@ -122,7 +124,8 @@ pub struct AppInfo {
 pub fn app_info(state: State<'_, AppState>) -> AppInfo {
     AppInfo {
         elevated: state.elevated,
-        unlock_available: state.unlock_available,
+        unlock_available: state.unlock_available || cfg!(debug_assertions),
+        dev_unlock: cfg!(debug_assertions),
         started_ms: state.started_ms,
     }
 }
@@ -153,6 +156,7 @@ pub async fn collect_standard(app: AppHandle, state: State<'_, AppState>) -> Res
 /// §B). The client's error can name a path, so only the code leaves Rust.
 #[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(debug_assertions, allow(dead_code))]
 pub enum UnlockOutcome {
     Ok,
     /// The user declined the UAC prompt.
@@ -169,8 +173,13 @@ pub enum UnlockOutcome {
     Timeout,
     /// No helper next to the app.
     Unavailable,
+    /// A debug build: the synthetic snapshot of `dev_unlock`, not this
+    /// machine. The variant does not exist in a release build.
+    #[cfg(debug_assertions)]
+    DevFixture,
 }
 
+#[cfg_attr(debug_assertions, allow(dead_code))]
 fn outcome_of(e: &lh_collector::elevation::client::UnlockError) -> UnlockOutcome {
     use lh_collector::elevation::client::UnlockError as E;
     match e {
@@ -186,6 +195,7 @@ fn outcome_of(e: &lh_collector::elevation::client::UnlockError) -> UnlockOutcome
 
 /// The helper as the collector's elevated source, remembering why it
 /// failed.
+#[cfg_attr(debug_assertions, allow(dead_code))]
 #[derive(Default)]
 struct Helper {
     outcome: Mutex<Option<UnlockOutcome>>,
@@ -193,6 +203,7 @@ struct Helper {
 
 /// The collector holds this; the command keeps the other `Arc` to read
 /// the outcome afterwards.
+#[cfg_attr(debug_assertions, allow(dead_code))]
 struct HelperSource(Arc<Helper>);
 
 impl ElevatedSource for HelperSource {
@@ -216,8 +227,17 @@ impl ElevatedSource for HelperSource {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Unlocked {
-    snapshot: Snapshot,
+    /// A `Snapshot`, or in a debug build the synthetic one (`dev_unlock`).
+    snapshot: serde_json::Value,
     unlock: UnlockOutcome,
+    /// `dev_unlock::MARKER` in a debug build's reply, absent otherwise.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    dev: Option<&'static str>,
+}
+
+#[cfg_attr(debug_assertions, allow(dead_code))]
+fn as_value(s: Snapshot) -> Result<serde_json::Value, CmdError> {
+    serde_json::to_value(s).map_err(|_| CmdError::Failed)
 }
 
 /// Unlock (ADR 0014 §D, item 8): a whole new collection round with the
@@ -228,10 +248,26 @@ pub async fn unlock_elevated_fields(
     state: State<'_, AppState>,
 ) -> Result<Unlocked, CmdError> {
     let _round = Round::begin(&state.busy)?;
-    let available = state.unlock_available;
+    #[cfg(debug_assertions)]
+    {
+        let _ = (&app, state.unlock_available);
+        let snapshot = crate::dev_unlock::snapshot().ok_or(CmdError::Failed)?;
+        Ok(Unlocked { snapshot, unlock: UnlockOutcome::DevFixture, dev: Some(crate::dev_unlock::MARKER) })
+    }
+    #[cfg(not(debug_assertions))]
+    {
+        release_unlock(app, state.unlock_available).await
+    }
+}
+
+/// The real Unlock: the helper, through UAC. Compiled in both profiles so
+/// its parts are unit-tested; reached only from a release build.
+#[cfg_attr(debug_assertions, allow(dead_code))]
+async fn release_unlock(app: AppHandle, available: bool) -> Result<Unlocked, CmdError> {
     tauri::async_runtime::spawn_blocking(move || {
         if !available {
-            return Unlocked { snapshot: run_collection(app, None), unlock: UnlockOutcome::Unavailable };
+            return as_value(run_collection(app, None))
+                .map(|snapshot| Unlocked { snapshot, unlock: UnlockOutcome::Unavailable, dev: None });
         }
         let helper = Arc::new(Helper::default());
         let source: Arc<dyn ElevatedSource> = Arc::new(HelperSource(Arc::clone(&helper)));
@@ -243,10 +279,10 @@ pub async fn unlock_elevated_fields(
             .ok()
             .and_then(|o| *o)
             .unwrap_or(UnlockOutcome::Timeout);
-        Unlocked { snapshot, unlock }
+        as_value(snapshot).map(|snapshot| Unlocked { snapshot, unlock, dev: None })
     })
     .await
-    .map_err(|_| CmdError::Failed)
+    .map_err(|_| CmdError::Failed)?
 }
 
 /// `%LOCALAPPDATA%\laptop-health`, local drives only (ADR 0012 §0: never
@@ -322,5 +358,25 @@ mod tests {
         assert_eq!(outcome_of(&E::Launch(r"C:\Users\someone\x".into())), UnlockOutcome::HelperFailed);
         assert_eq!(serde_json::to_string(&UnlockOutcome::DifferentUser).unwrap(), r#""different_user""#);
         assert_eq!(serde_json::to_string(&CmdError::DataDir).unwrap(), r#""data_dir""#);
+    }
+
+    #[cfg(debug_assertions)]
+    #[test]
+    fn a_debug_unlock_reply_is_marked_as_the_development_fixture() {
+        let r = Unlocked {
+            snapshot: crate::dev_unlock::snapshot().unwrap(),
+            unlock: UnlockOutcome::DevFixture,
+            dev: Some(crate::dev_unlock::MARKER),
+        };
+        let v = serde_json::to_value(&r).unwrap();
+        assert_eq!(v["unlock"], "dev_fixture");
+        assert_eq!(v["dev"], crate::dev_unlock::MARKER);
+        assert_eq!(v["snapshot"]["schemaVersion"], 4);
+    }
+
+    #[test]
+    fn a_real_unlock_reply_carries_no_marker() {
+        let r = Unlocked { snapshot: serde_json::json!({}), unlock: UnlockOutcome::Declined, dev: None };
+        assert_eq!(serde_json::to_string(&r).unwrap(), r#"{"snapshot":{},"unlock":"declined"}"#);
     }
 }
