@@ -20,14 +20,18 @@
     "check:dev-fallback": "tsx tools/check-dev-fallback.ts",
     "gate": "node tools/gate.mjs",
     "lint:security": "node tools/lint-staged-security.mjs --all",
-    "check": "npm run typecheck && npm run lint && npm run check:schema && npm run check:i18n && npm run check:cpudb && npm run check:fixtures && npm run check:no-network && npm run check:source-chars && npm test",
+    "check": "npm run typecheck && npm run lint && npm run check:schema && npm run check:i18n && npm run check:words && npm run check:cpudb && npm run check:fixtures && npm run check:no-network && npm run check:source-chars && npm test",
     "prepare": "git config core.hooksPath .githooks",
     "gen:schema": "tsx tools/gen-schema.ts write",
     "gen:fixtures": "tsx tools/gen-fixtures.ts",
     "sanitize-fixture": "tsx tools/sanitize-fixture.ts",
     "check:schema": "tsx tools/gen-schema.ts check",
     "check:source-chars": "tsx tools/check-source-chars.ts",
-    "analyze": "tsx tools/analyze-snapshot.ts"
+    "analyze": "tsx tools/analyze-snapshot.ts",
+    "build:ui": "vite build",
+    "tauri": "tauri",
+    "check:no-network-tree": "tsx tools/check-no-network-tree.ts",
+    "check:words": "tsx tools/check-words.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

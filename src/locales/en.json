@@ -198,6 +198,600 @@
     }
   },
   "ui": {
+    "footer": "Laptop Health shows indicators worth review. It is a diagnostic and triage tool, not an antivirus. Nothing leaves this laptop.",
+    "rescan": "Scan again",
+    "tabs_label": "Report sections",
+    "yes": "Yes",
+    "no": "No",
+    "banner": {
+      "elevated": "Running with administrator rights from a protected folder. This is not needed: the app reads what it can as a standard user, and Unlock asks for rights only when you choose it."
+    },
+    "tab": {
+      "overview": "Overview",
+      "sec": "Mining & stealth check",
+      "age": "Hardware age",
+      "ai": "AI readiness",
+      "apps": "Program usage",
+      "bg": "Running in background",
+      "hw": "Hardware details",
+      "storage": "Storage",
+      "battery": "Battery",
+      "upgrade": "Upgrade & buying",
+      "diagnostics": "Diagnostics",
+      "failed_title": "This section could not be shown",
+      "failed_body": "Something in this section failed to display. The other sections are complete. The Diagnostics tab lists what was read.",
+      "section_error": "The analysis for this section failed. The other sections are complete; the Diagnostics tab names the failed section."
+    },
+    "status": {
+      "needs_admin": "Needs administrator rights",
+      "unavailable": "Not available",
+      "parse_failed": "Could not be read",
+      "unknown": "Unknown"
+    },
+    "unit": {
+      "gb": "{n} GB",
+      "mb": "{n} MB",
+      "mbs": "{n} MB/s",
+      "pct": "{n}%",
+      "tops": "{n} TOPS",
+      "mhz": "{n} MHz",
+      "mts": "{n} MT/s",
+      "mwh": "{n} mWh",
+      "hours": "{n} hours",
+      "celsius": "{n} °C",
+      "ms": "{n} ms",
+      "seconds": "{n} s"
+    },
+    "lang": {
+      "en": "English",
+      "ar": "العربية"
+    },
+    "theme": {
+      "auto": "Auto (follow Windows)",
+      "light": "Light",
+      "dark": "Dark"
+    },
+    "settings": {
+      "button": "Settings",
+      "language": "Language",
+      "theme": "Theme",
+      "delete": "Delete all data",
+      "delete_confirm_title": "Delete all data?",
+      "delete_confirm_body": "This deletes the scan history and your saved choices (language, theme, work type, AI usage) from this laptop, and returns the app to its first-run state. It cannot be undone.",
+      "delete_yes": "Delete everything",
+      "delete_no": "Cancel"
+    },
+    "notice": {
+      "deleted": "All data was deleted. The app is back to its first-run settings.",
+      "delete_failed": "The data could not be deleted. Try again.",
+      "prefs_not_saved": "Your choice applies now but could not be saved for the next start.",
+      "dismiss": "Close"
+    },
+    "copy": {
+      "done": "Copied",
+      "failed": "Copy failed",
+      "cpu_name": "Copy name",
+      "diag_report": "Copy diagnostics report"
+    },
+    "progress": {
+      "title": "Scanning this laptop",
+      "title_unlock": "Scanning again with administrator rights",
+      "count": "Stages finished: {done} of {total}. Stages that do not apply to this laptop are skipped.",
+      "state": {
+        "started": "running",
+        "ok": "done",
+        "partial": "partly read",
+        "timeout": "ran out of time",
+        "failed": "could not run"
+      },
+      "stage": {
+        "wmi": {
+          "os": "Operating system",
+          "bios": "Firmware and board",
+          "cpu": "Processor",
+          "memory": "Memory",
+          "video": "Graphics adapters",
+          "npu": "NPU",
+          "storage": "Disks",
+          "volumes": "Volumes",
+          "battery": "Battery",
+          "services": "Services"
+        },
+        "dxgi": "Graphics memory",
+        "registry": {
+          "vram": "Graphics memory (registry)"
+        },
+        "powercfg": {
+          "battery": "Battery capacity"
+        },
+        "tasks": "Scheduled tasks",
+        "startup": "Startup entries",
+        "sample": "Measuring programs",
+        "elevated": "Administrator helper",
+        "file_info": "File details",
+        "access": "Folder permissions",
+        "signatures": "Digital signatures"
+      }
+    },
+    "failed": {
+      "title": "The scan did not finish",
+      "busy": "A scan is already running.",
+      "data_dir": "The app data folder is not available.",
+      "io": "A file could not be read or written.",
+      "invalid": "A value was refused.",
+      "failed": "The collection stopped without a result. Try again."
+    },
+    "unlock": {
+      "button": "Unlock",
+      "needs_title": "Some readings need administrator rights",
+      "not_available": "The administrator helper is not installed with this copy of the app, so these readings stay unavailable.",
+      "dev_title": "Development only: synthetic data",
+      "dev_body": "This is a development build. Unlock loaded a synthetic snapshot with the administrator fields, not readings from this laptop. Scan again returns to this laptop.",
+      "failed_title": "Unlock did not add the administrator readings",
+      "outcome": {
+        "declined": "The Windows permission prompt was declined. The results below are from a standard scan.",
+        "location": "The helper is in a folder a standard user can change, so it was not run. Reinstall the app in Program Files.",
+        "different_user": "The administrator rights belong to another account. Unlock only works when you are signed in as an administrator yourself.",
+        "rejected": "The helper did not pass the check that it belongs to this app, so its readings were not used.",
+        "helper_failed": "The helper could not be started or stopped early.",
+        "timeout": "The helper ran out of time.",
+        "unavailable": "The administrator helper is not installed with this copy of the app."
+      }
+    },
+    "verdict": {
+      "title": "Does your hardware fit your work?",
+      "profile_label": "Main kind of work",
+      "ai_label": "How you use AI",
+      "score_aria": "Fit score {pct} percent",
+      "label": {
+        "fit": "Fits this work",
+        "borderline": "At the limit",
+        "insufficient": "Not enough"
+      },
+      "unknown": {
+        "unknown_profile": "This work type is not known.",
+        "unknown_ai_usage": "This AI usage is not known.",
+        "not_enough_data": "Not enough hardware readings to judge. The Diagnostics tab lists what is missing.",
+        "internal_error": "The verdict could not be computed. The other sections are complete."
+      },
+      "col": {
+        "item": "Item",
+        "have": "This laptop",
+        "need": "This work needs",
+        "result": "Result"
+      },
+      "row": {
+        "cpu": "Processor",
+        "ram": "Memory",
+        "threads": "Threads",
+        "storage_type": "Disk type",
+        "storage_size": "Disk size",
+        "gpu": "Graphics",
+        "virtualization": "Virtualization",
+        "ai_memory": "Memory for local AI"
+      },
+      "have": {
+        "cpu": "{date}, {tier} class",
+        "threads": "{threads} threads",
+        "threads_cores": "{threads} threads, {cores} cores",
+        "gpu_discrete": "Dedicated card",
+        "gpu_discrete_vram": "Dedicated card, {vramGB} GB",
+        "virt_on": "Enabled",
+        "virt_off": "Disabled in firmware"
+      },
+      "need": {
+        "cpu": "{floorDate} or newer, {tier} class or above",
+        "cpu_tier": "{tier} class or above",
+        "min_good_gb": "Minimum {min} GB, good {good} GB",
+        "min_good_threads": "Minimum {min}, good {good}",
+        "fast_storage": "Fast SSD (NVMe)",
+        "any_ssd": "Any SSD",
+        "at_least_gb": "At least {gb} GB",
+        "gpu": "Dedicated card with {vramGB} GB",
+        "virt": "Enabled"
+      }
+    },
+    "level": {
+      "0": "Below",
+      "1": "Minimum",
+      "2": "Good"
+    },
+    "cpu_tier": {
+      "budget": "budget",
+      "entry": "entry",
+      "mainstream": "mainstream",
+      "performance": "performance",
+      "high_end": "high-end"
+    },
+    "storage_kind": {
+      "nvme": "NVMe SSD",
+      "sata_ssd": "SATA SSD",
+      "ssd_other": "SSD",
+      "emmc": "eMMC",
+      "hdd": "Mechanical disk (HDD)"
+    },
+    "memory_arch": {
+      "discrete": "Dedicated card",
+      "integrated": "Integrated graphics",
+      "unified": "Unified memory"
+    },
+    "profile": {
+      "office": "Office & Web",
+      "dev": "Software Development",
+      "virt_lab": "Virtualization & Security Labs",
+      "media": "Creative & Media Production",
+      "design3d": "3D, CAD & Engineering",
+      "datasci": "Data Science & ML",
+      "gaming": "Gaming",
+      "general": "Student & General Use"
+    },
+    "ai_usage": {
+      "none": "Not using AI tools",
+      "cloud": "Cloud AI apps",
+      "agents": "AI coding agents",
+      "local": "Local models"
+    },
+    "overview": {
+      "risk_title": "Indicators worth review",
+      "open_sec": "Open the mining & stealth check",
+      "low_space_title": "Low free space",
+      "low_space": "is {pct}% full.",
+      "top_ram": "Top 5 by memory",
+      "top_cpu": "Top 5 by processor",
+      "sample": "Measured over {sec} seconds"
+    },
+    "card": {
+      "cpu": "Processor",
+      "cpu_date": "From {date}",
+      "cpu_unknown": "Release date unknown",
+      "memory": "Memory",
+      "in_use": "{pct}% in use",
+      "cpu_load": "Processor load",
+      "disk_busy": "Disk activity",
+      "npu": "NPU",
+      "npu_present": "Present",
+      "npu_none": "None",
+      "battery": "Battery",
+      "battery_health": "{pct}% health"
+    },
+    "sec": {
+      "level": {
+        "none": "No indicators",
+        "review": "Worth review",
+        "strong": "Strong indicators",
+        "unknown": "Not fully checked"
+      },
+      "flagged_title": "Programs with indicators ({count})",
+      "flagged_hint": "The score adds up several indicators. It is not a final judgment: many legitimate programs are unsigned or use the processor constantly.",
+      "flagged_none": "None of the {scanned} running programs has an indicator worth review.",
+      "col": {
+        "program": "Program and path",
+        "level": "Level",
+        "why": "Why"
+      },
+      "score": "score {score}",
+      "persist_title": "Startup entries and tasks ({count})",
+      "persist_hint": "A miner has to come back after every restart. These startup entries or scheduled tasks point to unusual folders or use hidden commands.",
+      "persist_none": "No startup entry or scheduled task worth review.",
+      "startup": "Startup entries",
+      "tasks": "Scheduled tasks",
+      "persist_kind": {
+        "startup": "Startup",
+        "task": "Scheduled task"
+      },
+      "match": {
+        "suspicious_dir": "starts from an unusual folder",
+        "miner_name": "name matches a known mining program",
+        "script_command": "runs a hidden or encoded script command",
+        "writable_target": "starts a file your account can change"
+      },
+      "checked_title": "What exactly was checked",
+      "checked_hint": "Each indicator alone is weak. The strength is in several indicators on the same program.",
+      "indicator": {
+        "minerName": "Known mining program names",
+        "masquerade": "System process names used elsewhere",
+        "hiddenCharacters": "Hidden characters",
+        "writableLocation": "Folder your account can write to",
+        "signature": "Digital signature",
+        "lifetimeCpu": "Average processor use over the program's lifetime",
+        "gpuNoWindow": "Graphics use with no window",
+        "poolPort": "Mining pool ports"
+      },
+      "indicator_how": {
+        "minerName": "The program name matches a list of known miners.",
+        "masquerade": "A miner often calls itself svchost.exe or dwm.exe. The real ones run only from the Windows system folder.",
+        "hiddenCharacters": "Characters that reverse text direction can make a file extension look like another.",
+        "writableLocation": "Installed programs run from protected folders. Unwanted ones usually run from folders that need no administrator rights.",
+        "signature": "Commercial programs are signed by their publisher. An unsigned program running in the background is worth a look.",
+        "lifetimeCpu": "Ordinary programs go up and down. A miner stays high for hours, even when it slows down while Task Manager is open.",
+        "gpuNoWindow": "High graphics use with no open window and no game running.",
+        "poolPort": "A miner connects to a pool to get work. The Stratum protocol uses well-known ports such as 3333 and 4444."
+      },
+      "limits_title": "Limits of this scan: read before concluding",
+      "limits_not_av_title": "A triage check, not an antivirus",
+      "limits": {
+        "browser_title": "Mining inside the browser does not show as a separate program.",
+        "browser": "A mining script in a website or extension shows up as the browser itself, which is signed and runs from a normal folder. Open the browser's own task manager (Shift+Esc in Chrome and Edge) to see which tab uses the processor.",
+        "injection_title": "Code injected into a legitimate process.",
+        "injection": "Advanced software can run inside explorer.exe or svchost.exe instead of under its own name. This scan does not see that; it needs specialized tools.",
+        "rootkit_title": "A rootkit hides from Windows itself.",
+        "rootkit": "Anything that hides at the kernel level is hidden from this scan exactly as it is hidden from Task Manager.",
+        "sample_title": "The live measurement is a short sample.",
+        "sample": "That is why the main signal here is each program's average over its whole lifetime, which is harder to hide.",
+        "false_positives_title": "False positives are expected.",
+        "false_positives": "Developer tools, compression, encoding and backup programs use the processor constantly, and many open-source programs are unsigned. Do not delete anything because of the score alone.",
+        "signature_budget_title": "Not every signature may have been checked.",
+        "signature_budget": "Signature checks have a time budget. When many programs run, some are left unchecked; the coverage lines above say how many."
+      },
+      "steps_title": "If something looks worth review: what to do, in order",
+      "steps": {
+        "dont_delete_title": "Do not delete anything yet.",
+        "dont_delete": "First copy the file name and path and search for them. Many results turn out to be legitimate programs.",
+        "second_opinion_title": "Get a second opinion on the file.",
+        "second_opinion": "Upload the file to a multi-engine scanning service of your choice. This app never sends files anywhere.",
+        "parent_title": "See what started it.",
+        "parent": "Process Explorer from Microsoft Sysinternals shows the process tree. A parent such as powershell.exe or mshta.exe is worth attention.",
+        "offline_title": "Run an offline scan.",
+        "offline": "In Windows Security choose Microsoft Defender Offline scan. It runs before Windows starts, so it sees what hides after startup.",
+        "second_engine_title": "Scan with a second engine.",
+        "second_engine": "Two different scanning engines are better than one.",
+        "browser_ext_title": "Review browser extensions.",
+        "browser_ext": "If the use is on the browser, disable extensions one by one.",
+        "passwords_title": "Change passwords from another device",
+        "passwords": "if unwanted software is confirmed: most of it also steals data."
+      },
+      "steps_compare": "Scan once with the laptop idle and once while you work, and compare. A program that uses the processor at the same rate both times deserves the closest look."
+    },
+    "age": {
+      "platform_title": "Platform age",
+      "date": "Platform date",
+      "years": "Age",
+      "years_value": "{years} years, {months} months",
+      "basis": "Based on",
+      "basis_cpu": "the processor's release date",
+      "basis_bios": "the firmware date",
+      "basis_install_date": "the Windows installation date",
+      "confidence": "Confidence",
+      "confidence_high": "High",
+      "confidence_medium": "Medium",
+      "confidence_low": "Low",
+      "unknown": "The platform age could not be determined from the processor, firmware or installation date.",
+      "cpu_title": "Processor generation",
+      "cpu_name": "Name reported by Windows",
+      "codename": "Family",
+      "cpu_date": "Date used for age",
+      "date_basis_launchDate": "{date} (launch)",
+      "date_basis_availabilityDate": "{date} (first devices on sale)",
+      "date_basis_architectureDate": "{date} (original design this chip renames)",
+      "launch": "Announced",
+      "tier": "Performance class",
+      "match": "Identification",
+      "no_match_not_a_string": "The processor name was not readable.",
+      "no_match_empty": "Windows reported an empty processor name.",
+      "no_match_no_match": "This processor is not in the database yet. Copy its name to report it.",
+      "no_match_internal_error": "The processor could not be identified.",
+      "rest_title": "Rest of the platform",
+      "bios_date": "Firmware date",
+      "install_date": "Windows installed",
+      "why_cores": "Why the core count alone is not enough: a newer core does more work per clock and supports newer instructions, so an older chip with more cores can still be slower."
+    },
+    "ai": {
+      "tiers_title": "Three different levels: do not mix them up",
+      "tiers_hint": "Cloud apps, coding agents and local models need very different hardware.",
+      "tier": {
+        "cloud": "Cloud AI apps",
+        "agents": "AI coding agents",
+        "local": "Local models"
+      },
+      "memory_title": "Memory available to run models locally",
+      "memory_discrete": "{gb} GB of dedicated graphics memory.",
+      "memory_integrated_estimate": "About {gb} GB of shared memory (estimate).",
+      "memory_unified_estimate": "About {gb} GB of unified memory (estimate).",
+      "col": {
+        "model": "Model size",
+        "memory": "Memory needed",
+        "fits": "Fits"
+      },
+      "fits_yes": "Fits",
+      "fits_no": "Does not fit",
+      "npu_title": "Neural processing unit (NPU)",
+      "npu_devices": "Devices",
+      "npu_tops": "Performance",
+      "copilot_plus": "Meets the Copilot+ NPU requirement",
+      "copilot_min": "Copilot+ PCs need an NPU of at least {tops} TOPS.",
+      "notes_title": "Notes"
+    },
+    "apps": {
+      "title": "Usage per program ({count})",
+      "unavailable": "The list of running programs could not be read.",
+      "filter": "Filter by name",
+      "col": {
+        "program": "Program",
+        "ram": "Memory",
+        "cpu": "Processor",
+        "io": "Disk",
+        "window": "Window"
+      },
+      "window_yes": "Open",
+      "window_no": "Background"
+    },
+    "bg": {
+      "procs_title": "Programs with no window ({count})",
+      "procs_hint": "Includes Windows components and services. Their presence here is normal; the mining & stealth check is where indicators are evaluated.",
+      "none": "None.",
+      "startup_title": "Programs that start with Windows ({count})",
+      "tasks_title": "Scheduled tasks ({count})",
+      "tasks_hint": "Every scheduled task, including Windows' own.",
+      "services_title": "Third-party automatic services ({count})",
+      "location": {
+        "hklm_run": "Run (all users)",
+        "hklm_runonce": "RunOnce (all users)",
+        "hklm_wow64_run": "Run, 32-bit (all users)",
+        "hklm_wow64_runonce": "RunOnce, 32-bit (all users)",
+        "hkcu_run": "Run (your account)",
+        "hkcu_runonce": "RunOnce (your account)",
+        "hkcu_wow64_run": "Run, 32-bit (your account)",
+        "hkcu_wow64_runonce": "RunOnce, 32-bit (your account)",
+        "startup_folder_common": "Startup folder (all users)",
+        "startup_folder_user": "Startup folder (your account)",
+        "other": "Other"
+      }
+    },
+    "hw": {
+      "cpu": "Processor",
+      "memory": "Memory",
+      "gpu": "Graphics",
+      "system": "Board and system",
+      "tpm": "TPM",
+      "name": "Name",
+      "cores": "Cores",
+      "threads": "Threads",
+      "max_clock": "Maximum clock",
+      "l3": "L3 cache",
+      "virt_fw": "Virtualization in firmware",
+      "hypervisor": "Hypervisor running",
+      "total_visible": "Visible to Windows",
+      "available": "Available now",
+      "mem_type": "Type",
+      "soldered": "Upgradeable",
+      "slots": "Slots",
+      "slot": "Slot",
+      "size": "Size",
+      "speed": "Speed",
+      "maker": "Maker and part",
+      "vram": "Dedicated memory",
+      "driver": "Driver",
+      "display": "Display",
+      "resolution": "{w} × {h}, {hz} Hz",
+      "os": "Windows",
+      "os_build": "Build",
+      "maker_model": "Maker and model",
+      "board": "Motherboard",
+      "bios": "Firmware",
+      "uptime": "Time since restart",
+      "tpm_present": "Present",
+      "tpm_enabled": "Enabled",
+      "tpm_version": "Version",
+      "tpm_needs_admin": "Windows shows the TPM only to administrators.",
+      "soldered_soldered": "Soldered: cannot be upgraded",
+      "soldered_partially_soldered": "Partly soldered: one slot",
+      "soldered_socketed": "In slots"
+    },
+    "storage": {
+      "needs_admin": "Disk wear, temperature and error counters are readable by administrators only.",
+      "disks": "Physical disks",
+      "volumes": "Volumes",
+      "kind": "Type",
+      "health": "Windows health",
+      "wear": "Wear",
+      "temp": "Temperature",
+      "hours": "Power-on hours",
+      "free_of": "{free} GB free of {size} GB",
+      "media_0": "Unspecified",
+      "media_3": "HDD",
+      "media_4": "SSD",
+      "media_5": "SCM",
+      "health_0": "Healthy",
+      "health_1": "Warning",
+      "health_2": "Unhealthy",
+      "health_5": "Unknown",
+      "bus_1": "SCSI",
+      "bus_2": "ATAPI",
+      "bus_3": "ATA",
+      "bus_6": "Fibre Channel",
+      "bus_7": "USB",
+      "bus_8": "RAID",
+      "bus_9": "iSCSI",
+      "bus_10": "SAS",
+      "bus_11": "SATA",
+      "bus_12": "SD",
+      "bus_13": "MMC",
+      "bus_15": "File-backed virtual",
+      "bus_16": "Storage Spaces",
+      "bus_17": "NVMe",
+      "bus_18": "SCM"
+    },
+    "battery": {
+      "title": "Battery",
+      "none": "No battery found.",
+      "present": "Present",
+      "name": "Name",
+      "charge": "Charge",
+      "design": "Design capacity",
+      "full": "Full charge capacity",
+      "health": "Health",
+      "cycles": "Charge cycles",
+      "health_hint": "Health is the full charge capacity as a share of the design capacity."
+    },
+    "upgrade": {
+      "inside_title": "1. What can be upgraded inside this laptop",
+      "inside_none": "Nothing to upgrade inside for this work.",
+      "free_title": "Free fixes first",
+      "spec_title": "2. What to look for when buying",
+      "spec_hint": "For the work type and AI usage chosen above.",
+      "ram": "Memory",
+      "ram_value": "{gb} GB or more, upgradeable",
+      "storage": "Storage",
+      "storage_value": "{gb} GB NVMe SSD or more",
+      "cpu": "Processor",
+      "cpu_value": "Released in {year} or later",
+      "gpu": "Graphics",
+      "gpu_vram": "Dedicated card with {gb} GB or more",
+      "gpu_yes": "Dedicated card",
+      "gpu_no": "Integrated is enough",
+      "virt": "Virtualization",
+      "virt_yes": "Required (VT-x / AMD-V)",
+      "tiers_title": "3. If you buy a new laptop",
+      "tiers_hint": "Guidance reviewed {date}. Prices and models change within months; device families are examples, not recommendations of a specific model.",
+      "recommended": "Suggested for your choices",
+      "price": "{min} to {max} {currency}",
+      "price_from": "From {min} {currency}",
+      "range_gb": "{min} to {max} GB",
+      "families": "Device families",
+      "families_hint": "No link, no store, no affiliate: names only, for your own search.",
+      "tier": {
+        "eco": "Economy",
+        "mid": "Mid-range",
+        "high": "High",
+        "pro": "Professional"
+      }
+    },
+    "diag": {
+      "summary_title": "Summary",
+      "time_to_result": "From opening to result",
+      "collect_total": "Collection time",
+      "collector": "Collector",
+      "elevated": "Collected with administrator rights",
+      "schema": "Schema (received / supported)",
+      "copy_hint": "The copied report hides your user name, account IDs and network addresses, and lists no program names or paths.",
+      "stages_title": "Collection stages",
+      "stages_hint": "How long each stage took, to find what slows the scan.",
+      "derived_title": "Derived results",
+      "fields_title": "Every field ({count})",
+      "issues_title": "Values the normalizer repaired ({count})",
+      "section_errors": "Sections that failed",
+      "status_error": "Error",
+      "col": {
+        "field": "Field",
+        "result": "Result",
+        "source": "Source",
+        "status": "Status",
+        "value": "Value"
+      },
+      "compat": {
+        "same": "same",
+        "older": "older collector",
+        "newer": "newer collector",
+        "unknown": "unknown"
+      },
+      "derived": {
+        "cpu_release": "Processor release",
+        "platform_age": "Platform age",
+        "pool_port_check": "Mining pool port check",
+        "writable_location": "Writable location (kernel / name list)",
+        "lifetime_cpu": "Lifetime processor average"
+      }
+    },
     "native": {
       "writable_refused_title": "Laptop Health cannot run elevated from this folder",
       "writable_refused_body": "Laptop Health was started with administrator rights from a folder that a standard user can change. A program planted in this folder would run with administrator rights too, so the app will not start.\n\nInstall the app in a protected location such as Program Files, or start it without administrator rights. Administrator rights are never needed to start it: the Unlock button asks for them only for the one-shot helper."

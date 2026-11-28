@@ -12,7 +12,7 @@ import { scanCargoLock, scanSource, staleUnreachable } from './lib/no-network.ts
 import { UNREACHABLE } from './lib/no-network-unreachable.ts';
 import { fail, rel, walk } from './lib/walk.ts';
 
-const ROOTS = ['src/engine', 'src-tauri'];
+const ROOTS = ['src/engine', 'src/ui', 'src-tauri'];
 const SKIP_DIRS = new Set(['target', 'node_modules', 'gen']);
 const SCANNED_EXT = /\.(ts|tsx|js|mjs|cjs|rs|toml|json)$/;
 
@@ -44,4 +44,4 @@ for (const root of ROOTS) {
   }
 }
 
-fail(problems, 'no network access in src/engine or src-tauri');
+fail(problems, 'no network access in src/engine, src/ui or src-tauri');

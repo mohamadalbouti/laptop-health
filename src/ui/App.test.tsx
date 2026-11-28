@@ -1,0 +1,224 @@
+// @vitest-environment happy-dom
+//
+// The whole UI against every committed fixture, in both languages, on
+// every tab (SPEC-WINDOWS-V1 §7): no missing translation key, no empty
+// tab, the no-admin state explains what is missing, and system strings
+// with HTML and U+202E are shown as text and never run (SPEC-SECURITY §5).
+
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/preact';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { FIXTURE_NAMES, rawFixture } from '../../tests/helpers/fixtures.ts';
+import { App } from './App.tsx';
+import { DEFAULT_PREFS, type AppInfo, type Bridge, type Prefs, type UnlockOutcome } from './bridge.ts';
+import type { HistoryRecord } from '../engine/history.ts';
+import { missingKeys, translator, type Lang } from './i18n.ts';
+import type { ProgressEvent } from './progress.ts';
+import { TAB_KEYS } from './tabs/shared.ts';
+
+interface Fake extends Bridge {
+  written: Prefs[];
+  history: HistoryRecord[];
+  deleted: number;
+  standardRuns: number;
+  unlockRuns: number;
+}
+
+function fakeBridge(opts: {
+  fixture: string;
+  prefs?: Prefs | null;
+  info?: Partial<AppInfo>;
+  unlock?: UnlockOutcome;
+  failCollect?: unknown;
+}): Fake {
+  let listener: ((e: ProgressEvent) => void) | null = null;
+  const b: Fake = {
+    written: [],
+    history: [],
+    deleted: 0,
+    standardRuns: 0,
+    unlockRuns: 0,
+    appInfo: async () => ({ elevated: false, unlockAvailable: true, devUnlock: false, startedMs: 1000, ...opts.info }),
+    collectStandard: async () => {
+      b.standardRuns++;
+      listener?.({ stage: 'wmi.os', state: 'started' });
+      listener?.({ stage: 'wmi.os', state: 'ok' });
+      if (opts.failCollect !== undefined) throw opts.failCollect;
+      return rawFixture(opts.fixture);
+    },
+    unlock: async () => {
+      b.unlockRuns++;
+      return { snapshot: rawFixture('synth-unlocked'), unlock: opts.unlock ?? 'dev_fixture' };
+    },
+    readPrefs: async () => opts.prefs ?? null,
+    writePrefs: async (p) => {
+      b.written.push(p);
+    },
+    appendHistory: async (r) => {
+      b.history.push(r);
+      return true;
+    },
+    deleteAllData: async () => {
+      b.deleted++;
+    },
+    onProgress: async (cb) => {
+      listener = cb;
+      return () => {
+        listener = null;
+      };
+    },
+  };
+  return b;
+}
+
+// Built from code points: the source itself must hold no bidi controls.
+const BIDI_CONTROL = new RegExp(`[${String.fromCodePoint(0x202a)}-${String.fromCodePoint(0x202e)}${String.fromCodePoint(0x2066)}-${String.fromCodePoint(0x2069)}]`);
+
+const ready = () => screen.findByRole('tablist', undefined, { timeout: 5000 });
+
+beforeEach(() => missingKeys.clear());
+afterEach(() => cleanup());
+
+describe('every fixture, both languages, every tab', () => {
+  for (const name of FIXTURE_NAMES) {
+    for (const lang of ['en', 'ar'] as Lang[]) {
+      it(`${name} (${lang})`, async () => {
+        const bridge = fakeBridge({ fixture: name, prefs: { ...DEFAULT_PREFS, lang } });
+        render(<App bridge={bridge} now={() => 4000} />);
+        await ready();
+        expect(document.documentElement.dir).toBe(lang === 'ar' ? 'rtl' : 'ltr');
+        const t = translator(lang);
+        for (const tab of TAB_KEYS) {
+          fireEvent.click(screen.getByRole('tab', { name: t(`ui.tab.${tab}`) }));
+          const pane = screen.getByRole('tabpanel');
+          // No empty tab, and no tab that fell into its error boundary.
+          expect((pane.textContent ?? '').trim().length, `${tab} is empty`).toBeGreaterThan(20);
+          expect(within(pane).queryByText(t('ui.tab.failed_title')), `${tab} failed`).toBeNull();
+        }
+        expect([...missingKeys]).toEqual([]);
+        // HTML in system strings never becomes elements.
+        expect(document.querySelectorAll('script, img, iframe, object')).toHaveLength(0);
+        expect(document.body.textContent ?? '').not.toMatch(BIDI_CONTROL);
+        expect(bridge.history).toHaveLength(1);
+      });
+    }
+  }
+});
+
+describe('hostile system strings (SPEC-SECURITY §5)', () => {
+  it('shows <script>, tags and U+202E as inert text', async () => {
+    render(<App bridge={fakeBridge({ fixture: 'synth-injection' })} />);
+    await ready();
+    fireEvent.click(screen.getByRole('tab', { name: 'Program usage' }));
+    const pane = screen.getByRole('tabpanel');
+    expect(pane.textContent).toContain('<script>alert(1)</script>');
+    expect(pane.querySelector('script')).toBeNull();
+    expect(pane.textContent).not.toContain(String.fromCodePoint(0x202e));
+    // Each system string sits in its own isolated <bdi>.
+    const bdi = [...pane.querySelectorAll('bdi')].find((b) => b.textContent?.includes('invoice'));
+    expect(bdi?.getAttribute('dir')).toBe('auto');
+  });
+});
+
+describe('no administrator rights (SPEC-WINDOWS-V1 §7)', () => {
+  it('says what is missing and offers Unlock; Unlock is a new round', async () => {
+    const bridge = fakeBridge({ fixture: 'synth-no-admin', info: { devUnlock: true } });
+    render(<App bridge={bridge} />);
+    await ready();
+    expect(screen.getAllByText(/need administrator rights/i).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('tab', { name: 'Storage' }));
+    expect(screen.getAllByText('Needs administrator rights').length).toBeGreaterThan(0);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Unlock' })[0]!);
+    await screen.findByText('Development only: synthetic data');
+    expect(bridge.unlockRuns).toBe(1);
+    // The fixture is not this laptop: never recorded in the history.
+    expect(bridge.history).toHaveLength(1);
+    // After Unlock, no Unlock button until a standard round again.
+    expect(screen.queryByRole('button', { name: 'Unlock' })).toBeNull();
+  });
+
+  it('hides Unlock when the helper is not installed, and says so', async () => {
+    render(<App bridge={fakeBridge({ fixture: 'synth-no-admin', info: { unlockAvailable: false } })} />);
+    await ready();
+    expect(screen.queryByRole('button', { name: 'Unlock' })).toBeNull();
+    expect(screen.getAllByText(/helper is not installed/).length).toBeGreaterThan(0);
+  });
+
+  it('shows why a real Unlock did not add the fields', async () => {
+    render(<App bridge={fakeBridge({ fixture: 'synth-no-admin', unlock: 'declined' })} />);
+    await ready();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Unlock' })[0]!);
+    await screen.findByText('Unlock did not add the administrator readings');
+    expect(screen.getByText(/permission prompt was declined/)).toBeTruthy();
+  });
+});
+
+describe('choices, language, theme, scan again, delete', () => {
+  it('English by default; Arabic mirrors at once and is saved', async () => {
+    const bridge = fakeBridge({ fixture: 'synth-2018-i7-8550u' });
+    render(<App bridge={bridge} />);
+    await ready();
+    expect(document.documentElement.lang).toBe('en');
+    expect(document.documentElement.dataset.theme).toMatch(/light|dark/);
+    fireEvent.click(screen.getByRole('button', { name: 'العربية' }));
+    await waitFor(() => expect(document.documentElement.dir).toBe('rtl'));
+    expect(screen.getByRole('heading', { name: 'هل عتادك مناسب لشغلك؟' })).toBeTruthy();
+    expect(bridge.written.at(-1)).toEqual({ ...DEFAULT_PREFS, lang: 'ar' });
+    expect(bridge.standardRuns).toBe(1);
+  });
+
+  it('a work type recomputes the verdict at once, without a new scan', async () => {
+    const bridge = fakeBridge({ fixture: 'synth-2012-i7-3630qm' });
+    render(<App bridge={bridge} />);
+    await ready();
+    const before = document.querySelector('.ring')?.textContent;
+    fireEvent.click(screen.getByRole('button', { name: 'Gaming' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Gaming' }).getAttribute('aria-pressed')).toBe('true'));
+    expect(document.querySelector('.ring')?.textContent).not.toBe(before);
+    fireEvent.click(screen.getByRole('button', { name: 'Local models' }));
+    expect(bridge.written.at(-1)).toMatchObject({ profile: 'gaming', aiUsage: 'local' });
+    expect(bridge.standardRuns).toBe(1);
+  });
+
+  it('all eight work types and four AI uses are offered', async () => {
+    render(<App bridge={fakeBridge({ fixture: 'synth-i7-1360p' })} />);
+    await ready();
+    expect(within(screen.getByRole('group', { name: 'Main kind of work' })).getAllByRole('button')).toHaveLength(8);
+    expect(within(screen.getByRole('group', { name: 'How you use AI' })).getAllByRole('button')).toHaveLength(4);
+  });
+
+  it('scan again runs a new standard round', async () => {
+    const bridge = fakeBridge({ fixture: 'synth-i7-1360p' });
+    render(<App bridge={bridge} />);
+    await ready();
+    fireEvent.click(screen.getByRole('button', { name: 'Scan again' }));
+    await waitFor(() => expect(bridge.standardRuns).toBe(2));
+    await ready();
+    expect(bridge.history).toHaveLength(2);
+  });
+
+  it('delete all data asks first, then returns to first-run settings', async () => {
+    const bridge = fakeBridge({ fixture: 'synth-i7-1360p', prefs: { lang: 'en', theme: 'dark', profile: 'gaming', aiUsage: 'local' } });
+    render(<App bridge={bridge} />);
+    await ready();
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete all data' }));
+    expect(bridge.deleted).toBe(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Delete everything' }));
+    await screen.findByText(/All data was deleted/);
+    expect(bridge.deleted).toBe(1);
+    expect(screen.getByRole('button', { name: 'Office & Web' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Cloud AI apps' }).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('a failed scan says so and offers to try again', async () => {
+    render(<App bridge={fakeBridge({ fixture: 'synth-i7-1360p', failCollect: 'busy' })} />);
+    expect(await screen.findByText('A scan is already running.')).toBeTruthy();
+  });
+
+  it('shows the time from opening to the first result in Diagnostics', async () => {
+    render(<App bridge={fakeBridge({ fixture: 'synth-i7-1360p' })} now={() => 13_500} />);
+    await ready();
+    fireEvent.click(screen.getByRole('tab', { name: 'Diagnostics' }));
+    expect(screen.getByText('12.5 s')).toBeTruthy();
+  });
+});

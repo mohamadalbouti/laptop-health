@@ -1,0 +1,47 @@
+/* Every colour of the app, in one place (SPEC-WINDOWS-V1 §3, ADR 0014 §A.7).
+   Adapted from v3's palette. Components use these variables only.
+   src/ui/theme.test.ts checks the contrast of every text/background pair. */
+
+:root {
+  --font: "Segoe UI", Tahoma, Arial, sans-serif;
+  --mono: Consolas, "Courier New", monospace;
+  --r: 12px;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0f1115;
+  --panel: #171a21;
+  --panel2: #1f232c;
+  --line: #2a2f3a;
+  --txt: #e6e9ef;
+  --mut: #9aa3b5;
+  --acc: #5b9dff;
+  --on-acc: #0b1020;
+  --ok: #3ecf8e;
+  --warn: #f5b041;
+  --bad: #ef6f7a;
+  --ok-bg: #12261d;
+  --warn-bg: #2a2212;
+  --bad-bg: #2b1518;
+  --acc-bg: #142036;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f4f6fa;
+  --panel: #ffffff;
+  --panel2: #eef1f6;
+  --line: #d5dbe5;
+  --txt: #1a1f28;
+  --mut: #586174;
+  --acc: #1f5fcc;
+  --on-acc: #ffffff;
+  --ok: #18794e;
+  --warn: #8a5200;
+  --bad: #b42335;
+  --ok-bg: #e6f4ec;
+  --warn-bg: #fbf0dc;
+  --bad-bg: #fbe7ea;
+  --acc-bg: #e4edfc;
+}
