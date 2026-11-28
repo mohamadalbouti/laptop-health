@@ -222,3 +222,20 @@ describe('choices, language, theme, scan again, delete', () => {
     expect(screen.getByText('12.5 s')).toBeTruthy();
   });
 });
+
+describe('started elevated from a protected folder (ADR 0014 §D)', () => {
+  it('shows the banner and never writes prefs, history or deletes', async () => {
+    const bridge = fakeBridge({ fixture: 'synth-i7-1360p', info: { elevated: true } });
+    render(<App bridge={bridge} />);
+    await ready();
+    expect(screen.getByText(/While elevated, your choices and the scan history are not saved/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Gaming' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete all data' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete everything' }));
+    await screen.findByText(/does not touch its data folder/);
+    expect(bridge.written).toEqual([]);
+    expect(bridge.history).toEqual([]);
+    expect(bridge.deleted).toBe(0);
+  });
+});

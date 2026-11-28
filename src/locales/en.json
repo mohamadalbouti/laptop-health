@@ -204,7 +204,7 @@
     "yes": "Yes",
     "no": "No",
     "banner": {
-      "elevated": "Running with administrator rights from a protected folder. This is not needed: the app reads what it can as a standard user, and Unlock asks for rights only when you choose it."
+      "elevated": "Running with administrator rights from a protected folder. This is not needed: the app reads what it can as a standard user, and Unlock asks for rights only when you choose it. While elevated, your choices and the scan history are not saved."
     },
     "tab": {
       "overview": "Overview",
@@ -265,7 +265,8 @@
       "deleted": "All data was deleted. The app is back to its first-run settings.",
       "delete_failed": "The data could not be deleted. Try again.",
       "prefs_not_saved": "Your choice applies now but could not be saved for the next start.",
-      "dismiss": "Close"
+      "dismiss": "Close",
+      "elevated_no_data": "While running with administrator rights the app does not touch its data folder. Start it normally to delete its data."
     },
     "copy": {
       "done": "Copied",
@@ -319,7 +320,8 @@
       "data_dir": "The app data folder is not available.",
       "io": "A file could not be read or written.",
       "invalid": "A value was refused.",
-      "failed": "The collection stopped without a result. Try again."
+      "failed": "The collection stopped without a result. Try again.",
+      "elevated": "The app runs with administrator rights, so it does not write to its data folder."
     },
     "unlock": {
       "button": "Unlock",

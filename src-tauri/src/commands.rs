@@ -34,10 +34,22 @@ pub enum CmdError {
     Invalid,
     /// The collection thread ended without a snapshot.
     Failed,
+    /// The app runs elevated: it never touches the data folder then
+    /// (ADR 0014 §D). That folder is in the user's profile, writable by
+    /// every standard process of the same user, who could redirect an
+    /// elevated write with a junction or symbolic link.
+    Elevated,
 }
 
 pub struct AppState {
     busy: AtomicBool,
+    /// True from the moment a helper is launched until its client call
+    /// returns, even after the round gave up waiting for it (the stage's
+    /// deadline). A second Unlock is refused while it is set, so there is
+    /// never more than one UAC prompt or elevated helper (ADR 0013 §3).
+    /// Read only by the release Unlock path.
+    #[cfg_attr(debug_assertions, allow(dead_code))]
+    helper_live: Arc<AtomicBool>,
     /// Unix ms when main() started: the start of "opens and shows a
     /// result in under 60 s" (ADR 0014 §B).
     pub started_ms: i64,
@@ -47,7 +59,7 @@ pub struct AppState {
 
 impl AppState {
     pub fn new(started_ms: i64, elevated: bool, unlock_available: bool) -> Self {
-        Self { busy: AtomicBool::new(false), started_ms, elevated, unlock_available }
+        Self { busy: AtomicBool::new(false), helper_live: Arc::new(AtomicBool::new(false)), started_ms, elevated, unlock_available }
     }
 }
 
@@ -204,11 +216,27 @@ struct Helper {
 /// The collector holds this; the command keeps the other `Arc` to read
 /// the outcome afterwards.
 #[cfg_attr(debug_assertions, allow(dead_code))]
-struct HelperSource(Arc<Helper>);
+struct HelperSource {
+    helper: Arc<Helper>,
+    live: Arc<AtomicBool>,
+}
+
+/// Clears `helper_live` when the client call returns, panic included.
+#[cfg_attr(debug_assertions, allow(dead_code))]
+struct Live(Arc<AtomicBool>);
+
+impl Drop for Live {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::Release);
+    }
+}
 
 impl ElevatedSource for HelperSource {
     fn unlock(&self) -> Option<ElevatedFacts> {
         use lh_collector::elevation::client;
+        // The command set the flag before the round; this thread owns it
+        // now and clears it only when the helper is done.
+        let _live = Live(Arc::clone(&self.live));
         let r = client::unlock(client::Mode::Elevated);
         let (outcome, facts) = match r {
             Ok(u) => (
@@ -217,7 +245,7 @@ impl ElevatedSource for HelperSource {
             ),
             Err(e) => (outcome_of(&e), None),
         };
-        if let Ok(mut o) = self.0.outcome.lock() {
+        if let Ok(mut o) = self.helper.outcome.lock() {
             *o = Some(outcome);
         }
         facts
@@ -256,21 +284,24 @@ pub async fn unlock_elevated_fields(
     }
     #[cfg(not(debug_assertions))]
     {
-        release_unlock(app, state.unlock_available).await
+        release_unlock(app, state.unlock_available, Arc::clone(&state.helper_live)).await
     }
 }
 
 /// The real Unlock: the helper, through UAC. Compiled in both profiles so
 /// its parts are unit-tested; reached only from a release build.
 #[cfg_attr(debug_assertions, allow(dead_code))]
-async fn release_unlock(app: AppHandle, available: bool) -> Result<Unlocked, CmdError> {
+async fn release_unlock(app: AppHandle, available: bool, live: Arc<AtomicBool>) -> Result<Unlocked, CmdError> {
+    if available && live.compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire).is_err() {
+        return Err(CmdError::Busy);
+    }
     tauri::async_runtime::spawn_blocking(move || {
         if !available {
             return as_value(run_collection(app, None))
                 .map(|snapshot| Unlocked { snapshot, unlock: UnlockOutcome::Unavailable, dev: None });
         }
         let helper = Arc::new(Helper::default());
-        let source: Arc<dyn ElevatedSource> = Arc::new(HelperSource(Arc::clone(&helper)));
+        let source: Arc<dyn ElevatedSource> = Arc::new(HelperSource { helper: Arc::clone(&helper), live });
         let snapshot = run_collection(app, Some(source));
         // No outcome: the stage's deadline passed before the helper said.
         let unlock = helper
@@ -305,12 +336,21 @@ fn store() -> Result<Store<crate::ffi::Private>, CmdError> {
 /// `None`: no prefs saved (first run), or the file is not a valid prefs
 /// object; the UI then uses the defaults.
 #[tauri::command]
-pub fn read_prefs() -> Option<Prefs> {
+pub fn read_prefs(state: State<'_, AppState>) -> Option<Prefs> {
+    if state.elevated {
+        return None;
+    }
     store().ok()?.read_prefs()
 }
 
+/// The data folder is never touched by an elevated app (`CmdError::Elevated`).
+fn not_elevated(state: &AppState) -> Result<(), CmdError> {
+    if state.elevated { Err(CmdError::Elevated) } else { Ok(()) }
+}
+
 #[tauri::command]
-pub fn write_prefs(prefs: Prefs) -> Result<(), CmdError> {
+pub fn write_prefs(state: State<'_, AppState>, prefs: Prefs) -> Result<(), CmdError> {
+    not_elevated(&state)?;
     if !prefs.valid() {
         return Err(CmdError::Invalid);
     }
@@ -319,7 +359,8 @@ pub fn write_prefs(prefs: Prefs) -> Result<(), CmdError> {
 
 /// `false`: the history reached its size cap and the record was dropped.
 #[tauri::command]
-pub fn append_history(record: HistoryRecord) -> Result<bool, CmdError> {
+pub fn append_history(state: State<'_, AppState>, record: HistoryRecord) -> Result<bool, CmdError> {
+    not_elevated(&state)?;
     if !record.valid() {
         return Err(CmdError::Invalid);
     }
@@ -327,7 +368,8 @@ pub fn append_history(record: HistoryRecord) -> Result<bool, CmdError> {
 }
 
 #[tauri::command]
-pub fn delete_all_data() -> Result<(), CmdError> {
+pub fn delete_all_data(state: State<'_, AppState>) -> Result<(), CmdError> {
+    not_elevated(&state)?;
     store()?.delete_all().map_err(|_| CmdError::Io)
 }
 
@@ -372,6 +414,22 @@ mod tests {
         assert_eq!(v["unlock"], "dev_fixture");
         assert_eq!(v["dev"], crate::dev_unlock::MARKER);
         assert_eq!(v["snapshot"]["schemaVersion"], 4);
+    }
+
+    #[test]
+    fn an_elevated_app_never_touches_the_data_folder() {
+        assert_eq!(not_elevated(&AppState::new(0, true, true)), Err(CmdError::Elevated));
+        assert_eq!(not_elevated(&AppState::new(0, false, true)), Ok(()));
+        assert_eq!(serde_json::to_string(&CmdError::Elevated).unwrap(), r#""elevated""#);
+    }
+
+    #[test]
+    fn the_helper_flag_is_cleared_only_when_its_call_returns() {
+        let flag = Arc::new(AtomicBool::new(true));
+        let live = Live(Arc::clone(&flag));
+        assert!(flag.load(Ordering::Acquire));
+        drop(live);
+        assert!(!flag.load(Ordering::Acquire));
     }
 
     #[test]

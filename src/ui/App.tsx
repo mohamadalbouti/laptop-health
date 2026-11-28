@@ -140,7 +140,7 @@ export function App({ bridge, now = Date.now }: AppProps) {
     setPhase({ kind: 'ready' });
     // History: one line per real round (ADR 0007). The development fixture
     // is not this machine, so it is never recorded.
-    if (unlock !== 'dev_fixture') {
+    if (unlock !== 'dev_fixture' && !appInfo?.elevated) {
       void bridge.appendHistory(historyRecord(prepared, kind === 'unlock' && unlock === 'ok')).catch(() => {});
     }
   };
@@ -180,10 +180,16 @@ export function App({ bridge, now = Date.now }: AppProps) {
 
   const save = (next: Prefs) => {
     setPrefs(next);
+    // Elevated, the app never touches its data folder (ADR 0014 §D).
+    if (info?.elevated) return;
     void bridge.writePrefs(next).catch(() => setNotice('ui.notice.prefs_not_saved'));
   };
 
   const deleteAll = async () => {
+    if (info?.elevated) {
+      setNotice('ui.notice.elevated_no_data');
+      return;
+    }
     try {
       await bridge.deleteAllData();
       setPrefs(DEFAULT_PREFS);

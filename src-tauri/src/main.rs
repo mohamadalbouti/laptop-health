@@ -1,8 +1,11 @@
 //! laptop-health.exe: the desktop app (ADR 0014).
 //!
-//! Runs at the user's privilege, always. It never elevates itself and
+//! Meant to run at the user's privilege. It never elevates itself and
 //! never asks for elevation at start (ADR 0002 §1). Unlock launches the
 //! separate one-shot helper; the WebView never runs elevated for it.
+//! A user CAN start it elevated: from a writable folder it refuses (below);
+//! from a protected folder it runs with a banner, and then never touches
+//! its data folder in the user's profile (commands.rs, ADR 0014 §D).
 //!
 //! Before anything else (ADR 0009):
 //! 1. SetDefaultDllDirectories(System32), first statement of main;

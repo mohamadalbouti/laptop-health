@@ -37,7 +37,7 @@ export interface Unlocked {
   unlock: UnlockOutcome;
 }
 
-export const CMD_ERRORS = ['busy', 'data_dir', 'io', 'invalid', 'failed'] as const;
+export const CMD_ERRORS = ['busy', 'data_dir', 'io', 'invalid', 'failed', 'elevated'] as const;
 export type CmdError = (typeof CMD_ERRORS)[number];
 
 export interface Bridge {
