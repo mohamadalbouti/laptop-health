@@ -82,6 +82,7 @@ h2 { font-size: 17px; margin-block: 0 12px; }
 }
 .r-ok { border-color: var(--ok); color: var(--ok); }
 .r-warn { border-color: var(--warn); color: var(--warn); }
+.r-high { border-color: var(--high); color: var(--high); }
 .r-bad { border-color: var(--bad); color: var(--bad); }
 .vtext { flex: 1; min-inline-size: 240px; }
 .vtext b { display: block; font-size: 16px; }
@@ -124,6 +125,7 @@ table.d tbody th { font-weight: 600; }
 }
 .t-ok { background: var(--ok-bg); color: var(--ok); }
 .t-warn { background: var(--warn-bg); color: var(--warn); }
+.t-high { background: var(--high-bg); color: var(--high); }
 .t-bad { background: var(--bad-bg); color: var(--bad); }
 .t-acc { background: var(--acc-bg); color: var(--acc); }
 .t-mut { background: var(--panel2); color: var(--mut); border-color: var(--line); }
@@ -133,6 +135,7 @@ table.d tbody th { font-weight: 600; }
 .alert p { margin-block: 0 6px; }
 .a-ok { background: var(--ok-bg); border-color: var(--ok); }
 .a-warn { background: var(--warn-bg); border-color: var(--warn); }
+.a-high { background: var(--high-bg); border-color: var(--high); }
 .a-bad { background: var(--bad-bg); border-color: var(--bad); }
 .a-acc { background: var(--acc-bg); border-color: var(--acc); }
 .a-mut { background: var(--panel2); border-color: var(--line); }

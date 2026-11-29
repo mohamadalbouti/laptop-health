@@ -29,9 +29,9 @@ const PAIRS: Array<[string, string]> = [
   ['txt', 'bg'], ['txt', 'panel'], ['txt', 'panel2'],
   ['mut', 'bg'], ['mut', 'panel'], ['mut', 'panel2'],
   ['acc', 'panel'], ['acc', 'bg'], ['on-acc', 'acc'],
-  ['ok', 'panel'], ['warn', 'panel'], ['bad', 'panel'],
-  ['ok', 'ok-bg'], ['warn', 'warn-bg'], ['bad', 'bad-bg'], ['acc', 'acc-bg'],
-  ['txt', 'ok-bg'], ['txt', 'warn-bg'], ['txt', 'bad-bg'], ['txt', 'acc-bg'],
+  ['ok', 'panel'], ['warn', 'panel'], ['high', 'panel'], ['bad', 'panel'],
+  ['ok', 'ok-bg'], ['warn', 'warn-bg'], ['high', 'high-bg'], ['bad', 'bad-bg'], ['acc', 'acc-bg'],
+  ['txt', 'ok-bg'], ['txt', 'warn-bg'], ['txt', 'high-bg'], ['txt', 'bad-bg'], ['txt', 'acc-bg'],
 ];
 
 describe('colour contrast, both themes (SPEC-WINDOWS-V1 §3)', () => {

@@ -29,6 +29,7 @@ function fakeBridge(opts: {
   info?: Partial<AppInfo>;
   unlock?: UnlockOutcome;
   failCollect?: unknown;
+  raw?: unknown;
 }): Fake {
   let listener: ((e: ProgressEvent) => void) | null = null;
   const b: Fake = {
@@ -43,7 +44,7 @@ function fakeBridge(opts: {
       listener?.({ stage: 'wmi.os', state: 'started' });
       listener?.({ stage: 'wmi.os', state: 'ok' });
       if (opts.failCollect !== undefined) throw opts.failCollect;
-      return rawFixture(opts.fixture);
+      return opts.raw ?? rawFixture(opts.fixture);
     },
     unlock: async () => {
       b.unlockRuns++;
@@ -240,6 +241,19 @@ describe('choices, language, theme, scan again, delete', () => {
     expect(tiers?.querySelectorAll('.card').length).toBeGreaterThan(0);
     for (const dl of tiers!.querySelectorAll('dl')) expect(dl.classList.contains('stack')).toBe(true);
     expect(screen.getByText(/No stores, purchase links, or commissions/)).toBeTruthy();
+  });
+
+  it('low free space: each volume shows its engine level, the alert takes the most urgent', async () => {
+    const raw = structuredClone(rawFixture('synth-i7-1360p')) as Record<string, unknown>;
+    const GB = 1024 ** 3;
+    const vol = (id: string, usedPct: number) => ({ deviceId: id, label: null, fileSystem: 'NTFS', sizeBytes: 100 * GB, freeBytes: (100 - usedPct) * GB });
+    raw.volumes = { status: 'ok', source: 'synthetic', value: [vol('C:', 86), vol('D:', 92)] };
+    render(<App bridge={fakeBridge({ fixture: 'synth-i7-1360p', raw })} />);
+    await ready();
+    const alert = screen.getByText('Low free space').closest('.alert');
+    expect(alert?.classList.contains('a-high')).toBe(true);
+    expect(within(alert as HTMLElement).getByText('Attention').classList.contains('t-warn')).toBe(true);
+    expect(within(alert as HTMLElement).getByText('High').classList.contains('t-high')).toBe(true);
   });
 
   it('shows the time from opening to the first result in Diagnostics', async () => {

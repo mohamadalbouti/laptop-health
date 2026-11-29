@@ -1,5 +1,6 @@
 // Overview, mining & stealth, hardware age, AI readiness.
 
+import type { AlertLevel } from '../../engine/hardware-facts.ts';
 import type { RiskLevel } from '../../engine/risk-score.ts';
 import { INDICATORS } from '../../engine/risk-score.ts';
 import { Alert, Bar, CopyButton, KV, Missing, Section, Sys, Tag, type Tone } from '../components.tsx';
@@ -7,6 +8,9 @@ import { msgText } from '../i18n.ts';
 import { LEVEL_TONE } from '../Verdict.tsx';
 import { field, num, processes, str } from '../view.ts';
 import { isErr, type TabProps } from './shared.ts';
+
+/** Engine alert levels to colours: attention amber, high orange, critical red. */
+export const ALERT_TONE: Record<AlertLevel, Tone> = { 1: 'warn', 2: 'high', 3: 'bad' };
 
 const RISK_TONE: Record<RiskLevel | 'unknown', Tone> = { none: 'ok', review: 'warn', strong: 'bad', unknown: 'mut' };
 
@@ -62,10 +66,12 @@ export function Overview({ t, p, round, onUnlock, goTo }: TabProps) {
         <UnlockHint t={t} onUnlock={onUnlock} text={t('diag.note.needs_admin', { count: needsAdmin })} />
       ) : null}
       {facts?.lowSpaceVolumes.status === 'ok' && facts.lowSpaceVolumes.value.length ? (
-        <Alert tone="warn" title={t('ui.overview.low_space_title')}>
+        // The engine sets each volume's level (hardware-facts.ts); the alert
+        // takes the most urgent one, and each line says its own.
+        <Alert tone={ALERT_TONE[Math.max(...facts.lowSpaceVolumes.value.map((v) => v.level)) as AlertLevel]} title={t('ui.overview.low_space_title')}>
           {facts.lowSpaceVolumes.value.map((v) => (
             <p key={v.id}>
-              <Sys text={v.id} /> {t('ui.overview.low_space', { pct: v.usedPct })}
+              <Tag tone={ALERT_TONE[v.level]}>{t(`ui.alert_level.${v.level}`)}</Tag> <Sys text={v.id} /> {t('ui.overview.low_space', { pct: v.usedPct })}
             </p>
           ))}
         </Alert>

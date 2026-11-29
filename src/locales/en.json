@@ -393,6 +393,11 @@
         "virt": "Enabled"
       }
     },
+    "alert_level": {
+      "1": "Attention",
+      "2": "High",
+      "3": "Critical"
+    },
     "level": {
       "0": "Below",
       "1": "Minimum",

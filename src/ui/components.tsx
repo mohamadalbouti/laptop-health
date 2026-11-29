@@ -35,11 +35,11 @@ export function Section({ title, hint, children }: { title: string; hint?: strin
   );
 }
 
-export type Tone = 'ok' | 'warn' | 'bad' | 'acc' | 'mut';
+export type Tone = 'ok' | 'warn' | 'high' | 'bad' | 'acc' | 'mut';
 
 export function Alert({ tone, title, children }: { tone: Tone; title?: string; children?: ComponentChildren }) {
   return (
-    <div class={`alert a-${tone}`} role={tone === 'bad' || tone === 'warn' ? 'status' : undefined}>
+    <div class={`alert a-${tone}`} role={tone === 'bad' || tone === 'high' || tone === 'warn' ? 'status' : undefined}>
       {title ? <b>{title}</b> : null}
       {children}
     </div>
