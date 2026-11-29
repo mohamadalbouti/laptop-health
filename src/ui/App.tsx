@@ -57,49 +57,54 @@ function Progress({ t, round, progress }: { t: T; round: 'standard' | 'unlock'; 
   );
 }
 
-function Settings({ t, prefs, onLang, onTheme, onDelete }: {
-  t: T; prefs: Prefs; onLang: (l: Lang) => void; onTheme: (th: Theme) => void; onDelete: () => void;
+/** Theme and language, always visible in the toolbar: no menu to open. */
+function Switches({ t, prefs, onLang, onTheme }: {
+  t: T; prefs: Prefs; onLang: (l: Lang) => void; onTheme: (th: Theme) => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const [confirm, setConfirm] = useState(false);
   return (
-    <div class="settings">
-      <button type="button" class="btn ghost" aria-expanded={open} onClick={() => setOpen(!open)}>
-        {t('ui.settings.button')}
-      </button>
-      {open ? (
-        <div class="menu" role="dialog" aria-label={t('ui.settings.button')}>
-          <label>
-            {t('ui.settings.theme')}
-            <select value={prefs.theme} onChange={(e) => onTheme((e.target as HTMLSelectElement).value as Theme)}>
-              {THEMES.map((th) => <option key={th} value={th}>{t(`ui.theme.${th}`)}</option>)}
-            </select>
-          </label>
-          <hr />
-          {!confirm ? (
-            <button type="button" class="btn danger" onClick={() => setConfirm(true)}>{t('ui.settings.delete')}</button>
-          ) : (
-            <div class="confirm" role="alertdialog" aria-label={t('ui.settings.delete_confirm_title')}>
-              <b>{t('ui.settings.delete_confirm_title')}</b>
-              <p>{t('ui.settings.delete_confirm_body')}</p>
-              <div class="ctrl">
-                <button type="button" class="btn danger" onClick={() => { setConfirm(false); setOpen(false); onDelete(); }}>
-                  {t('ui.settings.delete_yes')}
-                </button>
-                <button type="button" class="btn ghost" onClick={() => setConfirm(false)}>{t('ui.settings.delete_no')}</button>
-              </div>
-            </div>
-          )}
-        </div>
-      ) : null}
-      <div class="lang" role="group" aria-label={t('ui.settings.language')}>
+    <>
+      <div class="seg" role="group" aria-label={t('ui.settings.theme')}>
+        {THEMES.map((th) => (
+          <button type="button" key={th} class={th === prefs.theme ? 'on' : undefined} aria-pressed={th === prefs.theme} onClick={() => onTheme(th)}>
+            {t(`ui.theme.${th}`)}
+          </button>
+        ))}
+      </div>
+      <div class="seg" role="group" aria-label={t('ui.settings.language')}>
         {LANGS.map((l) => (
           <button type="button" key={l} class={l === prefs.lang ? 'on' : undefined} aria-pressed={l === prefs.lang} lang={l} onClick={() => onLang(l)}>
             {t(`ui.lang.${l}`)}
           </button>
         ))}
       </div>
-    </div>
+    </>
+  );
+}
+
+/** "Delete all data": away from the toolbar, in its own colour, asked first. */
+function DeleteData({ t, onDelete }: { t: T; onDelete: () => void }) {
+  const [confirm, setConfirm] = useState(false);
+  return (
+    <section class="danger-zone" aria-label={t('ui.settings.data_title')}>
+      <div>
+        <b>{t('ui.settings.data_title')}</b>
+        <p class="hint">{t('ui.settings.data_hint')}</p>
+      </div>
+      {!confirm ? (
+        <button type="button" class="btn danger" onClick={() => setConfirm(true)}>{t('ui.settings.delete')}</button>
+      ) : (
+        <div class="confirm" role="alertdialog" aria-label={t('ui.settings.delete_confirm_title')}>
+          <b>{t('ui.settings.delete_confirm_title')}</b>
+          <p>{t('ui.settings.delete_confirm_body')}</p>
+          <div class="ctrl">
+            <button type="button" class="btn danger solid" onClick={() => { setConfirm(false); onDelete(); }}>
+              {t('ui.settings.delete_yes')}
+            </button>
+            <button type="button" class="btn ghost" onClick={() => setConfirm(false)}>{t('ui.settings.delete_no')}</button>
+          </div>
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -222,12 +227,11 @@ export function App({ bridge, now = Date.now }: AppProps) {
           <button type="button" class="btn ghost" disabled={scanning} onClick={() => void scan(info)}>
             {t('ui.rescan')}
           </button>
-          <Settings
+          <Switches
             t={t}
             prefs={prefs}
             onLang={(l) => save({ ...prefs, lang: l })}
             onTheme={(th) => save({ ...prefs, theme: th })}
-            onDelete={() => void deleteAll()}
           />
         </div>
       </header>
@@ -276,6 +280,7 @@ export function App({ bridge, now = Date.now }: AppProps) {
           </div>
         </>
       ) : null}
+      <DeleteData t={t} onDelete={() => void deleteAll()} />
       <footer>{t('ui.footer')}</footer>
     </div>
   );

@@ -252,7 +252,8 @@
       "dark": "Dark"
     },
     "settings": {
-      "button": "Settings",
+      "data_title": "Data on this laptop",
+      "data_hint": "Your saved choices and the scan history. Nothing leaves this laptop.",
       "language": "Language",
       "theme": "Theme",
       "delete": "Delete all data",

@@ -36,25 +36,24 @@ h2 { font-size: 17px; margin-block: 0 12px; }
   outline: 2px solid var(--acc); outline-offset: 2px;
 }
 
-.settings { position: relative; display: flex; gap: 8px; align-items: center; }
-.settings .menu {
-  position: absolute; inset-block-start: calc(100% + 6px); inset-inline-end: 0; z-index: 10;
-  min-inline-size: 260px; background: var(--panel); border: 1px solid var(--line);
-  border-radius: var(--r); padding: 14px; display: grid; gap: 10px;
-}
-.settings label { display: grid; gap: 4px; color: var(--mut); font-size: 13px; }
-.settings select, .ctrl input {
+.ctrl input {
   background: var(--panel2); color: var(--txt); border: 1px solid var(--line);
   border-radius: 8px; padding-block: 6px; padding-inline: 10px; font-family: inherit; font-size: 13.5px;
 }
-.settings hr { border: 0; border-block-start: 1px solid var(--line); margin: 0; inline-size: 100%; }
 .confirm p { margin-block: 4px 8px; font-size: 13.5px; }
-.lang { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
-.lang button {
+/* Delete all data: its own red-edged box at the end of the page, far from the toolbar. */
+.danger-zone {
+  display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+  margin-block-start: 28px; padding: 14px; border: 1px solid var(--bad); border-radius: var(--r); background: var(--bad-bg);
+}
+.danger-zone .hint { margin: 2px 0 0; }
+.btn.danger.solid { background: var(--bad); color: var(--on-acc); }
+.seg { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg button {
   background: transparent; border: 0; color: var(--mut); padding-block: 6px; padding-inline: 12px;
   cursor: pointer; font-family: inherit; font-size: 13.5px;
 }
-.lang button.on { background: var(--acc); color: var(--on-acc); }
+.seg button.on { background: var(--acc); color: var(--on-acc); }
 
 .verdict, .sec, .card, .progress {
   background: var(--panel); border: 1px solid var(--line); border-radius: var(--r);

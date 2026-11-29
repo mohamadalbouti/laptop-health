@@ -213,11 +213,26 @@ describe('choices, language, theme, scan again, delete', () => {
     expect(bridge.history).toHaveLength(2);
   });
 
+  it('theme and language are toolbar buttons; no Settings menu', async () => {
+    const bridge = fakeBridge({ fixture: 'synth-i7-1360p' });
+    render(<App bridge={bridge} />);
+    await ready();
+    expect(screen.queryByRole('button', { name: 'Settings' })).toBeNull();
+    const header = document.querySelector('header.top') as HTMLElement;
+    const theme = within(header).getByRole('group', { name: 'Theme' });
+    expect(within(theme).getAllByRole('button')).toHaveLength(3);
+    fireEvent.click(within(theme).getByRole('button', { name: 'Dark' }));
+    await waitFor(() => expect(document.documentElement.dataset.theme).toBe('dark'));
+    expect(bridge.written.at(-1)).toMatchObject({ theme: 'dark' });
+    // Delete all data is not in the toolbar: its own box, in the danger colour.
+    expect(within(header).queryByRole('button', { name: 'Delete all data' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Delete all data' }).closest('.danger-zone')).not.toBeNull();
+  });
+
   it('delete all data asks first, then returns to first-run settings', async () => {
     const bridge = fakeBridge({ fixture: 'synth-i7-1360p', prefs: { lang: 'en', theme: 'dark', profile: 'gaming', aiUsage: 'local' } });
     render(<App bridge={bridge} />);
     await ready();
-    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
     fireEvent.click(screen.getByRole('button', { name: 'Delete all data' }));
     expect(bridge.deleted).toBe(0);
     fireEvent.click(screen.getByRole('button', { name: 'Delete everything' }));
@@ -271,7 +286,6 @@ describe('started elevated from a protected folder (ADR 0014 §D)', () => {
     await ready();
     expect(screen.getByText(/While elevated, your choices and the scan history are not saved/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Gaming' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
     fireEvent.click(screen.getByRole('button', { name: 'Delete all data' }));
     fireEvent.click(screen.getByRole('button', { name: 'Delete everything' }));
     await screen.findByText(/does not touch its data folder/);
