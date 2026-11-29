@@ -59,9 +59,10 @@ export function Bar({ value }: { value: number | null }) {
 }
 
 /** label: value rows. */
-export function KV({ rows }: { rows: Array<[string, ComponentChildren]> }) {
+/** Label/value rows. `stack` puts each value under its label, for narrow cards. */
+export function KV({ rows, stack = false }: { rows: Array<[string, ComponentChildren]>; stack?: boolean }) {
   return (
-    <dl class="kv">
+    <dl class={stack ? 'kv stack' : 'kv'}>
       {rows.map(([k, v]) => (
         <div key={k}>
           <dt>{k}</dt>

@@ -140,15 +140,31 @@ describe('no administrator rights (SPEC-WINDOWS-V1 §7)', () => {
     render(<App bridge={fakeBridge({ fixture: 'synth-no-admin', info: { unlockAvailable: false } })} />);
     await ready();
     expect(screen.queryByRole('button', { name: 'Unlock' })).toBeNull();
-    expect(screen.getAllByText(/helper is not installed/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/the part that reads them is not installed/).length).toBeGreaterThan(0);
   });
 
   it('shows why a real Unlock did not add the fields', async () => {
     render(<App bridge={fakeBridge({ fixture: 'synth-no-admin', unlock: 'declined' })} />);
     await ready();
     fireEvent.click(screen.getAllByRole('button', { name: 'Unlock' })[0]!);
-    await screen.findByText('Unlock did not add the administrator readings');
-    expect(screen.getByText(/permission prompt was declined/)).toBeTruthy();
+    await screen.findByText('Unlock could not add the extra readings');
+    expect(screen.getByText(/declined the Windows permission prompt/)).toBeTruthy();
+  });
+
+  it('from a changeable folder, says in plain words why and what to do', async () => {
+    render(<App bridge={fakeBridge({ fixture: 'synth-no-admin', unlock: 'location' })} />);
+    await ready();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Unlock' })[0]!);
+    const why = await screen.findByText(/To protect you, Unlock only works when the app is installed in a protected place/);
+    expect(why.textContent).toMatch(/Install the app .* open it from there, and press Unlock again/);
+  });
+
+  it('the Unlock wording has no technical terms, in either language', () => {
+    for (const lang of ['en', 'ar'] as Lang[]) {
+      const t = translator(lang);
+      const keys = ['needs_title', 'not_available', 'failed_title', 'outcome.location', 'outcome.rejected', 'outcome.helper_failed', 'outcome.timeout', 'outcome.unavailable'];
+      for (const k of keys) expect(t(`ui.unlock.${k}`)).not.toMatch(/writable|helper|elevat|قابل للكتابة|المساعد|المرتفع/i);
+    }
   });
 });
 
@@ -213,6 +229,17 @@ describe('choices, language, theme, scan again, delete', () => {
   it('a failed scan says so and offers to try again', async () => {
     render(<App bridge={fakeBridge({ fixture: 'synth-i7-1360p', failCollect: 'busy' })} />);
     expect(await screen.findByText('A scan is already running.')).toBeTruthy();
+  });
+
+  it('new-laptop tiers: each value under its label, and the basis is stated', async () => {
+    render(<App bridge={fakeBridge({ fixture: 'synth-i7-1360p' })} />);
+    await ready();
+    fireEvent.click(screen.getByRole('tab', { name: 'Upgrade & buying' }));
+    expect(screen.getByText(/The suggested tier is based on your selections/)).toBeTruthy();
+    const tiers = document.querySelector('.grid.tiers');
+    expect(tiers?.querySelectorAll('.card').length).toBeGreaterThan(0);
+    for (const dl of tiers!.querySelectorAll('dl')) expect(dl.classList.contains('stack')).toBe(true);
+    expect(screen.getByText(/No stores, purchase links, or commissions/)).toBeTruthy();
   });
 
   it('shows the time from opening to the first result in Diagnostics', async () => {

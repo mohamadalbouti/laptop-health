@@ -154,6 +154,14 @@ dl.kv { display: grid; gap: 4px; margin: 0; }
 dl.kv > div { display: grid; grid-template-columns: minmax(140px, 220px) 1fr; gap: 12px; padding-block: 4px; border-block-end: 1px solid var(--line); }
 dl.kv dt { color: var(--mut); font-size: 13px; }
 dl.kv dd { margin: 0; }
+/* Narrow cards (the new-laptop tiers): the value goes under its label and
+   gets the card's full width, so names never wrap one word per line. */
+dl.kv.stack > div { grid-template-columns: 1fr; gap: 2px; }
+dl.kv.stack dd { text-align: start; overflow-wrap: break-word; }
+.grid.tiers { grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); align-items: start; }
+.grid.tiers .card { display: flex; flex-direction: column; gap: 6px; }
+.grid.tiers .card dl.kv { margin-block-start: 6px; }
+.hint.basis { margin-block: 0 12px; }
 
 .ctrl { display: flex; gap: 8px; flex-wrap: wrap; margin-block-end: 12px; align-items: center; }
 .ctrl input { flex: 1; min-inline-size: 180px; }

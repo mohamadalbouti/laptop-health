@@ -325,19 +325,19 @@
     },
     "unlock": {
       "button": "Unlock",
-      "needs_title": "Some readings need administrator rights",
-      "not_available": "The administrator helper is not installed with this copy of the app, so these readings stay unavailable.",
+      "needs_title": "Some readings need administrator permission. Press Unlock to add them.",
+      "not_available": "This copy of the app cannot add these readings: the part that reads them is not installed with it.",
       "dev_title": "Development only: synthetic data",
       "dev_body": "This is a development build. Unlock loaded a synthetic snapshot with the administrator fields, not readings from this laptop. Scan again returns to this laptop.",
-      "failed_title": "Unlock did not add the administrator readings",
+      "failed_title": "Unlock could not add the extra readings",
       "outcome": {
-        "declined": "The Windows permission prompt was declined. The results below are from a standard scan.",
-        "location": "The helper is in a folder a standard user can change, so it was not run. Reinstall the app in Program Files.",
+        "declined": "You declined the Windows permission prompt. The results below are from a normal scan.",
+        "location": "To protect you, Unlock only works when the app is installed in a protected place, and this copy is running from a folder that other programs can change. Install the app (for example in Program Files), open it from there, and press Unlock again. Everything else below is complete.",
         "different_user": "The administrator rights belong to another account. Unlock only works when you are signed in as an administrator yourself.",
-        "rejected": "The helper did not pass the check that it belongs to this app, so its readings were not used.",
-        "helper_failed": "The helper could not be started or stopped early.",
-        "timeout": "The helper ran out of time.",
-        "unavailable": "The administrator helper is not installed with this copy of the app."
+        "rejected": "To protect you, these readings were not used: the part that read them could not be confirmed as belonging to this app.",
+        "helper_failed": "The extra readings could not start, or stopped early. Try Unlock again.",
+        "timeout": "The extra readings took too long. Try Unlock again.",
+        "unavailable": "The part that reads these is not installed with this copy of the app."
       }
     },
     "verdict": {
@@ -745,12 +745,13 @@
       "virt_yes": "Required (VT-x / AMD-V)",
       "tiers_title": "3. If you buy a new laptop",
       "tiers_hint": "Guidance reviewed {date}. Prices and models change within months; device families are examples, not recommendations of a specific model.",
+      "tiers_basis": "The suggested tier is based on your selections — your main type of work and your AI usage. Change either to re-rank it.",
       "recommended": "Suggested for your choices",
       "price": "{min} to {max} {currency}",
       "price_from": "From {min} {currency}",
       "range_gb": "{min} to {max} GB",
       "families": "Device families",
-      "families_hint": "No link, no store, no affiliate: names only, for your own search.",
+      "families_hint": "No stores, purchase links, or commissions — these are processor-family names to guide your own research.",
       "tier": {
         "eco": "Economy",
         "mid": "Mid-range",

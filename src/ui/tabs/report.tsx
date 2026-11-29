@@ -33,7 +33,8 @@ export function Upgrade({ t, e }: TabProps) {
         ) : <p>{t('ui.status.unknown')}</p>}
       </Section>
       <Section title={t('ui.upgrade.tiers_title')} hint={t('ui.upgrade.tiers_hint', { date: r.tiersReviewedAt })}>
-        <div class="grid">
+        <p class="hint basis">{t('ui.upgrade.tiers_basis')}</p>
+        <div class="grid tiers">
           {r.tiers.map((tier) => (
             <div class={`card${tier.key === r.recommendedTier ? ' rec' : ''}`} key={tier.key}>
               <div class="lbl">
@@ -41,7 +42,7 @@ export function Upgrade({ t, e }: TabProps) {
               </div>
               <div class="val">{tier.price.max === null ? t('ui.upgrade.price_from', { min: tier.price.min, currency: r.currency }) : t('ui.upgrade.price', { min: tier.price.min, max: tier.price.max, currency: r.currency })}</div>
               <p class="note">{t(`reco.tier.${tier.key}.fit`)}</p>
-              <KV rows={[
+              <KV stack rows={[
                 [t('ui.upgrade.cpu'), <Sys text={tier.cpuExamples.join(' · ')} />],
                 [t('ui.upgrade.ram'), tier.ramGB.min === tier.ramGB.max ? t('ui.unit.gb', { n: tier.ramGB.min }) : t('ui.upgrade.range_gb', { min: tier.ramGB.min, max: tier.ramGB.max })],
                 [t('ui.upgrade.storage'), t('ui.unit.gb', { n: tier.storageGB })],
