@@ -48,6 +48,8 @@ h2 { font-size: 17px; margin-block: 0 12px; }
 }
 .danger-zone .hint { margin: 2px 0 0; }
 .btn.danger.solid { background: var(--bad); color: var(--on-acc); }
+.seg-wrap { display: flex; gap: 6px; align-items: center; }
+.seg-label { color: var(--mut); font-size: 13px; }
 .seg { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
 .seg button {
   background: transparent; border: 0; color: var(--mut); padding-block: 6px; padding-inline: 12px;

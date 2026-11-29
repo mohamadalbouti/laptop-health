@@ -247,7 +247,8 @@
       "ar": "العربية"
     },
     "theme": {
-      "auto": "Auto (follow Windows)",
+      "auto": "Auto",
+      "auto_hint": "Follows the light or dark setting of Windows",
       "light": "Light",
       "dark": "Dark"
     },

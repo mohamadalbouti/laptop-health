@@ -221,6 +221,9 @@ describe('choices, language, theme, scan again, delete', () => {
     const header = document.querySelector('header.top') as HTMLElement;
     const theme = within(header).getByRole('group', { name: 'Theme' });
     expect(within(theme).getAllByRole('button')).toHaveLength(3);
+    // The group says what it is on screen; Auto is one short word, its meaning in a tooltip.
+    expect(within(header).getByText('Theme')).toBeTruthy();
+    expect(within(theme).getByRole('button', { name: 'Auto' }).getAttribute('title')).toMatch(/Windows/);
     fireEvent.click(within(theme).getByRole('button', { name: 'Dark' }));
     await waitFor(() => expect(document.documentElement.dataset.theme).toBe('dark'));
     expect(bridge.written.at(-1)).toMatchObject({ theme: 'dark' });

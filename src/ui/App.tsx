@@ -63,12 +63,16 @@ function Switches({ t, prefs, onLang, onTheme }: {
 }) {
   return (
     <>
-      <div class="seg" role="group" aria-label={t('ui.settings.theme')}>
-        {THEMES.map((th) => (
-          <button type="button" key={th} class={th === prefs.theme ? 'on' : undefined} aria-pressed={th === prefs.theme} onClick={() => onTheme(th)}>
-            {t(`ui.theme.${th}`)}
-          </button>
-        ))}
+      <div class="seg-wrap">
+        <span class="seg-label" id="theme-label">{t('ui.settings.theme')}</span>
+        <div class="seg" role="group" aria-labelledby="theme-label">
+          {THEMES.map((th) => (
+            <button type="button" key={th} class={th === prefs.theme ? 'on' : undefined} aria-pressed={th === prefs.theme}
+              title={th === 'auto' ? t('ui.theme.auto_hint') : undefined} onClick={() => onTheme(th)}>
+              {t(`ui.theme.${th}`)}
+            </button>
+          ))}
+        </div>
       </div>
       <div class="seg" role="group" aria-label={t('ui.settings.language')}>
         {LANGS.map((l) => (
