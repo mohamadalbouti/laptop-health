@@ -5,6 +5,7 @@
 // tab, the no-admin state explains what is missing, and system strings
 // with HTML and U+202E are shown as text and never run (SPEC-SECURITY §5).
 
+import { readFileSync } from 'node:fs';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/preact';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { FIXTURE_NAMES, rawFixture } from '../../tests/helpers/fixtures.ts';
@@ -120,6 +121,59 @@ describe('hostile system strings (SPEC-SECURITY §5)', () => {
   });
 });
 
+describe('app footer line (ADR 0017)', () => {
+  const version = (JSON.parse(readFileSync('package.json', 'utf8')) as { version: string }).version;
+  const expected: Record<Lang, string> = {
+    en: `SpecFit v${version} · © 2026 Zinad · zinadsec.com · All rights reserved`,
+    ar: `SpecFit الإصدار ${version} · © 2026 زناد · zinadsec.com · جميع الحقوق محفوظة`,
+  };
+
+  for (const lang of ['en', 'ar'] as Lang[]) {
+    it(`shows the version from package.json as one text node, on every tab (${lang})`, async () => {
+      render(<App bridge={fakeBridge({ fixture: FIXTURE_NAMES[0]!, prefs: { ...DEFAULT_PREFS, lang } })} />);
+      await ready();
+      const t = translator(lang);
+      for (const tab of TAB_KEYS) {
+        fireEvent.click(screen.getByRole('tab', { name: t(`ui.tab.${tab}`) }));
+        const line = document.querySelector('.app-footer');
+        expect(line?.textContent).toBe(expected[lang]);
+        expect(line?.childNodes).toHaveLength(1);
+        expect(line?.firstChild?.nodeType).toBe(Node.TEXT_NODE);
+      }
+    });
+  }
+
+  // jsdom has no layout, so this checks the rule that keeps the fixed bar off
+  // the content: the bar is one line of a fixed height, and the page always
+  // ends with more room than that height. The real window was checked by eye.
+  it('never covers the last content: fixed one-line bar, page ends with room for it', () => {
+    const css = readFileSync('src/ui/styles/app.css', 'utf8');
+    const rule = (sel: string) => {
+      const m = new RegExp(`(?:^|\\n)${sel.replace('.', '\\.')}\\s*\\{([^}]*)\\}`).exec(css);
+      expect(m, sel).not.toBeNull();
+      return m![1]!.replace(/\s+/g, ' ');
+    };
+    const bar = rule('.app-footer');
+    expect(bar).toContain('position: fixed');
+    expect(bar).toContain('block-size: var(--app-footer-h)');
+    expect(bar).toContain('box-sizing: border-box');
+    expect(bar).toContain('white-space: nowrap');
+    expect(rule('.wrap')).toMatch(/padding-block: \S+ calc\(var\(--app-footer-h\) \+ \d+px\)/);
+    expect(css).toMatch(/--app-footer-h: \d+px/);
+    // The bar sits outside the tab panel, so every tab ends the same way.
+    expect(rule(':root')).toContain('--app-footer-h');
+  });
+
+  it('Tauri takes its version from package.json, the same single source', () => {
+    const conf = JSON.parse(readFileSync('src-tauri/tauri.conf.json', 'utf8')) as Record<string, unknown>;
+    expect(conf.version).toBe('../package.json');
+    expect(conf.productName).toBe('SpecFit');
+    expect(conf.mainBinaryName).toBe('laptop-health');
+    // Fixed from the first public release on: it names the user-data folder.
+    expect(conf.identifier).toBe('com.zinadsec.specfit');
+  });
+});
+
 describe('no administrator rights (SPEC-WINDOWS-V1 §7)', () => {
   it('says what is missing and offers Unlock; Unlock is a new round', async () => {
     const bridge = fakeBridge({ fixture: 'synth-no-admin', info: { devUnlock: true } });
@@ -171,16 +225,48 @@ describe('no administrator rights (SPEC-WINDOWS-V1 §7)', () => {
 
 describe('choices, language, theme, scan again, delete', () => {
   it('English by default; Arabic mirrors at once and is saved', async () => {
+    // First run: no saved choice (readPrefs gives null). SPEC-WINDOWS-V1 §2:
+    // English, whatever the system language, so LTR even from an RTL start.
+    document.documentElement.dir = 'rtl';
     const bridge = fakeBridge({ fixture: 'synth-2018-i7-8550u' });
     render(<App bridge={bridge} />);
     await ready();
     expect(document.documentElement.lang).toBe('en');
+    expect(document.documentElement.dir).toBe('ltr');
     expect(document.documentElement.dataset.theme).toMatch(/light|dark/);
     fireEvent.click(screen.getByRole('button', { name: 'العربية' }));
     await waitFor(() => expect(document.documentElement.dir).toBe('rtl'));
     expect(screen.getByRole('heading', { name: 'هل عتادك مناسب لشغلك؟' })).toBeTruthy();
     expect(bridge.written.at(-1)).toEqual({ ...DEFAULT_PREFS, lang: 'ar' });
     expect(bridge.standardRuns).toBe(1);
+  });
+
+  it('<html dir> follows the language: on start from a saved choice, and after each switch', async () => {
+    for (const saved of ['en', 'ar'] as Lang[]) {
+      // Start from the opposite direction, as a previous session would leave it.
+      document.documentElement.dir = saved === 'en' ? 'rtl' : 'ltr';
+      render(<App bridge={fakeBridge({ fixture: 'synth-i7-1360p', prefs: { ...DEFAULT_PREFS, lang: saved } })} />);
+      await ready();
+      expect(document.documentElement.dir).toBe(saved === 'en' ? 'ltr' : 'rtl');
+      expect(document.documentElement.lang).toBe(saved);
+      for (const [button, dir, lang] of [['English', 'ltr', 'en'], ['العربية', 'rtl', 'ar'], ['English', 'ltr', 'en']] as const) {
+        fireEvent.click(screen.getByRole('button', { name: button }));
+        await waitFor(() => expect(document.documentElement.dir).toBe(dir));
+        expect(document.documentElement.lang).toBe(lang);
+      }
+      cleanup();
+    }
+  });
+
+  it('<html dir> follows the language on the failed-scan screen too', async () => {
+    document.documentElement.dir = 'rtl';
+    render(<App bridge={fakeBridge({ fixture: 'synth-i7-1360p', prefs: { ...DEFAULT_PREFS, lang: 'en' }, failCollect: 'failed' })} />);
+    await screen.findByRole('alert');
+    expect(document.documentElement.dir).toBe('ltr');
+    fireEvent.click(screen.getByRole('button', { name: 'العربية' }));
+    await waitFor(() => expect(document.documentElement.dir).toBe('rtl'));
+    fireEvent.click(screen.getByRole('button', { name: 'English' }));
+    await waitFor(() => expect(document.documentElement.dir).toBe('ltr'));
   });
 
   it('a work type recomputes the verdict at once, without a new scan', async () => {

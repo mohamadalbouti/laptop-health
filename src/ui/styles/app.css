@@ -13,7 +13,11 @@ body {
 }
 :lang(ar) body, body:lang(ar) { line-height: 1.75; }
 
-.wrap { max-inline-size: 1180px; margin-inline: auto; padding-block: 22px 60px; padding-inline: 16px; }
+/* The fixed app footer is exactly this tall (one line, never wraps), and the
+   page always ends with this much room plus a gap, so scrolled to the
+   bottom no content sits under it (ADR 0017; App.test.tsx checks the rule). */
+:root { --app-footer-h: 28px; }
+.wrap { max-inline-size: 1180px; margin-inline: auto; padding-block: 22px calc(var(--app-footer-h) + 32px); padding-inline: 16px; }
 
 header.top {
   display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: space-between;
@@ -176,3 +180,15 @@ dl.kv.stack dd { text-align: start; overflow-wrap: break-word; }
 .vol .row { display: flex; justify-content: space-between; gap: 12px; font-size: 13.5px; }
 
 footer { color: var(--mut); font-size: 12.5px; text-align: center; margin-block-start: 30px; padding-block-start: 16px; border-block-start: 1px solid var(--line); }
+
+/* The app-wide line (ADR 0017): a thin bar held at the bottom of the window
+   on every tab. One text node; the bidi algorithm keeps the Latin runs
+   (SpecFit, zinadsec.com, the numbers) left-to-right inside Arabic. */
+.app-footer {
+  position: fixed; inset-inline: 0; inset-block-end: 0; z-index: 5;
+  box-sizing: border-box; block-size: var(--app-footer-h); line-height: calc(var(--app-footer-h) - 1px);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  margin: 0; padding-block: 0; padding-inline: 16px; text-align: center;
+  font-size: 11.5px; color: var(--mut); opacity: .85;
+  background: var(--bg); border-block-start: 1px solid var(--line);
+}

@@ -13,6 +13,7 @@ import { applyLang, LANGS, translator, type Lang, type T } from './i18n.ts';
 import { applyProgress, finishedCount, STAGES, type ProgressMap } from './progress.ts';
 import { applyTheme, THEMES, type Theme } from './theme.ts';
 import { VerdictBox } from './Verdict.tsx';
+import { APP_VERSION } from './version.ts';
 import { Age, Ai, Overview, Security } from './tabs/main.tsx';
 import { Apps, Background, Battery, Hardware, Storage } from './tabs/details.tsx';
 import { Diagnostics, Upgrade } from './tabs/report.tsx';
@@ -286,6 +287,7 @@ export function App({ bridge, now = Date.now }: AppProps) {
       ) : null}
       <DeleteData t={t} onDelete={() => void deleteAll()} />
       <footer>{t('ui.footer')}</footer>
+      <p class="app-footer">{t('ui.app_footer', { version: APP_VERSION })}</p>
     </div>
   );
 }
