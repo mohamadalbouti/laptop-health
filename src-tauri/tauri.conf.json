@@ -2,7 +2,7 @@
   "productName": "SpecFit",
   "mainBinaryName": "laptop-health",
   "version": "../package.json",
-  "identifier": "dev.laptop-health.app",
+  "identifier": "com.zinadsec.specfit",
   "build": {
     "frontendDist": "../dist",
     "beforeDevCommand": "npm run build:ui",

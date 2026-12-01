@@ -13,15 +13,20 @@
 
 ### 1. ما يتغير وما يبقى
 
-| يتغير إلى SpecFit | يبقى `laptop-health` |
+| يتغير | يبقى `laptop-health` |
 |---|---|
-| `productName` و `app.windows[].title` في `tauri.conf.json` | اسم المستودع، و `name` في `package.json` و `Cargo.toml` |
-| `<title>` في `src/ui/index.html` | `identifier` = `dev.laptop-health.app` |
-| `app.title` وكل نص معروض يذكر الاسم في `ar.json` و `en.json` | الثنائية `laptop-health.exe` |
+| `productName` و `app.windows[].title` في `tauri.conf.json`: SpecFit | اسم المستودع، و `name` في `package.json` و `Cargo.toml` |
+| `<title>` في `src/ui/index.html`: SpecFit | الثنائية `laptop-health.exe` |
+| `app.title` وكل نص معروض يذكر الاسم في `ar.json` و `en.json`: SpecFit | |
+| `identifier`: `dev.laptop-health.app` ← `com.zinadsec.specfit` | |
 
-- **`identifier` لا يتغير:** منه يُشتق مجلد بيانات التطبيق (التفضيلات
-  والسجل)، وتغييره يُضيّع بيانات من شغّل نسخة سابقة، ويصعب الرجوع عنه بعد
-  النشر في المتجر.
+- **`identifier` يتغير الآن** (قرار المستخدم، 2026-12-01): منه يُشتق مجلد
+  بيانات التطبيق (`%LOCALAPPDATA%\com.zinadsec.specfit`: التفضيلات والسجل
+  وبيانات WebView2)، وهويّة التطبيق عند Windows. لا مستخدمين بعد، فكلفة
+  التغيير الآن صفر؛ بعد النشر تضيّع بيانات كل من ثبّت. **لا يتغير مرة
+  أخرى بعد أول إصدار عام.** مجلد `dev.laptop-health.app` على أجهزة التطوير
+  يبقى يتيماً ولا يُرحَّل (بيانات تجريبية). ذكر المسار القديم في ADR 0014
+  يبقى كما هو كسجل تاريخي؛ `docs/security-review.md` حُدّث.
 - **`mainBinaryName` = `laptop-health`:** حين يُفعَّل التغليف (المرحلة 6)
   يسمّي Tauri الثنائية باسم `productName` ما لم يُحدَّد غير ذلك، فتصير
   `SpecFit.exe`. الثنائية مذكورة باسمها في حارس ADR 0009، و

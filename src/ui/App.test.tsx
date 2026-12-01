@@ -143,11 +143,34 @@ describe('app footer line (ADR 0017)', () => {
     });
   }
 
+  // jsdom has no layout, so this checks the rule that keeps the fixed bar off
+  // the content: the bar is one line of a fixed height, and the page always
+  // ends with more room than that height. The real window was checked by eye.
+  it('never covers the last content: fixed one-line bar, page ends with room for it', () => {
+    const css = readFileSync('src/ui/styles/app.css', 'utf8');
+    const rule = (sel: string) => {
+      const m = new RegExp(`(?:^|\\n)${sel.replace('.', '\\.')}\\s*\\{([^}]*)\\}`).exec(css);
+      expect(m, sel).not.toBeNull();
+      return m![1]!.replace(/\s+/g, ' ');
+    };
+    const bar = rule('.app-footer');
+    expect(bar).toContain('position: fixed');
+    expect(bar).toContain('block-size: var(--app-footer-h)');
+    expect(bar).toContain('box-sizing: border-box');
+    expect(bar).toContain('white-space: nowrap');
+    expect(rule('.wrap')).toMatch(/padding-block: \S+ calc\(var\(--app-footer-h\) \+ \d+px\)/);
+    expect(css).toMatch(/--app-footer-h: \d+px/);
+    // The bar sits outside the tab panel, so every tab ends the same way.
+    expect(rule(':root')).toContain('--app-footer-h');
+  });
+
   it('Tauri takes its version from package.json, the same single source', () => {
     const conf = JSON.parse(readFileSync('src-tauri/tauri.conf.json', 'utf8')) as Record<string, unknown>;
     expect(conf.version).toBe('../package.json');
     expect(conf.productName).toBe('SpecFit');
     expect(conf.mainBinaryName).toBe('laptop-health');
+    // Fixed from the first public release on: it names the user-data folder.
+    expect(conf.identifier).toBe('com.zinadsec.specfit');
   });
 });
 
