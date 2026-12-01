@@ -107,3 +107,27 @@ describe('never throws', () => {
     }
   });
 });
+
+describe('low free space: three alert levels (attention, high, critical)', () => {
+  const withVolumes = (usedPcts: number[]) => {
+    const s = structuredClone(fixture('synth-i7-1360p')) as Record<string, unknown>;
+    s.volumes = {
+      status: 'ok',
+      source: 'synthetic',
+      value: usedPcts.map((pct, i) => ({
+        deviceId: `${String.fromCharCode(67 + i)}:`, label: null, fileSystem: 'NTFS',
+        sizeBytes: 1000 * GiB, freeBytes: (1000 - pct * 10) * GiB,
+      })),
+    };
+    return s;
+  };
+
+  it('85 to 89% is attention (1), 90 to 94% high (2), 95% and up critical (3)', () => {
+    const f = hardwareFacts(withVolumes([84, 85, 89, 90, 94, 95, 100]));
+    expect(f.lowSpaceVolumes.status).toBe('ok');
+    if (f.lowSpaceVolumes.status !== 'ok') return;
+    expect(f.lowSpaceVolumes.value.map((v) => [v.usedPct, v.level])).toEqual([
+      [85, 1], [89, 1], [90, 2], [94, 2], [95, 3], [100, 3],
+    ]);
+  });
+});

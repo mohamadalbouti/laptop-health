@@ -49,9 +49,14 @@ for (const file of walk('src/data')) {
 // must exist exactly; a template key with a dynamic tail
 // (`ai.tier.cloud.${level}`) must match at least one key with that prefix.
 // The runtime test src/engine/i18n-keys.test.ts covers the dynamic tails.
-const ENGINE_KEY = /['"`]((?:ai|risk|verdict|reco|diag)\.[a-z0-9_.]*?)(\$\{|['"`])/g;
-for (const file of walk('src/engine')) {
-  if (!file.endsWith('.ts') || file.endsWith('.test.ts')) continue;
+// The UI (ADR 0014 §A.5) is held to the same rule, with its own ui.* keys
+// and the engine's; src/ui/i18n.test.ts renders every tab with every
+// fixture in both languages and fails on any key looked up but missing.
+const ENGINE_KEY = /['"`]((?:ai|risk|verdict|reco|diag|ui|app|notes)\.[a-zA-Z0-9_.]*?)(\$\{|['"`])/g;
+const SOURCES = [...walk('src/engine'), ...walk('src/ui')].filter(
+  (f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f),
+);
+for (const file of SOURCES) {
   const text = readFileSync(file, 'utf8');
   for (const m of text.matchAll(ENGINE_KEY)) {
     const key = m[1] ?? '';

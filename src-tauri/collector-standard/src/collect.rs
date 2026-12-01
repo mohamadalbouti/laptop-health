@@ -331,6 +331,84 @@ impl Default for Config {
 
 pub const COLLECTOR_NAME: &str = "lh-collector-standard";
 
+/// Every stage name the collector runs, in the order it starts them. The
+/// progress channel (ADR 0015) and the UI accept exactly these.
+pub const STAGES: [&str; 20] = [
+    "wmi.os",
+    "wmi.bios",
+    "wmi.cpu",
+    "wmi.memory",
+    "wmi.video",
+    "dxgi",
+    "registry.vram",
+    "wmi.npu",
+    "wmi.storage",
+    "wmi.volumes",
+    "wmi.battery",
+    "powercfg.battery",
+    "wmi.services",
+    "tasks",
+    "startup",
+    "sample",
+    "elevated",
+    "file_info",
+    "access",
+    "signatures",
+];
+
+/// Where a stage is (ADR 0015 §3): `StageStatus` plus `Started`. It
+/// describes the collector's run, never the machine.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StageState {
+    Started,
+    Ok,
+    Partial,
+    Timeout,
+    Failed,
+}
+
+impl From<StageStatus> for StageState {
+    fn from(s: StageStatus) -> Self {
+        match s {
+            StageStatus::Ok => StageState::Ok,
+            StageStatus::Partial => StageState::Partial,
+            StageStatus::Timeout => StageState::Timeout,
+            StageStatus::Failed => StageState::Failed,
+        }
+    }
+}
+
+/// Observer of stage starts and ends (ADR 0015 §5). Must not block.
+pub trait Progress: Send + Sync {
+    fn stage(&self, name: &'static str, state: StageState);
+}
+
+/// The timings being collected, and who hears about them.
+struct Timings<'a> {
+    list: Vec<StageTiming>,
+    progress: Option<&'a dyn Progress>,
+}
+
+impl Timings<'_> {
+    fn started(&self, name: &'static str) {
+        if let (Some(p), Some(n)) = (self.progress, stage_name(name)) {
+            p.stage(n, StageState::Started);
+        }
+    }
+
+    fn finished(&self, t: &StageTiming) {
+        if let (Some(p), Some(n)) = (self.progress, stage_name(&t.stage)) {
+            p.stage(n, t.status.into());
+        }
+    }
+}
+
+/// The `STAGES` entry with this name: only names from the list reach an
+/// observer.
+pub fn stage_name(name: &str) -> Option<&'static str> {
+    STAGES.iter().copied().find(|s| *s == name)
+}
+
 fn reason_of(status: StageStatus) -> Reason {
     match status {
         StageStatus::Timeout => Reason::Timeout,
@@ -340,9 +418,10 @@ fn reason_of(status: StageStatus) -> Reason {
 
 /// Unwrap a stage result, or build the "lost" version of its part with the
 /// reason the stage ended.
-fn take<T>(r: StageResult<T>, lost: impl FnOnce(Reason) -> T, timings: &mut Vec<StageTiming>) -> T {
+fn take<T>(r: StageResult<T>, lost: impl FnOnce(Reason) -> T, timings: &mut Timings<'_>) -> T {
     let reason = reason_of(r.status());
-    timings.push(r.timing);
+    timings.finished(&r.timing);
+    timings.list.push(r.timing);
     r.value.unwrap_or_else(|| lost(reason))
 }
 
@@ -358,7 +437,8 @@ fn now_iso() -> String {
 }
 
 macro_rules! stage {
-    ($src:expr, $name:literal, $budget:expr, $method:ident) => {{
+    ($obs:expr, $src:expr, $name:literal, $budget:expr, $method:ident) => {{
+        $obs.started($name);
         let s = Arc::clone(&$src);
         stage::spawn($name, $budget, move |d| s.$method(d))
     }};
@@ -376,24 +456,39 @@ pub fn collect_with(
     elevated: Option<Arc<dyn ElevatedSource>>,
     cfg: &Config,
 ) -> Snapshot {
-    let mut timings = Vec::new();
+    collect_observed(src, elevated, cfg, None)
+}
+
+/// `collect_with`, telling `progress` when each stage starts and ends
+/// (ADR 0015). The observer only hears stage names from `STAGES` and a
+/// state; it cannot slow or fail the collection.
+pub fn collect_observed(
+    src: Arc<dyn Sources>,
+    elevated: Option<Arc<dyn ElevatedSource>>,
+    cfg: &Config,
+    progress: Option<&dyn Progress>,
+) -> Snapshot {
+    let mut timings = Timings {
+        list: Vec::new(),
+        progress,
+    };
 
     // --- A. hardware, autostart, battery: in parallel -----------------
-    let os = stage!(src, "wmi.os", cfg.wmi, os);
-    let bios = stage!(src, "wmi.bios", cfg.wmi, bios);
-    let cpu = stage!(src, "wmi.cpu", cfg.wmi, cpu);
-    let mem = stage!(src, "wmi.memory", cfg.wmi, memory);
-    let video = stage!(src, "wmi.video", cfg.wmi, video_controllers);
-    let dxgi = stage!(src, "dxgi", cfg.wmi, dxgi_adapters);
-    let vram = stage!(src, "registry.vram", cfg.wmi, registry_vram);
-    let npu = stage!(src, "wmi.npu", cfg.wmi, compute_accelerators);
-    let disks = stage!(src, "wmi.storage", cfg.wmi, disks);
-    let vols = stage!(src, "wmi.volumes", cfg.wmi, volumes);
-    let batt = stage!(src, "wmi.battery", cfg.wmi, battery);
-    let cap = stage!(src, "powercfg.battery", cfg.slow, battery_capacity);
-    let svcs = stage!(src, "wmi.services", cfg.wmi, services);
-    let tasks = stage!(src, "tasks", cfg.slow, scheduled_tasks);
-    let startup = stage!(src, "startup", cfg.wmi, startup_entries);
+    let os = stage!(timings, src, "wmi.os", cfg.wmi, os);
+    let bios = stage!(timings, src, "wmi.bios", cfg.wmi, bios);
+    let cpu = stage!(timings, src, "wmi.cpu", cfg.wmi, cpu);
+    let mem = stage!(timings, src, "wmi.memory", cfg.wmi, memory);
+    let video = stage!(timings, src, "wmi.video", cfg.wmi, video_controllers);
+    let dxgi = stage!(timings, src, "dxgi", cfg.wmi, dxgi_adapters);
+    let vram = stage!(timings, src, "registry.vram", cfg.wmi, registry_vram);
+    let npu = stage!(timings, src, "wmi.npu", cfg.wmi, compute_accelerators);
+    let disks = stage!(timings, src, "wmi.storage", cfg.wmi, disks);
+    let vols = stage!(timings, src, "wmi.volumes", cfg.wmi, volumes);
+    let batt = stage!(timings, src, "wmi.battery", cfg.wmi, battery);
+    let cap = stage!(timings, src, "powercfg.battery", cfg.slow, battery_capacity);
+    let svcs = stage!(timings, src, "wmi.services", cfg.wmi, services);
+    let tasks = stage!(timings, src, "tasks", cfg.slow, scheduled_tasks);
+    let startup = stage!(timings, src, "startup", cfg.wmi, startup_entries);
 
     let os = take(os.join(), OsPart::lost, &mut timings);
     let bios = take(bios.join(), BiosPart::lost, &mut timings);
@@ -450,6 +545,7 @@ pub fn collect_with(
     // --- B. process sample ------------------------------------------------
     let window = cfg.sample_window;
     let s = Arc::clone(&src);
+    timings.started("sample");
     let sample = stage::run("sample", window + cfg.sample_extra, move |d| {
         s.sample(d, window)
     });
@@ -459,6 +555,7 @@ pub fn collect_with(
     let mut disks = disks;
     let mut tpm = Tpm::needs_admin();
     if let Some(e) = elevated {
+        timings.started("elevated");
         let r = stage::run("elevated", cfg.elevated, move |_| match e.unlock() {
             Some(f) => {
                 let all_ok = [f.disks.status, f.tpm.status, f.processes.status]
@@ -510,6 +607,7 @@ pub fn collect_with(
             .chain(startup.value.iter().flat_map(|e| &e.targets)),
     );
     let (s1, p1) = (Arc::clone(&src), paths.clone());
+    timings.started("file_info");
     let info = stage::spawn("file_info", cfg.files, move |d| s1.file_info(d, p1));
     // Process images first: if the deadline cuts the stage short, the
     // paths left unprobed are persistence targets.
@@ -525,9 +623,11 @@ pub fn collect_with(
             .collect::<BTreeSet<_>>(),
     );
     let s2 = Arc::clone(&src);
+    timings.started("access");
     let access = stage::spawn("access", cfg.files, move |d| s2.access(d, probe));
     let access = take(access.join(), |_| BTreeMap::new(), &mut timings);
     let (s3, p3, t3, a3) = (Arc::clone(&src), paths, target_paths, access.clone());
+    timings.started("signatures");
     let sigs = stage::spawn("signatures", cfg.files, move |d| {
         s3.signatures(d, p3, t3, a3)
     });
@@ -556,7 +656,7 @@ pub fn collect_with(
             platform: "windows",
             elevated: src.elevated(),
             session_id: src.session_id(),
-            stage_timings: ListField::ok(timings, "collector"),
+            stage_timings: ListField::ok(timings.list, "collector"),
         },
         system: System {
             os_caption: os.os_caption,
@@ -1307,6 +1407,61 @@ mod tests {
 
     fn unlocked(helper: FakeHelper) -> Snapshot {
         collect_with(Arc::new(Fake::default()), Some(Arc::new(helper)), &quick())
+    }
+
+    /// Records what an observer hears (ADR 0015).
+    #[derive(Default)]
+    struct Heard(std::sync::Mutex<Vec<(&'static str, StageState)>>);
+
+    impl Progress for Heard {
+        fn stage(&self, name: &'static str, state: StageState) {
+            self.0.lock().unwrap().push((name, state));
+        }
+    }
+
+    /// ADR 0015 §2: every stage the collector runs is in STAGES, and the
+    /// observer hears each one start, then end with the status the
+    /// snapshot records.
+    #[test]
+    fn the_observer_hears_every_stage_start_then_end() {
+        let heard = Heard::default();
+        let s = collect_observed(
+            Arc::new(Fake::default()),
+            Some(Arc::new(FakeHelper::default())),
+            &quick(),
+            Some(&heard),
+        );
+        let heard = heard.0.into_inner().unwrap();
+        let ran: Vec<&str> = s.collector.stage_timings.value.iter().map(|t| t.stage.as_str()).collect();
+        assert_eq!(ran.len(), STAGES.len(), "{ran:?}");
+        for t in &s.collector.stage_timings.value {
+            assert!(stage_name(&t.stage).is_some(), "{} is not in STAGES", t.stage);
+            let start = heard.iter().position(|h| *h == (stage_name(&t.stage).unwrap(), StageState::Started));
+            let end = heard.iter().position(|h| h.0 == t.stage && h.1 != StageState::Started);
+            assert!(start.is_some() && end.is_some() && start < end, "{}: {heard:?}", t.stage);
+            assert_eq!(heard[end.unwrap()].1, StageState::from(t.status));
+        }
+        assert_eq!(heard.len(), 2 * STAGES.len());
+    }
+
+    #[test]
+    fn a_timed_out_stage_is_heard_as_timeout() {
+        let heard = Heard::default();
+        let mut f = Fake::default();
+        f.hang.insert("wmi.bios", Duration::from_secs(2));
+        let _ = collect_observed(Arc::new(f), None, &quick(), Some(&heard));
+        let heard = heard.0.into_inner().unwrap();
+        assert!(heard.contains(&("wmi.bios", StageState::Timeout)), "{heard:?}");
+        assert!(!heard.iter().any(|h| h.0 == "elevated"));
+    }
+
+    #[test]
+    fn only_listed_names_reach_an_observer() {
+        assert_eq!(stage_name("wmi.os"), Some("wmi.os"));
+        assert_eq!(stage_name("<script>"), None);
+        assert_eq!(stage_name(""), None);
+        let unique: BTreeSet<&str> = STAGES.iter().copied().collect();
+        assert_eq!(unique.len(), STAGES.len());
     }
 
     #[test]

@@ -50,6 +50,8 @@
 | الحزمة | التبرير |
 |---|---|
 | `@sinclair/typebox` | مصدر العقد والتحقق لكل حقل (ADR 0004). بلا تبعيات فرعية |
+| `preact` | الواجهة (ADR 0001). نحو 4 ك.ب، بلا تبعيات فرعية. JSX يهرّب النص دائماً، و`dangerouslySetInnerHTML` ممنوع بقاعدة ESLint (§5) |
+| `@tauri-apps/api` | `invoke` و`listen` وحدهما (ADR 0014، 0015). الجسر الرسمي إلى IPC الخاص بـ Tauri؛ بلا تبعيات فرعية |
 
 ### npm — تطوير فقط (لا تُشحن)
 
@@ -62,7 +64,11 @@
 | `eslint`، `@eslint/js`، `typescript-eslint` | قواعد الأمن §5 وفحص الكود |
 | `@typescript-eslint/parser` | المحلل وحده، لإعداد ESLint الخفيف في بوابة ما قبل الـ commit (`eslint.security.config.js`). كان موجوداً عبر `typescript-eslint` بالإصدار نفسه؛ إعلانه مباشراً يمنع الاعتماد على رفع npm للحزم الفرعية، واستيراده وحده أسرع بنحو ثانية من استيراد `typescript-eslint` كاملاً. لا تبعيات فرعية جديدة |
 
-(Preact و Vite و happy-dom و Tauri CLI تُضاف هنا في مرحلة الواجهة.)
+| `vite` | بناء الواجهة إلى `dist/` (ADR 0001). لا خادم تطوير يُستخدم (ADR 0014 §ب) |
+| `@preact/preset-vite` | تحويل JSX لـ Preact في Vite |
+| `@tauri-apps/cli` | `tauri build` في CI (ADR 0011 §1) وتشغيل التطبيق محلياً |
+| `happy-dom` | DOM لاختبارات المكوّنات في vitest (ADR 0014 §أ.4) |
+| `@testing-library/preact` | تصيير المكوّنات والاستعلام عنها في الاختبارات (ADR 0014 §أ.4) |
 
 ### Rust
 
@@ -76,7 +82,16 @@
 | `jsonschema` (تطوير فقط، `default-features = false`) | التحقق من مخرجات الجامع مقابل `schema/snapshot.json`. بلا الميزات الافتراضية لأنها تجلب عميل HTTP لحل `$ref` البعيدة |
 
 لا `wmi`: طبقة WMI رقيقة فوق `windows` بدلاً منه، لأن واجهته المتزامنة
-تنتظر بلا حد (ADR 0011 §3). `tauri` يُضاف في مرحلة الواجهة.
+تنتظر بلا حد (ADR 0011 §3).
+
+التطبيق (`src-tauri`، حزمة `laptop-health`، ADR 0014):
+
+| الحزمة | السبب |
+|---|---|
+| `tauri` (`default-features = false`؛ `wry` و`compression` و`common-controls-v6`، و`custom-protocol` للإصدار) | الإطار نفسه (ADR 0001). يستخدم FFI و`unsafe` كثيراً (WebView2 عبر `webview2-com`، Win32 عبر `windows`)؛ هذا سطح لا نملكه ونقبله لأجل الإطار. بلا أي plugin، وبلا `dynamic-acl`. يعلن `reqwest` لأندرويد وiOS وحدهما؛ لا يُبنى لويندوز (ADR 0014 §هـ) |
+| `tauri-build` (بناء فقط) | يولّد السياق وصلاحيات الأوامر من `build.rs` |
+| `serde`، `serde_json` | الأوامر وملفات البيانات |
+| `windows` (ميزات `Win32_Foundation` و`Win32_Security` و`Win32_Security_Authorization` و`Win32_Storage_FileSystem` و`Win32_UI_WindowsAndMessaging`) | `src-tauri/src/ffi.rs` وحده: صندوق رسالة الرفض (ADR 0009) وإنشاء ملف بـ ACL المستخدم وحده (ADR 0007) |
 
 #### ميزات `windows` أُضيفت بعد ADR 0011
 

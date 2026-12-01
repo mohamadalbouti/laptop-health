@@ -69,7 +69,7 @@ export interface HardwareFacts {
   npuDevices: Fact<string[]>;
   npuTops: Fact<number>;
   batteryHealthPct: Fact<number>;
-  lowSpaceVolumes: Fact<Array<{ id: string; usedPct: number }>>;
+  lowSpaceVolumes: Fact<LowSpaceVolume[]>;
 }
 
 const compile = (patterns: string[]): RegExp[] =>
@@ -190,18 +190,32 @@ function batteryHealth(snapshot: unknown): Fact<number> {
   return fact(Math.round((full.value / design.value) * 100));
 }
 
-const LOW_SPACE_PCT = 85;
+/**
+ * How urgent an alert is: 1 attention, 2 high, 3 critical. The UI draws
+ * each level in its own colour (amber, orange, red) and decides nothing.
+ */
+export type AlertLevel = 1 | 2 | 3;
 
-function lowSpace(snapshot: unknown): Fact<Array<{ id: string; usedPct: number }>> {
+export interface LowSpaceVolume {
+  id: string;
+  usedPct: number;
+  level: AlertLevel;
+}
+
+/** Used-space thresholds for each level; below the first, no alert. */
+const LOW_SPACE_LEVELS: ReadonlyArray<readonly [number, AlertLevel]> = [[95, 3], [90, 2], [85, 1]];
+
+function lowSpace(snapshot: unknown): Fact<LowSpaceVolume[]> {
   const vols = listField(at(snapshot, 'volumes'));
   if (vols.status !== 'ok') return missing(vols.status);
-  const out: Array<{ id: string; usedPct: number }> = [];
+  const out: LowSpaceVolume[] = [];
   for (const v of vols.value) {
     const size = finite(own(v, 'sizeBytes'));
     const free = finite(own(v, 'freeBytes'));
     if (size === null || free === null || size <= 0 || free < 0) continue;
     const usedPct = Math.round(((size - free) / size) * 100);
-    if (usedPct >= LOW_SPACE_PCT) out.push({ id: safeText(own(v, 'deviceId'), 40), usedPct });
+    const level = LOW_SPACE_LEVELS.find(([min]) => usedPct >= min)?.[1];
+    if (level !== undefined) out.push({ id: safeText(own(v, 'deviceId'), 40), usedPct, level });
   }
   return fact(out);
 }
