@@ -225,10 +225,14 @@ describe('no administrator rights (SPEC-WINDOWS-V1 §7)', () => {
 
 describe('choices, language, theme, scan again, delete', () => {
   it('English by default; Arabic mirrors at once and is saved', async () => {
+    // First run: no saved choice (readPrefs gives null). SPEC-WINDOWS-V1 §2:
+    // English, whatever the system language, so LTR even from an RTL start.
+    document.documentElement.dir = 'rtl';
     const bridge = fakeBridge({ fixture: 'synth-2018-i7-8550u' });
     render(<App bridge={bridge} />);
     await ready();
     expect(document.documentElement.lang).toBe('en');
+    expect(document.documentElement.dir).toBe('ltr');
     expect(document.documentElement.dataset.theme).toMatch(/light|dark/);
     fireEvent.click(screen.getByRole('button', { name: 'العربية' }));
     await waitFor(() => expect(document.documentElement.dir).toBe('rtl'));
