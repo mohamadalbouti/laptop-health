@@ -5,6 +5,7 @@
 // tab, the no-admin state explains what is missing, and system strings
 // with HTML and U+202E are shown as text and never run (SPEC-SECURITY §5).
 
+import { readFileSync } from 'node:fs';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/preact';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { FIXTURE_NAMES, rawFixture } from '../../tests/helpers/fixtures.ts';
@@ -117,6 +118,36 @@ describe('hostile system strings (SPEC-SECURITY §5)', () => {
     // Each system string sits in its own isolated <bdi>.
     const bdi = [...pane.querySelectorAll('bdi')].find((b) => b.textContent?.includes('invoice'));
     expect(bdi?.getAttribute('dir')).toBe('auto');
+  });
+});
+
+describe('app footer line (ADR 0017)', () => {
+  const version = (JSON.parse(readFileSync('package.json', 'utf8')) as { version: string }).version;
+  const expected: Record<Lang, string> = {
+    en: `SpecFit v${version} · © 2026 Zinad · zinadsec.com · All rights reserved`,
+    ar: `SpecFit الإصدار ${version} · © 2026 زناد · zinadsec.com · جميع الحقوق محفوظة`,
+  };
+
+  for (const lang of ['en', 'ar'] as Lang[]) {
+    it(`shows the version from package.json as one text node, on every tab (${lang})`, async () => {
+      render(<App bridge={fakeBridge({ fixture: FIXTURE_NAMES[0]!, prefs: { ...DEFAULT_PREFS, lang } })} />);
+      await ready();
+      const t = translator(lang);
+      for (const tab of TAB_KEYS) {
+        fireEvent.click(screen.getByRole('tab', { name: t(`ui.tab.${tab}`) }));
+        const line = document.querySelector('.app-footer');
+        expect(line?.textContent).toBe(expected[lang]);
+        expect(line?.childNodes).toHaveLength(1);
+        expect(line?.firstChild?.nodeType).toBe(Node.TEXT_NODE);
+      }
+    });
+  }
+
+  it('Tauri takes its version from package.json, the same single source', () => {
+    const conf = JSON.parse(readFileSync('src-tauri/tauri.conf.json', 'utf8')) as Record<string, unknown>;
+    expect(conf.version).toBe('../package.json');
+    expect(conf.productName).toBe('SpecFit');
+    expect(conf.mainBinaryName).toBe('laptop-health');
   });
 });
 

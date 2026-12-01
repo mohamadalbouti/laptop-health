@@ -1,6 +1,6 @@
 {
   "app": {
-    "title": "Laptop Health"
+    "title": "SpecFit"
   },
   "notes": {
     "rebadged_older_architecture": "The model number suggests a newer generation, but this chip is a renamed version of an older design. Its age is judged by the original design's date.",
@@ -179,7 +179,7 @@
       "parse_failed": "{count} fields arrived in an unexpected format. The rest of the report is complete."
     },
     "report": {
-      "title": "Laptop Health diagnostics report (redacted)",
+      "title": "SpecFit diagnostics report (redacted)",
       "collector": "Collector",
       "schema": "Schema version (received / supported)",
       "counts": "Fields",
@@ -198,7 +198,8 @@
     }
   },
   "ui": {
-    "footer": "Laptop Health shows indicators worth review. It is a diagnostic and triage tool, not an antivirus. Nothing leaves this laptop.",
+    "footer": "SpecFit shows indicators worth review. It is a diagnostic and triage tool, not an antivirus. Nothing leaves this laptop.",
+    "app_footer": "SpecFit v{version} · © 2026 Zinad · zinadsec.com · All rights reserved",
     "rescan": "Scan again",
     "tabs_label": "Report sections",
     "yes": "Yes",
@@ -803,8 +804,8 @@
       }
     },
     "native": {
-      "writable_refused_title": "Laptop Health cannot run elevated from this folder",
-      "writable_refused_body": "Laptop Health was started with administrator rights from a folder that a standard user can change. A program planted in this folder would run with administrator rights too, so the app will not start.\n\nInstall the app in a protected location such as Program Files, or start it without administrator rights. Administrator rights are never needed to start it: the Unlock button asks for them only for the one-shot helper."
+      "writable_refused_title": "SpecFit cannot run elevated from this folder",
+      "writable_refused_body": "SpecFit was started with administrator rights from a folder that a standard user can change. A program planted in this folder would run with administrator rights too, so the app will not start.\n\nInstall the app in a protected location such as Program Files, or start it without administrator rights. Administrator rights are never needed to start it: the Unlock button asks for them only for the one-shot helper."
     }
   }
 }
