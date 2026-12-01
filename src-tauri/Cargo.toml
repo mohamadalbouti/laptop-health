@@ -69,7 +69,7 @@ features = [
 ]
 
 [build-dependencies]
-tauri-build = { version = "2.8.0", features = [] }
+tauri-build = "2.8.0"
 
 [features]
 # Tauri's CLI turns this on for `tauri build`; it serves dist/ from the
