@@ -237,6 +237,34 @@ describe('choices, language, theme, scan again, delete', () => {
     expect(bridge.standardRuns).toBe(1);
   });
 
+  it('<html dir> follows the language: on start from a saved choice, and after each switch', async () => {
+    for (const saved of ['en', 'ar'] as Lang[]) {
+      // Start from the opposite direction, as a previous session would leave it.
+      document.documentElement.dir = saved === 'en' ? 'rtl' : 'ltr';
+      render(<App bridge={fakeBridge({ fixture: 'synth-i7-1360p', prefs: { ...DEFAULT_PREFS, lang: saved } })} />);
+      await ready();
+      expect(document.documentElement.dir).toBe(saved === 'en' ? 'ltr' : 'rtl');
+      expect(document.documentElement.lang).toBe(saved);
+      for (const [button, dir, lang] of [['English', 'ltr', 'en'], ['العربية', 'rtl', 'ar'], ['English', 'ltr', 'en']] as const) {
+        fireEvent.click(screen.getByRole('button', { name: button }));
+        await waitFor(() => expect(document.documentElement.dir).toBe(dir));
+        expect(document.documentElement.lang).toBe(lang);
+      }
+      cleanup();
+    }
+  });
+
+  it('<html dir> follows the language on the failed-scan screen too', async () => {
+    document.documentElement.dir = 'rtl';
+    render(<App bridge={fakeBridge({ fixture: 'synth-i7-1360p', prefs: { ...DEFAULT_PREFS, lang: 'en' }, failCollect: 'failed' })} />);
+    await screen.findByRole('alert');
+    expect(document.documentElement.dir).toBe('ltr');
+    fireEvent.click(screen.getByRole('button', { name: 'العربية' }));
+    await waitFor(() => expect(document.documentElement.dir).toBe('rtl'));
+    fireEvent.click(screen.getByRole('button', { name: 'English' }));
+    await waitFor(() => expect(document.documentElement.dir).toBe('ltr'));
+  });
+
   it('a work type recomputes the verdict at once, without a new scan', async () => {
     const bridge = fakeBridge({ fixture: 'synth-2012-i7-3630qm' });
     render(<App bridge={bridge} />);
