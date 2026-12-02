@@ -55,13 +55,38 @@
 
 | # | البند | المرجع | التاريخ / النتيجة |
 |---|---|---|---|
-| 3.1 | مراجعة يدوية لكل سطر في `collector-elevated` وقناة IPC | SPEC-SECURITY §11، ADR 0013 | |
-| 3.2 | اختبار زرع DLL بجانب التطبيق والمساعد | SPEC-SECURITY §4، ADR 0009 | |
-| 3.3 | fixture الحقن على النافذة الحقيقية: `<script>` وU+202E نصّ خامل | SPEC-SECURITY §5 | |
-| 3.4 | مراجعة سطح قدرات Tauri (`capabilities/`) و CSP | SPEC-SECURITY §11، ADR 0014 | |
-| 3.5 | المساعد يرفض العمل من مجلد قابل للكتابة (`location`) | ADR 0013 §6 | |
+| 3.1 | مراجعة يدوية لكل سطر في `collector-elevated` وقناة IPC | SPEC-SECURITY §11، ADR 0013 | 2026-12-02، `origin/main` بعد PR #7: `cold-reviewer` قرأ 24 ملفاً كاملة (ما عدا اختبارات `merge.rs` مسحاً). صفر حرج/عالٍ؛ متوسطتان (مسار العميل: **أُصلح**؛ توقيع المتجر: قيد على تحديث Unlock)؛ ثلاث منخفضة (واحدة أُصلحت، اثنتان مقبولتان بسبب). التفاصيل ADR 0021. **ينتظر قراءة المستخدم §4 أدناه.** |
+| 3.2 | اختبار زرع DLL بجانب التطبيق والمساعد | SPEC-SECURITY §4، ADR 0009 | 2026-12-02، `tools/dll-plant-test.ps1`: **فشل ثم نجح.** `sspicli.dll` (تبعية `wtsapi32.dll`) كانت تُحمَّل من مجلد التطبيق و`lh-collect`؛ أُصلح بالتحميل المتأخر (ADR 0021 §1). بعد الإصلاح: الثنائيات الثلاث، 55 اسماً، لا تحميل. المساعد لم يتأثر قط. |
+| 3.3 | fixture الحقن على النافذة الحقيقية: `<script>` وU+202E نصّ خامل | SPEC-SECURITY §5 | **ينتظر المستخدم:** `tools/injection-probe.ps1`. |
+| 3.4 | مراجعة سطح قدرات Tauri (`capabilities/`) و CSP | SPEC-SECURITY §11، ADR 0014 | 2026-12-02: `cold-reviewer`. تسعة أذونات كلها مستعملة، لا إذن زائد، لا أمر يقبل مساراً أو نصاً حراً، CSP بلا `unsafe-*` ولا أصل خارجي. منخفضتان **أُصلحتا**: حارس تنقّل (`nav_guard.rs`)، و`http://ipc.localhost` في `connect-src`. |
+| 3.5 | المساعد يرفض العمل من مجلد قابل للكتابة (`location`) | ADR 0013 §6 | اختبارات آلية (`location.rs`، `tests/helper.rs`) ناجحة. **ينتظر المستخدم** للتشغيل المرتفع الحقيقي (خطوات في تقرير المرحلة). |
 
-### ما يجب أن تذكره هذه الوثيقة وسياسة الخصوصية
+## 4. ما يقرؤه المستخدم بنفسه قبل التوقيع (ADR 0019 §9)
+
+الأسطر من `src-tauri/`. اقرأ الدوال المسمّاة كاملة.
+
+**(أ) ACL القناة وإنشاؤها:** `collector-standard/src/ffi/pipe.rs` (`pipe_sddl`،
+`Pipe::create`، الثوابت `OPEN_MODE` و`PIPE_MODE`)؛ `collector-standard/src/elevation/protocol.rs`
+(اسم القناة وصيغته)؛ `collector-elevated/src/main.rs` (`run`: إنشاء القناة)؛
+`collector-standard/src/elevation/client.rs` (`unlock`). تأكد: ACE سماح واحدة
+لـ SID المستخدم مع `D:P` وملصق تكامل متوسط؛ `nMaxInstances` = 1 مع
+`FIRST_PIPE_INSTANCE` و`REJECT_REMOTE_CLIENTS`.
+
+**(ب) التحقق من الطرف الآخر:** جهة المساعد: `collector-elevated/src/main.rs`
+(`run` من `client_pid` إلى `judge`)، `elevation/verify.rs` (`open_peer`، `judge`)،
+`elevation/peer.rs` (`check_beside`، `judge_signed`)، `ffi/signer.rs`، `ffi/trust.rs`.
+جهة العميل: `elevation/client.rs` (من `launch` إلى `judge`)، `peer.rs`
+(`check_launched`)، `ffi/launch.rs`. تأكد: مكان العميل يُفحص قبل فتح ملفه؛
+البديل `dev_peer` لا يُستشار إلا عند `Unsigned` وداخل `cfg(debug_assertions)`؛
+`SignerMismatch` لا يُعاد النظر فيه.
+
+**(ج) حارس الموقع:** `collector-elevated/src/main.rs` (`run`: `elevation()` ثم
+`check_location`)، `collector-standard/src/ffi/authz.rs` (`check_location` وما
+يستدعيه)، `elevation/location.rs` (`targets`، `verdict`)، `ffi/token.rs`
+(`elevation`، `linked_standard_token`). تأكد: كل فشل (واصف غير مقروء، سياق لم
+يُنشأ) رفض لا مرور؛ الخطة تمشي من الملف إلى جذر القرص.
+
+## 5. ما يجب أن تذكره هذه الوثيقة وسياسة الخصوصية
 
 - التطبيق لا يعمل مرتفعاً أبداً (ADR 0018).
 - يفتح الجامع مقابض بحقوق كتابة على ملفات البرامج ليسأل النواة هل هي قابلة للكتابة، دون أن يكتب شيئاً. قد يسجّل برنامج حماية ذلك (ADR 0012).

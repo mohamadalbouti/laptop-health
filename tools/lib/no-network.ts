@@ -62,7 +62,12 @@ export const FORBIDDEN_SOURCE: ReadonlyArray<readonly [RegExp, string]> = [
   [/\bEventSource\b/, 'EventSource'],
   [/\bnavigator\.sendBeacon\b/, 'sendBeacon'],
   [/\bnode:(http|https|net|dgram|tls)\b|require\(['"](http|https|net|dgram|tls)['"]\)/, 'Node network module'],
-  [/\b(?:https?|wss?|ftp):\/\/[^\s'"`)]+/i, 'URL'],
+  // Any URL, except to a `<name>.localhost` host: RFC 6761 keeps those on
+  // the machine, and Tauri serves http://tauri.localhost (the app's pages)
+  // and http://ipc.localhost (its IPC) inside the process, with no socket.
+  // Only a bare `<label>.localhost`, nothing after it but a port or a path:
+  // `tauri.localhost.evil.example` and `user@tauri.localhost` stay URLs.
+  [/\b(?:https?|wss?|ftp):\/\/(?![a-z0-9-]+\.localhost(?:[/:'"\s)`;]|$))[^\s'"`)]+/i, 'URL'],
 ];
 
 /** Problems in one source file, as "path:line: label — text". */
