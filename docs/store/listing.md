@@ -82,10 +82,22 @@ Limits of the check (please read):
   administrator rights, and some readings, such as disk wear and
   temperature, are not available. The app says so wherever this
   applies.
+- Each scan shows the moment it runs. A program that runs only at other
+  times, or that hides from Windows itself, may not appear.
+- Signatures are checked offline, so SpecFit cannot tell whether a
+  certificate was revoked after the program was signed.
+- Ratings for your kind of work and for AI readiness are estimates from the
+  hardware. They are not benchmark results.
 - SpecFit does not remove or change anything on your computer.
 
-Requires Microsoft Edge WebView2 Runtime. It is included in Windows 11 and
-in up-to-date Windows 10.
+Requirements:
+
+- Windows 10 (version 1809 or later) or Windows 11, on 64-bit (x64)
+  computers.
+- Microsoft Edge WebView2 Runtime. It is included in Windows 11 and in
+  up-to-date Windows 10. If it is missing, SpecFit says so when it starts.
+- SpecFit does not run with administrator rights. If you start it with "Run
+  as administrator", it shows a message and closes. Start it normally.
 
 ### Product features (up to 20, each up to 200 characters)
 
@@ -166,12 +178,22 @@ SpecFit
   نظيف.
 - يعمل هذا الإصدار بلا صلاحيات المسؤول. فحص التعدين والتخفّي لا يشمل البرامج
   التي تعمل كخدمات ويندوز أو بصلاحيات المسؤول، وبعض القراءات، مثل تآكل القرص
-  وحرارته، غير متاحة. ويذكر
-  التطبيق ذلك حيثما ينطبق.
+  وحرارته، غير متاحة. ويذكر التطبيق ذلك حيثما ينطبق.
+- كل فحص يعرض لحظة إجرائه. البرنامج الذي يعمل في أوقات أخرى فقط، أو الذي
+  يختبئ من ويندوز نفسه، قد لا يظهر.
+- تُفحص التواقيع دون اتصال، فلا يستطيع SpecFit معرفة إن أُلغيت شهادة بعد
+  توقيع البرنامج.
+- تقييم ملاءمة الجهاز لعملك وجاهزيته للذكاء الاصطناعي تقدير من العتاد، لا
+  نتيجة اختبار أداء.
 - SpecFit لا يحذف شيئاً من جهازك ولا يغيّر فيه شيئاً.
 
-يتطلب Microsoft Edge WebView2 Runtime، وهو موجود في ويندوز 11 وفي ويندوز 10
-المحدَّث.
+المتطلبات:
+
+- ويندوز 10 (الإصدار 1809 أو أحدث) أو ويندوز 11، على أجهزة 64 بت (x64).
+- Microsoft Edge WebView2 Runtime، وهو موجود في ويندوز 11 وفي ويندوز 10
+  المحدَّث. إن لم يكن مثبّتاً، يقول SpecFit ذلك عند التشغيل.
+- SpecFit لا يعمل بصلاحيات المسؤول. إن شغّلته بـ "تشغيل كمسؤول" يعرض رسالة
+  ويُغلق. شغّله بالطريقة العادية.
 
 ### ميزات المنتج (حتى 20، كل منها حتى 200 حرف)
 

@@ -43,9 +43,10 @@ when it runs a scan.
 - **Programs that start automatically:** startup entries, scheduled tasks,
   and services, with the paths they point to. Used for the "Running in
   background" tab.
-- **Local network connections:** which programs hold connections, and the
-  remote port numbers. Used only to compare against a list of ports that
-  mining pools often use. Addresses are not shown, stored, or sent.
+- **Local network connections:** which programs hold connections, with the
+  remote address and port of each. Only the port is used: it is compared
+  against a list of ports that mining pools often use. Addresses are not
+  shown, stored, or sent.
 - **Digital signatures:** SpecFit checks whether program files are signed,
   using Windows' own offline check. It does not contact any certificate
   service.
@@ -55,6 +56,16 @@ changed by a normal user, SpecFit asks Windows to open that file or folder
 with write permission. It **never writes anything**: it closes the handle at
 once, and the answer tells it only whether writing would be allowed. Some
 security tools may log this as a write attempt.
+
+**Your user name and device name may appear in what SpecFit reads.** File
+paths often contain your Windows user name (for example,
+`C:\Users\<your name>\...`), and a program's command line can contain your
+user name, device name, folder names, or other values that program was
+started with. SpecFit reads these to show them to you in its window. They
+**stay on your computer**: they are not sent anywhere, and they are **not
+saved** to disk. When you close SpecFit, they are gone. The only things
+SpecFit saves are listed in the next section, and none of them holds paths,
+command lines, program names, or user names.
 
 SpecFit does not read your documents, photos, browser history, passwords, or
 messages. It does not read the memory of other programs and does not inject
@@ -88,9 +99,10 @@ private package storage.
 ### Copying a report
 
 SpecFit can copy a diagnostics report to your clipboard, but only when you
-press the button. By default, the copy removes your user name from paths,
-network addresses, account identifiers, and device names or serial
-numbers. The report goes only where you paste it.
+press the button. The report holds no program names, paths, or command
+lines, and SpecFit always removes your user name, network addresses,
+account identifiers, and device names or serial numbers from it. The
+report goes only where you paste it.
 
 ### Children
 
@@ -153,9 +165,9 @@ Questions or requests: **support@zinadsec.com**
   التعدين والتخفّي.
 - **البرامج التي تبدأ تلقائياً:** عناصر بدء التشغيل والمهام المجدولة
   والخدمات، والمسارات التي تشير إليها. يستخدمها لتبويب "يعمل في الخلفية".
-- **اتصالات الشبكة المحلية:** أي البرامج تحمل اتصالات، وأرقام المنافذ
-  البعيدة فقط، ليقارنها بقائمة منافذ تستخدمها مجمّعات التعدين عادةً. لا تُعرض
-  العناوين ولا تُحفظ ولا تُرسل.
+- **اتصالات الشبكة المحلية:** أي البرامج تحمل اتصالات، مع العنوان والمنفذ
+  البعيدين لكل منها. لا يُستخدم إلا المنفذ: يُقارن بقائمة منافذ تستخدمها
+  مجمّعات التعدين عادةً. لا تُعرض العناوين ولا تُحفظ ولا تُرسل.
 - **التواقيع الرقمية:** يتحقق SpecFit من توقيع ملفات البرامج بفحص ويندوز
   نفسه دون اتصال، ولا يتصل بأي خدمة شهادات.
 
@@ -163,6 +175,14 @@ Questions or requests: **support@zinadsec.com**
 تعديل مجلد برنامج، يطلب من ويندوز فتح الملف أو المجلد بصلاحية كتابة. **لا
 يكتب شيئاً أبداً**: يغلق المقبض فوراً، والجواب يخبره فقط إن كانت الكتابة
 مسموحة. قد تسجّل بعض أدوات الحماية هذا كمحاولة كتابة.
+
+**قد يظهر اسم المستخدم واسم الجهاز فيما يقرؤه SpecFit.** مسارات الملفات
+تحوي غالباً اسم المستخدم في ويندوز (مثل `C:\Users\<اسمك>\...`)، وسطر أوامر
+البرنامج قد يحوي اسم المستخدم أو اسم الجهاز أو أسماء مجلدات أو قيماً أخرى
+شُغّل بها ذلك البرنامج. يقرؤها SpecFit ليعرضها لك في نافذته. **تبقى على
+جهازك**: لا تُرسل إلى أي جهة، و**لا تُحفظ** على القرص، وتزول حين تغلق
+SpecFit. كل ما يحفظه SpecFit مذكور في القسم التالي، وليس فيه مسارات ولا أسطر
+أوامر ولا أسماء برامج ولا أسماء مستخدمين.
 
 لا يقرأ SpecFit مستنداتك ولا صورك ولا سجل متصفحك ولا كلمات مرورك ولا
 رسائلك. ولا يقرأ ذاكرة البرامج الأخرى ولا يحقن فيها شيئاً.
@@ -193,9 +213,10 @@ Questions or requests: **support@zinadsec.com**
 
 ### نسخ التقرير
 
-يستطيع SpecFit نسخ تقرير تشخيص إلى الحافظة، حين تضغط الزر فقط. افتراضياً،
-تحذف النسخة اسم المستخدم من المسارات، وعناوين الشبكة، ومعرّفات الحسابات،
-وأسماء الأجهزة وأرقامها التسلسلية. ولا يذهب التقرير إلا حيث تلصقه أنت.
+يستطيع SpecFit نسخ تقرير تشخيص إلى الحافظة، حين تضغط الزر فقط. لا يحوي
+التقرير أسماء برامج ولا مسارات ولا أسطر أوامر، ويحذف منه SpecFit دائماً اسم
+المستخدم، وعناوين الشبكة، ومعرّفات الحسابات، وأسماء الأجهزة وأرقامها
+التسلسلية. ولا يذهب التقرير إلا حيث تلصقه أنت.
 
 ### الأطفال
 
