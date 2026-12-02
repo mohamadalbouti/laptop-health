@@ -133,11 +133,16 @@ pub fn judge_signed(own: &SignerFacts, peer: &SignerFacts) -> Result<Accepted, R
     }
 }
 
-/// Paths compare as Windows compares them: case-insensitively. Anything
-/// that is not a Win32 drive or UNC path never matches.
+/// Paths compare case-insensitively in ASCII only. Anything that is not a
+/// Win32 drive or UNC path never matches.
+///
+/// Full Unicode case mapping (`to_uppercase`) is not what NTFS does: it
+/// turns U+FB01 into "FI", so `C:\Program <U+FB01>les` (a folder any
+/// user may create) would equal `C:\Program Files` (ADR 0021 §4). A non-ASCII path
+/// that differs only in case is refused: the safe side.
 pub fn same_path(a: &str, b: &str) -> bool {
     let ok = |p: &str| crate::parse::win32_path(p).as_deref() == Some(p);
-    ok(a) && ok(b) && a.to_uppercase() == b.to_uppercase()
+    ok(a) && ok(b) && a.eq_ignore_ascii_case(b)
 }
 
 /// File names the helper accepts as its client, in every build: the app
@@ -331,6 +336,16 @@ mod tests {
         // Not Win32 paths: never equal, even to themselves.
         assert!(!same_path(r"\Device\X\a.exe", r"\Device\X\a.exe"));
         assert!(!same_path("a.exe", "a.exe"));
+        // ASCII case is folded; Unicode case mapping is not.
+        assert!(same_path(
+            r"C:\Program Files\SpecFit",
+            r"c:\PROGRAM FILES\specfit"
+        ));
+        assert!(!same_path(
+            "C:\\Program \u{FB01}les\\SpecFit",
+            r"C:\Program Files\SpecFit"
+        ));
+        assert!(!same_path("C:\\Stra\u{DF}e", r"C:\STRASSE"));
     }
 
     #[test]
