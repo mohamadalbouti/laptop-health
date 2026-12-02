@@ -316,7 +316,7 @@ async fn release_unlock(app: AppHandle, available: bool, live: Arc<AtomicBool>) 
     .map_err(|_| CmdError::Failed)?
 }
 
-/// `%LOCALAPPDATA%\laptop-health`, local drives only (ADR 0012 §0: never
+/// `%LOCALAPPDATA%\SpecFit`, local drives only (ADR 0012 §0: never
 /// a share, even if the profile folder was redirected to one).
 pub fn data_dir() -> Result<PathBuf, CmdError> {
     use lh_collector::ffi;
@@ -324,7 +324,7 @@ pub fn data_dir() -> Result<PathBuf, CmdError> {
     if !ffi::sys::is_local_file_path(&base.to_string_lossy()) {
         return Err(CmdError::DataDir);
     }
-    let dir = base.join("laptop-health");
+    let dir = base.join(lh_collector::DATA_FOLDER);
     std::fs::create_dir_all(&dir).map_err(|_| CmdError::DataDir)?;
     Ok(dir)
 }
@@ -344,6 +344,9 @@ pub fn read_prefs(state: State<'_, AppState>) -> Option<Prefs> {
 }
 
 /// The data folder is never touched by an elevated app (`CmdError::Elevated`).
+/// No path reaches this since ADR 0018 (an elevated app refuses to start);
+/// it stays as defence in depth, and its test calls it directly so it
+/// cannot break silently.
 fn not_elevated(state: &AppState) -> Result<(), CmdError> {
     if state.elevated { Err(CmdError::Elevated) } else { Ok(()) }
 }

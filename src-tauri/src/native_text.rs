@@ -1,5 +1,5 @@
 //! The one user-facing text Rust shows itself: the refusal box when the
-//! app is started elevated from a writable folder (ADR 0014 §B). It comes
+//! app is started elevated, from any folder (ADR 0018 §2). It comes
 //! from src/locales, embedded at build time, in both languages at once:
 //! the saved language is not read before this check.
 
@@ -22,10 +22,16 @@ fn lookup(json: &str, path: &[&str]) -> Option<String> {
     cur.as_str().map(str::to_owned)
 }
 
-const TITLE: [&str; 3] = ["ui", "native", "writable_refused_title"];
-const BODY: [&str; 3] = ["ui", "native", "writable_refused_body"];
+const TITLE: [&str; 3] = ["ui", "native", "elevated_refused_title"];
+const BODY: [&str; 3] = ["ui", "native", "elevated_refused_body"];
 
-pub fn writable_refusal() -> Text {
+/// The start check (ADR 0018 §1): refuse when elevated, and when the
+/// token's elevation cannot be read.
+pub fn must_refuse(elevation: Option<bool>) -> bool {
+    elevation != Some(false)
+}
+
+pub fn elevated_refusal() -> Text {
     let get = |json, path: &[&str]| lookup(json, path).unwrap_or_default();
     let (en_t, ar_t) = (get(EN, &TITLE), get(AR, &TITLE));
     let (en_b, ar_b) = (get(EN, &BODY), get(AR, &BODY));
@@ -38,8 +44,15 @@ pub fn writable_refusal() -> Text {
 #[cfg(test)]
 mod tests {
     #[test]
+    fn only_a_readable_standard_token_may_start() {
+        assert!(!super::must_refuse(Some(false)));
+        assert!(super::must_refuse(Some(true)));
+        assert!(super::must_refuse(None));
+    }
+
+    #[test]
     fn both_languages_have_the_refusal_text() {
-        let t = super::writable_refusal();
+        let t = super::elevated_refusal();
         for part in t.title.split(" / ").chain(t.body.split("\n\n")) {
             assert!(!part.trim().is_empty(), "{:?} / {:?}", t.title, t.body);
         }

@@ -1,18 +1,15 @@
 //! laptop-health.exe: the desktop app (ADR 0014).
 //!
-//! Meant to run at the user's privilege. It never elevates itself and
-//! never asks for elevation at start (ADR 0002 §1). Unlock launches the
-//! separate one-shot helper; the WebView never runs elevated for it.
-//! A user CAN start it elevated: from a writable folder it refuses (below);
-//! from a protected folder it runs with a banner, and then never touches
-//! its data folder in the user's profile (commands.rs, ADR 0014 §D).
+//! Runs at the user's privilege only. It never elevates itself and never
+//! asks for elevation at start (ADR 0002 §1). Unlock launches the separate
+//! one-shot helper; the WebView never runs elevated (ADR 0002 §2).
 //!
-//! Before anything else (ADR 0009):
+//! Before anything else (ADR 0009, ADR 0018):
 //! 1. SetDefaultDllDirectories(System32), first statement of main;
-//! 2. if the user started the app elevated and its exe or folder can be
-//!    changed by a standard user: a native error box, then exit, before
-//!    any WebView exists. Elevated from a protected folder: the app runs
-//!    and the UI shows a banner (ADR 0002-d).
+//! 2. if the process is elevated, from any folder: a native error box that
+//!    says to start it normally, then exit, before any WebView exists.
+//!    WebView2 keeps its data in a folder a standard user can write, so an
+//!    elevated WebView would read attacker-writable state (ADR 0018 §1).
 //!
 //! `unsafe` lives in `ffi.rs` only; every other module forbids it.
 
@@ -40,19 +37,15 @@ fn main() -> std::process::ExitCode {
         .map(|d| d.as_millis() as i64)
         .unwrap_or(0);
 
-    let elevated = lh_collector::ffi::token::is_elevated();
-    let own = lh_collector::elevation::verify::own_image();
+    // Elevated from any folder = refuse (ADR 0018 §1). A token whose
+    // elevation cannot be read counts as elevated.
+    let elevated = native_text::must_refuse(lh_collector::ffi::token::elevation());
     if elevated {
-        // Unreadable own path or unreadable descriptor = refuse (ADR 0013 §6).
-        let safe = own
-            .as_deref()
-            .is_some_and(|p| lh_collector::ffi::authz::check_location(p).is_ok());
-        if !safe {
-            let t = native_text::writable_refusal();
-            ffi::error_box(&t.title, &t.body);
-            return std::process::ExitCode::from(4);
-        }
+        let t = native_text::elevated_refusal();
+        ffi::error_box(&t.title, &t.body);
+        return std::process::ExitCode::from(4);
     }
+    let own = lh_collector::elevation::verify::own_image();
     let unlock_available = own
         .as_deref()
         .and_then(lh_collector::elevation::verify::folder_of)
@@ -62,6 +55,9 @@ fn main() -> std::process::ExitCode {
                 .is_file()
         });
 
+    // Always false here. Still passed: the data-folder guard in commands.rs
+    // stays as defence in depth should a later change let an elevated
+    // process past the check above (ADR 0018 §1).
     let state = commands::AppState::new(started_ms, elevated, unlock_available);
     let result = tauri::Builder::default()
         .manage(state)

@@ -589,6 +589,12 @@ pub fn battery_capacity(d: &Deadline) -> (BatteryCapacity, StageStatus) {
         return lost(Reason::QueryFailed);
     };
     let exe = std::path::Path::new(&sys).join("powercfg.exe");
+    // Elevated (`lh-collect` run as administrator): the data folder is
+    // writable by the standard user, who could plant a junction in it, so
+    // an elevated process never writes there (ADR 0018 §2). Skipped.
+    if ffi::token::is_elevated() {
+        return lost(Reason::NotSupported);
+    }
     let Ok(base) = ffi::shell::known_folder(ffi::shell::Folder::LocalAppData) else {
         return lost(Reason::QueryFailed);
     };
@@ -597,7 +603,7 @@ pub fn battery_capacity(d: &Deadline) -> (BatteryCapacity, StageStatus) {
     if !ffi::sys::is_local_file_path(&base.to_string_lossy()) {
         return lost(Reason::NotSupported);
     }
-    let dir = base.join("laptop-health").join("tmp");
+    let dir = base.join(crate::DATA_FOLDER).join("tmp");
     if std::fs::create_dir_all(&dir).is_err() {
         return lost(Reason::QueryFailed);
     }
