@@ -23,6 +23,8 @@ mod dev_unlock;
 #[cfg(windows)]
 mod ffi;
 mod native_text;
+#[cfg(windows)]
+mod nav_guard;
 
 #[cfg(windows)]
 #[forbid(unsafe_code)]
@@ -61,6 +63,7 @@ fn main() -> std::process::ExitCode {
     let mut state = commands::AppState::new(started_ms, elevated, unlock_available);
     state.packaged = ffi::is_packaged();
     let result = tauri::Builder::default()
+        .plugin(nav_guard::plugin())
         .manage(state)
         .invoke_handler(tauri::generate_handler![
             commands::app_info,

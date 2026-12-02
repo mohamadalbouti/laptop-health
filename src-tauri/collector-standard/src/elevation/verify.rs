@@ -30,13 +30,24 @@ pub fn folder_of(image: &str) -> Option<&str> {
 /// The peer, opened by pid with PROCESS_QUERY_LIMITED_INFORMATION. The
 /// handle is returned with the facts and must be kept while they are
 /// used: as long as it is open the pid cannot name another process.
-pub fn open_peer(pid: u32) -> Result<(ffi::process::Opened, PeerFacts), Reject> {
+///
+/// `beside`: on the helper side, the helper's own image and the client
+/// names; the client's place is checked BEFORE its file is opened
+/// (`peer::check_beside`). The client side passes `None`: it checks the
+/// helper with `peer::check_launched`.
+pub fn open_peer(
+    pid: u32,
+    beside: Option<(&str, &[&str])>,
+) -> Result<(ffi::process::Opened, PeerFacts), Reject> {
     let h = ffi::process::open(pid).map_err(|_| Reject::NotOpened)?;
     let image = h
         .image_path()
         .ok()
         .and_then(|p| crate::parse::win32_path(&p))
         .ok_or(Reject::NoImagePath)?;
+    if let Some((own, names)) = beside {
+        peer::check_beside(own, &image, names)?;
+    }
     let signer = ffi::signer::embedded_signer(&image);
     let facts = PeerFacts {
         pid,
