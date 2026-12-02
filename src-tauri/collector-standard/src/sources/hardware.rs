@@ -597,7 +597,7 @@ pub fn battery_capacity(d: &Deadline) -> (BatteryCapacity, StageStatus) {
     if !ffi::sys::is_local_file_path(&base.to_string_lossy()) {
         return lost(Reason::NotSupported);
     }
-    let dir = base.join("laptop-health").join("tmp");
+    let dir = base.join(crate::DATA_FOLDER).join("tmp");
     if std::fs::create_dir_all(&dir).is_err() {
         return lost(Reason::QueryFailed);
     }

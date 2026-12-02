@@ -196,8 +196,10 @@ export function App({ bridge, now = Date.now }: AppProps) {
   };
 
   const deleteAll = async () => {
+    // Unreachable since ADR 0018 (an elevated app does not start); kept
+    // with the Rust guard as defence in depth.
     if (info?.elevated) {
-      setNotice('ui.notice.elevated_no_data');
+      setNotice('ui.notice.delete_failed');
       return;
     }
     try {
@@ -223,7 +225,6 @@ export function App({ bridge, now = Date.now }: AppProps) {
       <header class="top">
         <div>
           <h1>{t('app.title')}</h1>
-          {info?.elevated ? <div class="banner-elevated" role="status">{t('ui.banner.elevated')}</div> : null}
         </div>
         <div class="actions">
           {canUnlock ? (

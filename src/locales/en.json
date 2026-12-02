@@ -199,14 +199,11 @@
   },
   "ui": {
     "footer": "SpecFit shows indicators worth review. It is a diagnostic and triage tool, not an antivirus. Nothing leaves this laptop.",
-    "app_footer": "SpecFit v{version} · © 2026 Zinad · zinadsec.com · All rights reserved",
+    "app_footer": "SpecFit v{version} · © 2026 Mohamad Samer Albouti · zinadsec.com · All rights reserved",
     "rescan": "Scan again",
     "tabs_label": "Report sections",
     "yes": "Yes",
     "no": "No",
-    "banner": {
-      "elevated": "Running with administrator rights from a protected folder. This is not needed: the app reads what it can as a standard user, and Unlock asks for rights only when you choose it. While elevated, your choices and the scan history are not saved."
-    },
     "tab": {
       "overview": "Overview",
       "sec": "Mining & stealth check",
@@ -268,8 +265,7 @@
       "deleted": "All data was deleted. The app is back to its first-run settings.",
       "delete_failed": "The data could not be deleted. Try again.",
       "prefs_not_saved": "Your choice applies now but could not be saved for the next start.",
-      "dismiss": "Close",
-      "elevated_no_data": "While running with administrator rights the app does not touch its data folder. Start it normally to delete its data."
+      "dismiss": "Close"
     },
     "copy": {
       "done": "Copied",
@@ -804,8 +800,8 @@
       }
     },
     "native": {
-      "writable_refused_title": "SpecFit cannot run elevated from this folder",
-      "writable_refused_body": "SpecFit was started with administrator rights from a folder that a standard user can change. A program planted in this folder would run with administrator rights too, so the app will not start.\n\nInstall the app in a protected location such as Program Files, or start it without administrator rights. Administrator rights are never needed to start it: the Unlock button asks for them only for the one-shot helper."
+      "elevated_refused_title": "SpecFit does not run with administrator rights",
+      "elevated_refused_body": "SpecFit was started with administrator rights, so it will not open. Its window shows text that other programs on this computer can control, so the window never runs with administrator rights.\n\nClose this message and start SpecFit normally, without “Run as administrator”. Where the Unlock button is available, it asks Windows for administrator rights only for a small separate helper that reads the extra values and then closes.\n\nIf this computer starts every program with administrator rights (User Account Control is turned off), SpecFit cannot run on it."
     }
   }
 }

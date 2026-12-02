@@ -124,8 +124,8 @@ describe('hostile system strings (SPEC-SECURITY §5)', () => {
 describe('app footer line (ADR 0017)', () => {
   const version = (JSON.parse(readFileSync('package.json', 'utf8')) as { version: string }).version;
   const expected: Record<Lang, string> = {
-    en: `SpecFit v${version} · © 2026 Zinad · zinadsec.com · All rights reserved`,
-    ar: `SpecFit الإصدار ${version} · © 2026 زناد · zinadsec.com · جميع الحقوق محفوظة`,
+    en: `SpecFit v${version} · © 2026 Mohamad Samer Albouti · zinadsec.com · All rights reserved`,
+    ar: `SpecFit الإصدار ${version} · © 2026 Mohamad Samer Albouti · zinadsec.com · جميع الحقوق محفوظة`,
   };
 
   for (const lang of ['en', 'ar'] as Lang[]) {
@@ -368,16 +368,15 @@ describe('choices, language, theme, scan again, delete', () => {
   });
 });
 
-describe('started elevated from a protected folder (ADR 0014 §D)', () => {
-  it('shows the banner and never writes prefs, history or deletes', async () => {
+describe('reported elevated (unreachable since ADR 0018; defence in depth)', () => {
+  it('never writes prefs, history or deletes', async () => {
     const bridge = fakeBridge({ fixture: 'synth-i7-1360p', info: { elevated: true } });
     render(<App bridge={bridge} />);
     await ready();
-    expect(screen.getByText(/While elevated, your choices and the scan history are not saved/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Gaming' }));
     fireEvent.click(screen.getByRole('button', { name: 'Delete all data' }));
     fireEvent.click(screen.getByRole('button', { name: 'Delete everything' }));
-    await screen.findByText(/does not touch its data folder/);
+    await screen.findByText(/The data could not be deleted/);
     expect(bridge.written).toEqual([]);
     expect(bridge.history).toEqual([]);
     expect(bridge.deleted).toBe(0);

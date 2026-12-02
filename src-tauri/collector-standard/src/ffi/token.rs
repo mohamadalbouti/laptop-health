@@ -63,9 +63,15 @@ fn info<T: Default>(t: &Token, class: TOKEN_INFORMATION_CLASS) -> Option<T> {
 
 /// True if this process runs elevated (schema `collector.elevated`).
 pub fn is_elevated() -> bool {
+    elevation() == Some(true)
+}
+
+/// Whether this process runs elevated; `None` when the token cannot be
+/// read. The app's start check treats `None` as elevated (ADR 0018 §1).
+pub fn elevation() -> Option<bool> {
     own()
         .and_then(|t| info::<TOKEN_ELEVATION>(&t, TokenElevation))
-        .is_some_and(|e| e.TokenIsElevated != 0)
+        .map(|e| e.TokenIsElevated != 0)
 }
 
 /// The non-elevated half of a split (UAC) token, when this process holds

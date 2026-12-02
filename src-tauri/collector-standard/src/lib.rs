@@ -18,6 +18,11 @@ pub mod parse;
 pub mod stage;
 pub mod targets;
 
+/// The app's folder under `%LOCALAPPDATA%`: prefs, history, and the
+/// collector's short-lived `tmp\` (ADR 0017 §1, ADR 0018 §3). One name for
+/// the app and `lh-collect`.
+pub const DATA_FOLDER: &str = "SpecFit";
+
 #[cfg(test)]
 mod schema_tests;
 

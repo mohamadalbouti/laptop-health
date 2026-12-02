@@ -7,14 +7,14 @@
 | # | القرار | الحالة |
 |---|---|---|
 | [0001](0001-tauri-preact-stack.md) | Tauri 2 + Preact + TypeScript + Vite | مقبول |
-| [0002](0002-one-shot-elevated-helper.md) | رفع الصلاحيات: مساعد لمرة واحدة | مقبول |
+| [0002](0002-one-shot-elevated-helper.md) | رفع الصلاحيات: مساعد لمرة واحدة | مقبول (البند د معدّل بـ 0018) |
 | [0003](0003-native-rust-collector.md) | جامع Rust أصلي بلا مُحرّكات سكربتات | مقبول (بند `wmi` مستبدل بـ 0011) |
 | [0004](0004-contract-typebox-per-field-status.md) | العقد: TypeBox وحالة لكل حقل | مقبول |
 | [0005](0005-cpu-date-convention-and-thresholds.md) | اتفاقية تاريخ المعالج وارتباطها بالعتبات | مقبول |
 | [0006](0006-fixtures-and-privacy.md) | الـ fixtures والخصوصية | مقبول |
 | [0007](0007-history-snapshots-jsonl.md) | لقطات السجل بصيغة JSONL | مقبول |
 | [0008](0008-tauri-hardening-and-supply-chain.md) | تقوية Tauri وسلسلة التوريد وسجل التبعيات | مقبول |
-| [0009](0009-dll-hijacking-and-elevated-launch.md) | حماية DLL ورفض التشغيل المرتفع من مجلد قابل للكتابة | مقبول |
+| [0009](0009-dll-hijacking-and-elevated-launch.md) | حماية DLL ورفض التشغيل المرتفع من مجلد قابل للكتابة | مقبول (البند 5 معدّل بـ 0018) |
 | [0010](0010-engine-results-and-indicators.md) | نتائج المحرك: مفاتيح ترجمة، حالة لكل نتيجة، مؤشرات لكل عملية، تنقية افتراضية | مقبول |
 | [0011](0011-standard-collector.md) | الجامع القياسي لويندوز: البنية والمهل والتبعيات | مقبول |
 | [0012](0012-writability-signature-hidden-chars.md) | مؤشرات المسار والتوقيع والمحارف الخفية: ما يقرّره النظام لا الأسماء | مقبول |
@@ -22,4 +22,6 @@
 | [0014](0014-phase3-ui-decisions.md) | قرارات المرحلة 3: الواجهة وتطبيق Tauri (و"قرارات أمنية": Unlock ومعيار الستين ثانية) | مقبول (أربعة بنود في §ج بانتظار المستخدم) |
 | [0015](0015-progress-event-channel.md) | قناة أحداث التقدّم: اسم المرحلة وحالتها فقط، خارج اللقطة | مقبول |
 | [0016](0016-cargo-audit-tauri-deps.md) | تحذيرات `cargo audit` في تبعيات Tauri: ترقية `quick-xml` و `time`، و `chrono` ظاهر بلا تجاهل | مقبول |
-| [0017](0017-specfit-name-icon-footer.md) | الاسم المعروض SpecFit، والأيقونة، وسطر التذييل (`laptop-health` يبقى داخلياً) | مقبول |
+| [0017](0017-specfit-name-icon-footer.md) | الاسم المعروض SpecFit، والأيقونة، وسطر التذييل (`laptop-health` يبقى داخلياً) | مقبول (التذييل ومجلد البيانات معدّلان بـ 0019) |
+| [0018](0018-ui-never-runs-elevated.md) | التطبيق لا يعمل مرتفعاً أبداً: رفض أي تشغيل مرتفع (يغلق حاجز مجلد WebView2) | مقبول |
+| [0019](0019-phase6-windows-store-first.md) | المرحلة 6 لويندوز أولاً: نسخة متجر بلا Unlock، صفر شبكة بلا محدّث، `runFullTrust`، الناشر، مجلد `SpecFit` | مقبول |
