@@ -39,7 +39,7 @@ function fakeBridge(opts: {
     deleted: 0,
     standardRuns: 0,
     unlockRuns: 0,
-    appInfo: async () => ({ elevated: false, unlockAvailable: true, devUnlock: false, startedMs: 1000, ...opts.info }),
+    appInfo: async () => ({ elevated: false, packaged: false, unlockAvailable: true, devUnlock: false, startedMs: 1000, ...opts.info }),
     collectStandard: async () => {
       b.standardRuns++;
       listener?.({ stage: 'wmi.os', state: 'started' });
@@ -196,6 +196,31 @@ describe('no administrator rights (SPEC-WINDOWS-V1 §7)', () => {
     await ready();
     expect(screen.queryByRole('button', { name: 'Unlock' })).toBeNull();
     expect(screen.getAllByText(/the part that reads them is not installed/).length).toBeGreaterThan(0);
+  });
+
+  it('the Store edition says what it does not read, never Unlock nor "not installed" (ADR 0019 §2)', async () => {
+    render(<App bridge={fakeBridge({ fixture: 'synth-no-admin', info: { packaged: true, unlockAvailable: false } })} />);
+    await ready();
+    expect(screen.queryByRole('button', { name: 'Unlock' })).toBeNull();
+    expect(screen.queryByText(/not installed/)?.textContent ?? null).toBeNull();
+    expect(screen.queryByText(/Press Unlock/)).toBeNull();
+    expect(screen.getAllByText(/This edition from the Microsoft Store runs without administrator rights/).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('tab', { name: 'Mining & stealth check' }));
+    expect(screen.getByText(/does not check programs that run as Windows services/)).toBeTruthy();
+    expect(screen.queryByText(/Unlock adds them/)).toBeNull();
+    // No tab names Unlock or "not installed" in this edition.
+    for (const tab of screen.getAllByRole('tab')) {
+      fireEvent.click(tab);
+      const text = document.querySelector('main')?.textContent ?? document.body.textContent ?? '';
+      expect(text, tab.textContent ?? '').not.toMatch(/Unlock|not installed/);
+    }
+  });
+
+  it('a packaged copy WITH the helper keeps Unlock (the update after approval)', async () => {
+    render(<App bridge={fakeBridge({ fixture: 'synth-no-admin', info: { packaged: true, unlockAvailable: true } })} />);
+    await ready();
+    expect(screen.getAllByRole('button', { name: 'Unlock' }).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/does not check programs that run as Windows services/)).toBeNull();
   });
 
   it('shows why a real Unlock did not add the fields', async () => {

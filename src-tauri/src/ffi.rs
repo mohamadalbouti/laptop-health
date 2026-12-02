@@ -15,7 +15,7 @@
 
 use std::io;
 use std::path::Path;
-use windows::Win32::Foundation::{CloseHandle, HLOCAL, LocalFree};
+use windows::Win32::Foundation::{CloseHandle, ERROR_INSUFFICIENT_BUFFER, HLOCAL, LocalFree};
 use windows::Win32::Security::Authorization::{
     ConvertStringSecurityDescriptorToSecurityDescriptorW, SDDL_REVISION_1,
 };
@@ -23,6 +23,7 @@ use windows::Win32::Security::{PSECURITY_DESCRIPTOR, SECURITY_ATTRIBUTES};
 use windows::Win32::Storage::FileSystem::{
     CREATE_NEW, CreateFileW, FILE_ATTRIBUTE_NORMAL, FILE_SHARE_NONE,
 };
+use windows::Win32::Storage::Packaging::Appx::GetCurrentPackageFullName;
 use windows::Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MB_OK, MB_SETFOREGROUND, MessageBoxW};
 use windows::core::HSTRING;
 
@@ -83,6 +84,16 @@ impl crate::data::CreatePrivate for Private {
 }
 
 /// A modal error box with an OK button, no owner window.
+/// True when the process runs with package identity (the MSIX from the
+/// Store, ADR 0020). A size query only: no name is read or kept.
+pub fn is_packaged() -> bool {
+    let mut len = 0u32;
+    // SAFETY: size query with no buffer; `len` is a valid out pointer. A
+    // packaged process answers ERROR_INSUFFICIENT_BUFFER, an unpackaged one
+    // APPMODEL_ERROR_NO_PACKAGE.
+    unsafe { GetCurrentPackageFullName(&mut len, None) == ERROR_INSUFFICIENT_BUFFER }
+}
+
 pub fn error_box(title: &str, body: &str) {
     // SAFETY: two NUL-terminated wide strings alive for the call; no owner.
     unsafe {

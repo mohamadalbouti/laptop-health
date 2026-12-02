@@ -117,7 +117,7 @@ export function Background({ t, p }: TabProps) {
   );
 }
 
-export function Hardware({ t, p, onUnlock, round }: TabProps) {
+export function Hardware({ t, p, onUnlock, storeEdition, round }: TabProps) {
   const s = p.normalized.snapshot;
   const f = (...path: string[]) => field(s, ...path);
   const facts = isErr(p.facts) ? null : p.facts;
@@ -189,7 +189,7 @@ export function Hardware({ t, p, onUnlock, round }: TabProps) {
         ]} />
       </Section>
       <Section title={t('ui.hw.tpm')}>
-        {tpmMissing && round.kind === 'standard' ? <UnlockHint t={t} onUnlock={onUnlock} text={t('ui.hw.tpm_needs_admin')} /> : null}
+        {tpmMissing && round.kind === 'standard' ? <UnlockHint t={t} onUnlock={onUnlock} storeEdition={storeEdition} text={t('ui.hw.tpm_needs_admin')} /> : null}
         <KV rows={[
           [t('ui.hw.tpm_present'), val(t, f('tpm', 'present'), yesNo(t))],
           [t('ui.hw.tpm_enabled'), val(t, f('tpm', 'enabled'), yesNo(t))],
@@ -203,14 +203,14 @@ export function Hardware({ t, p, onUnlock, round }: TabProps) {
 const MEDIA = new Set([0, 3, 4, 5]);
 const BUS = new Set([1, 2, 3, 6, 7, 8, 9, 10, 11, 12, 13, 15, 16, 17, 18]);
 
-export function Storage({ t, p, onUnlock, round }: TabProps) {
+export function Storage({ t, p, onUnlock, storeEdition, round }: TabProps) {
   const s = p.normalized.snapshot;
   const disks = list(s, 'disks');
   const volumes = list(s, 'volumes');
   const anyAdmin = disks.items.some((d) => field(d, 'wearPct').status === 'needs_admin');
   return (
     <>
-      {anyAdmin && round.kind === 'standard' ? <UnlockHint t={t} onUnlock={onUnlock} text={t('ui.storage.needs_admin')} /> : null}
+      {anyAdmin && round.kind === 'standard' ? <UnlockHint t={t} onUnlock={onUnlock} storeEdition={storeEdition} text={t('ui.storage.needs_admin')} /> : null}
       <Section title={t('ui.storage.disks')}>
         {disks.status !== 'ok' ? <Missing t={t} status={disks.status} /> : disks.items.length === 0 ? <p>{t('ui.status.unavailable')}</p> : (
           <div class="scroll">

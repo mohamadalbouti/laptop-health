@@ -91,7 +91,7 @@
 | `tauri` (`default-features = false`؛ `wry` و`compression` و`common-controls-v6`، و`custom-protocol` للإصدار) | الإطار نفسه (ADR 0001). يستخدم FFI و`unsafe` كثيراً (WebView2 عبر `webview2-com`، Win32 عبر `windows`)؛ هذا سطح لا نملكه ونقبله لأجل الإطار. بلا أي plugin، وبلا `dynamic-acl`. يعلن `reqwest` لأندرويد وiOS وحدهما؛ لا يُبنى لويندوز (ADR 0014 §هـ) |
 | `tauri-build` (بناء فقط) | يولّد السياق وصلاحيات الأوامر من `build.rs` |
 | `serde`، `serde_json` | الأوامر وملفات البيانات |
-| `windows` (ميزات `Win32_Foundation` و`Win32_Security` و`Win32_Security_Authorization` و`Win32_Storage_FileSystem` و`Win32_UI_WindowsAndMessaging`) | `src-tauri/src/ffi.rs` وحده: صندوق رسالة الرفض (ADR 0009) وإنشاء ملف بـ ACL المستخدم وحده (ADR 0007) |
+| `windows` (ميزات `Win32_Foundation` و`Win32_Security` و`Win32_Security_Authorization` و`Win32_Storage_FileSystem` و`Win32_Storage_Packaging_Appx` و`Win32_UI_WindowsAndMessaging`) | `src-tauri/src/ffi.rs` وحده: صندوق رسالة الرفض (ADR 0009) وإنشاء ملف بـ ACL المستخدم وحده (ADR 0007)، و`GetCurrentPackageFullName` بسؤال الحجم فقط لمعرفة هل يعمل من حزمة المتجر (ADR 0020 §4) |
 
 #### ميزات `windows` أُضيفت بعد ADR 0011
 
@@ -101,3 +101,10 @@
 | الميزة | ما تستدعيه | السبب |
 |---|---|---|
 | `Win32_System_RemoteDesktop` | `ProcessIdToSessionId` فقط | `process.sessionId` و `collector.sessionId` في المخطط v3 (ADR 0012 §5) |
+| `Win32_Storage_Packaging_Appx` (التطبيق وحده) | `GetCurrentPackageFullName` بسؤال الحجم فقط | هل يعمل التطبيق من حزمة المتجر، لنص نسخة المتجر (ADR 0020 §4) |
+
+#### أدوات البناء (لا تُشحن)
+
+| الأداة | السبب |
+|---|---|
+| `makeappx.exe` من Windows SDK (مايكروسوفت، مجاني) | تغليف MSIX وفك الحزمة للتحقق من محتواها (ADR 0020). ليست تبعية npm ولا cargo؛ يُستدعى من `tools/build-msix.ts` بمسار مطلق |
