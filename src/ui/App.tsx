@@ -9,7 +9,7 @@ import { evaluate, prepare, type Prepared } from '../engine/analyze.ts';
 import { historyRecord } from '../engine/history.ts';
 import { Boundary } from './components.tsx';
 import { cmdError, DEFAULT_PREFS, type AppInfo, type Bridge, type Prefs, type UnlockOutcome } from './bridge.ts';
-import { applyLang, LANGS, translator, type Lang, type T } from './i18n.ts';
+import { applyLang, LANGS, storeTranslator, translator, type Lang, type T } from './i18n.ts';
 import { applyProgress, finishedCount, STAGES, type ProgressMap } from './progress.ts';
 import { applyTheme, THEMES, type Theme } from './theme.ts';
 import { VerdictBox } from './Verdict.tsx';
@@ -218,6 +218,7 @@ export function App({ bridge, now = Date.now }: AppProps) {
 
   const scanning = phase.kind === 'scanning';
   const Pane = TABS[tab];
+  const storeEdition = info?.packaged === true && !info.unlockAvailable;
   const canUnlock = !scanning && result !== null && result.round.kind === 'standard' && info?.unlockAvailable === true;
 
   return (
@@ -281,7 +282,7 @@ export function App({ bridge, now = Date.now }: AppProps) {
           </nav>
           <div id="pane" role="tabpanel" aria-labelledby={`tab-${tab}`} class="pane">
             <Boundary t={t} key={`${tab}-${prefs.lang}`}>
-              <Pane t={t} p={result.prepared} e={evaluated} round={result.round} onUnlock={canUnlock ? () => void unlock() : null} goTo={setTab} />
+              <Pane t={storeEdition ? storeTranslator(t) : t} p={result.prepared} e={evaluated} round={result.round} onUnlock={canUnlock ? () => void unlock() : null} storeEdition={storeEdition} goTo={setTab} />
             </Boundary>
           </div>
         </>

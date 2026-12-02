@@ -54,12 +54,15 @@ pub struct AppState {
     /// result in under 60 s" (ADR 0014 §B).
     pub started_ms: i64,
     pub elevated: bool,
+    /// Runs from the Store package (ADR 0020): the UI says what this
+    /// edition does not read, instead of "not installed".
+    pub packaged: bool,
     pub unlock_available: bool,
 }
 
 impl AppState {
     pub fn new(started_ms: i64, elevated: bool, unlock_available: bool) -> Self {
-        Self { busy: AtomicBool::new(false), helper_live: Arc::new(AtomicBool::new(false)), started_ms, elevated, unlock_available }
+        Self { busy: AtomicBool::new(false), helper_live: Arc::new(AtomicBool::new(false)), started_ms, elevated, packaged: false, unlock_available }
     }
 }
 
@@ -126,6 +129,7 @@ impl Progress for Emit {
 #[serde(rename_all = "camelCase")]
 pub struct AppInfo {
     elevated: bool,
+    packaged: bool,
     unlock_available: bool,
     /// A debug build: Unlock returns a synthetic snapshot (`dev_unlock`).
     dev_unlock: bool,
@@ -136,6 +140,7 @@ pub struct AppInfo {
 pub fn app_info(state: State<'_, AppState>) -> AppInfo {
     AppInfo {
         elevated: state.elevated,
+        packaged: state.packaged,
         unlock_available: state.unlock_available || cfg!(debug_assertions),
         dev_unlock: cfg!(debug_assertions),
         started_ms: state.started_ms,

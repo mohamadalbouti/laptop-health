@@ -11,6 +11,8 @@ import { THEMES, type Theme } from './theme.ts';
 
 export interface AppInfo {
   elevated: boolean;
+  /** Runs from the Store package (ADR 0020). */
+  packaged: boolean;
   unlockAvailable: boolean;
   /** A debug build: Unlock returns a synthetic snapshot. */
   devUnlock: boolean;
@@ -59,6 +61,7 @@ export function parseAppInfo(v: unknown): AppInfo {
   const o = isObj(v) ? v : {};
   return {
     elevated: o.elevated === true,
+    packaged: o.packaged === true,
     unlockAvailable: o.unlockAvailable === true,
     devUnlock: o.devUnlock === true,
     startedMs: typeof o.startedMs === 'number' && Number.isFinite(o.startedMs) ? o.startedMs : 0,

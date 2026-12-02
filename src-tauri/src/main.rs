@@ -58,7 +58,8 @@ fn main() -> std::process::ExitCode {
     // Always false here. Still passed: the data-folder guard in commands.rs
     // stays as defence in depth should a later change let an elevated
     // process past the check above (ADR 0018 §1).
-    let state = commands::AppState::new(started_ms, elevated, unlock_available);
+    let mut state = commands::AppState::new(started_ms, elevated, unlock_available);
+    state.packaged = ffi::is_packaged();
     let result = tauri::Builder::default()
         .manage(state)
         .invoke_handler(tauri::generate_handler![

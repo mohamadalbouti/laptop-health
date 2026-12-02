@@ -76,6 +76,19 @@ export function translator(lang: Lang): T {
 /** An engine message in the current language. */
 export const msgText = (t: T, m: Msg): string => t(m.key, m.params);
 
+/** Engine notes that name Unlock, and what the Store edition says instead
+ *  (ADR 0019 §2): it has no Unlock, and must not promise one. */
+export const STORE_SWAPS: Readonly<Record<string, string>> = {
+  'risk.note.unlock_adds_paths': 'ui.store.sec_paths',
+  'diag.note.needs_admin': 'ui.store.overview_needs_admin',
+};
+
+/** `t` for the Store edition: the same, with STORE_SWAPS applied. */
+export function storeTranslator(t: T): T {
+  const swapped = (key: string, params?: Params): string => t(Object.hasOwn(STORE_SWAPS, key) ? STORE_SWAPS[key]! : key, params);
+  return Object.assign(swapped, { lang: t.lang, num: t.num, has: t.has });
+}
+
 /** Every key of a language, for tests. */
 export const keysOf = (lang: Lang): string[] => [...TABLES[lang].keys()];
 

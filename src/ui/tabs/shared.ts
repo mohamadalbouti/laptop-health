@@ -17,6 +17,9 @@ export interface TabProps {
   round: RoundInfo;
   /** Present when Unlock can run now. */
   onUnlock: (() => void) | null;
+  /** The Store edition without the helper (ADR 0019 §2): say what it does
+   *  not read, never "press Unlock" nor "not installed". */
+  storeEdition: boolean;
   goTo: (tab: TabKey) => void;
 }
 

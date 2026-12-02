@@ -18,8 +18,18 @@ function SectionFailed({ t }: Pick<TabProps, 't'>) {
   return <Alert tone="warn" title={t('ui.tab.failed_title')}>{t('ui.tab.section_error')}</Alert>;
 }
 
-/** The Unlock invitation, wherever a tab lacks elevated fields. */
-export function UnlockHint({ t, onUnlock, text }: Pick<TabProps, 't' | 'onUnlock'> & { text: string }) {
+/** The Unlock invitation, wherever a tab lacks elevated fields. The Store
+ *  edition says what it does not read instead (ADR 0019 §2); its `t`
+ *  already swaps texts that name Unlock (`storeTranslator`). */
+export function UnlockHint({ t, onUnlock, text, storeEdition }: Pick<TabProps, 't' | 'onUnlock' | 'storeEdition'> & { text: string }) {
+  if (storeEdition) {
+    return (
+      <Alert tone="acc" title={t('ui.store.needs_title')}>
+        <p>{text}</p>
+        <p class="hint">{t('ui.store.not_available')}</p>
+      </Alert>
+    );
+  }
   return (
     <Alert tone="acc" title={t('ui.unlock.needs_title')}>
       <p>{text}</p>
@@ -36,7 +46,7 @@ export function UnlockHint({ t, onUnlock, text }: Pick<TabProps, 't' | 'onUnlock
 
 // ---------------------------------------------------------------- overview
 
-export function Overview({ t, p, round, onUnlock, goTo }: TabProps) {
+export function Overview({ t, p, round, onUnlock, storeEdition, goTo }: TabProps) {
   const s = p.normalized.snapshot;
   const facts = isErr(p.facts) ? null : p.facts;
   const risk = isErr(p.risk) || p.risk.status !== 'ok' ? null : p.risk;
@@ -63,7 +73,7 @@ export function Overview({ t, p, round, onUnlock, goTo }: TabProps) {
         </Alert>
       ) : null}
       {needsAdmin > 0 && round.kind === 'standard' ? (
-        <UnlockHint t={t} onUnlock={onUnlock} text={t('diag.note.needs_admin', { count: needsAdmin })} />
+        <UnlockHint t={t} onUnlock={onUnlock} storeEdition={storeEdition} text={t('diag.note.needs_admin', { count: needsAdmin })} />
       ) : null}
       {facts?.lowSpaceVolumes.status === 'ok' && facts.lowSpaceVolumes.value.length ? (
         // The engine sets each volume's level (hardware-facts.ts); the alert
@@ -147,7 +157,7 @@ export function Overview({ t, p, round, onUnlock, goTo }: TabProps) {
 
 // ---------------------------------------------------------------- mining & stealth
 
-export function Security({ t, p, onUnlock, round }: TabProps) {
+export function Security({ t, p, onUnlock, storeEdition, round }: TabProps) {
   const r = isErr(p.risk) || p.risk.status !== 'ok' ? null : p.risk;
   // The level is the engine's: the banner it chose names it.
   const banner = r?.banner.key ?? '';
@@ -161,8 +171,9 @@ export function Security({ t, p, onUnlock, round }: TabProps) {
             <p>{msgText(t, r.banner)}</p>
           </Alert>
           {r.limitedWithoutAdmin && round.kind === 'standard' ? (
-            <UnlockHint t={t} onUnlock={onUnlock} text={t('risk.note.unlock_adds_paths')} />
+            <UnlockHint t={t} onUnlock={onUnlock} storeEdition={storeEdition} text={t('risk.note.unlock_adds_paths')} />
           ) : null}
+          {storeEdition ? <p class="hint">{t('ui.store.sec_services')}</p> : null}
           {r.notes.map((m, i) => (
             <p class="hint" key={i}>{msgText(t, m)}</p>
           ))}

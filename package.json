@@ -31,7 +31,8 @@
     "build:ui": "vite build",
     "tauri": "tauri",
     "check:no-network-tree": "tsx tools/check-no-network-tree.ts",
-    "check:words": "tsx tools/check-words.ts"
+    "check:words": "tsx tools/check-words.ts",
+    "build:msix": "tsx tools/build-msix.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

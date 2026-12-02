@@ -339,6 +339,13 @@
         "unavailable": "The part that reads these is not installed with this copy of the app."
       }
     },
+    "store": {
+      "needs_title": "Some readings need administrator rights",
+      "not_available": "This edition from the Microsoft Store runs without administrator rights, so it does not read these values.",
+      "overview_needs_admin": "{count} fields need administrator rights.",
+      "sec_paths": "Some program paths and signatures need administrator rights. The other indicators are already computed.",
+      "sec_services": "This edition from the Microsoft Store runs without administrator rights, so this tab does not check programs that run as Windows services or with administrator rights. The checks here cover only the programs it can read."
+    },
     "verdict": {
       "title": "Does your hardware fit your work?",
       "profile_label": "Main kind of work",
