@@ -1,16 +1,17 @@
 //! APIs: GetCurrentProcess, OpenProcessToken(TOKEN_QUERY),
 //! GetTokenInformation(TokenElevation, TokenElevationType,
-//! TokenLinkedToken, TokenUser), ConvertSidToStringSidW, LocalFree,
-//! CloseHandle.
+//! TokenLinkedToken, TokenUser, TokenIntegrityLevel), GetSidSubAuthority,
+//! GetSidSubAuthorityCount, ConvertSidToStringSidW, LocalFree, CloseHandle.
 //!
 //! Read-only: tokens are opened with TOKEN_QUERY and never adjusted.
 
 use windows::Win32::Foundation::{CloseHandle, HANDLE, HLOCAL, LocalFree};
 use windows::Win32::Security::Authorization::ConvertSidToStringSidW;
 use windows::Win32::Security::{
-    GetTokenInformation, TOKEN_ELEVATION, TOKEN_ELEVATION_TYPE, TOKEN_INFORMATION_CLASS,
-    TOKEN_LINKED_TOKEN, TOKEN_QUERY, TOKEN_USER, TokenElevation, TokenElevationType,
-    TokenElevationTypeFull, TokenLinkedToken, TokenUser,
+    GetSidSubAuthority, GetSidSubAuthorityCount, GetTokenInformation, TOKEN_ELEVATION,
+    TOKEN_ELEVATION_TYPE, TOKEN_INFORMATION_CLASS, TOKEN_LINKED_TOKEN, TOKEN_MANDATORY_LABEL,
+    TOKEN_QUERY, TOKEN_USER, TokenElevation, TokenElevationType, TokenElevationTypeFull,
+    TokenIntegrityLevel, TokenLinkedToken, TokenUser,
 };
 use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
 use windows::core::PWSTR;
@@ -63,15 +64,51 @@ fn info<T: Default>(t: &Token, class: TOKEN_INFORMATION_CLASS) -> Option<T> {
 
 /// True if this process runs elevated (schema `collector.elevated`).
 pub fn is_elevated() -> bool {
-    elevation() == Some(true)
-}
-
-/// Whether this process runs elevated; `None` when the token cannot be
-/// read. The app's start check treats `None` as elevated (ADR 0018 §1).
-pub fn elevation() -> Option<bool> {
     own()
         .and_then(|t| info::<TOKEN_ELEVATION>(&t, TokenElevation))
-        .map(|e| e.TokenIsElevated != 0)
+        .is_some_and(|e| e.TokenIsElevated != 0)
+}
+
+/// SECURITY_MANDATORY_HIGH_RID: administrators, elevated or with UAC off.
+const HIGH_INTEGRITY_RID: u32 = 0x3000;
+
+/// For the app's start check (ADR 0018 §1): elevated, OR at high integrity
+/// or above (so it does not rest on TokenIsElevated alone when UAC is off,
+/// or for SYSTEM). `None` when either cannot be read; the caller then
+/// refuses.
+pub fn elevation() -> Option<bool> {
+    let t = own()?;
+    let elevated = info::<TOKEN_ELEVATION>(&t, TokenElevation)?.TokenIsElevated != 0;
+    Some(elevated || integrity_rid(&t)? >= HIGH_INTEGRITY_RID)
+}
+
+/// The token's integrity level RID (0x2000 medium, 0x3000 high, ...).
+fn integrity_rid(t: &Token) -> Option<u32> {
+    let mut len = 0u32;
+    // SAFETY: size query with no buffer; fails with the needed size.
+    let _ = unsafe { GetTokenInformation(t.0, TokenIntegrityLevel, None, 0, &mut len) };
+    if len == 0 || len > 4096 {
+        return None;
+    }
+    // u64 storage keeps TOKEN_MANDATORY_LABEL (pointer-aligned) aligned.
+    let mut buf = vec![0u64; (len as usize).div_ceil(8)];
+    // SAFETY: `buf` holds at least `len` bytes.
+    unsafe { GetTokenInformation(t.0, TokenIntegrityLevel, Some(buf.as_mut_ptr().cast()), len, &mut len) }
+        .ok()?;
+    // SAFETY: on success the buffer starts with a TOKEN_MANDATORY_LABEL
+    // whose SID points inside the same buffer, alive for this scope. The
+    // count is read first and the last sub-authority index is in range.
+    unsafe {
+        let sid = (*buf.as_ptr().cast::<TOKEN_MANDATORY_LABEL>()).Label.Sid;
+        if sid.is_invalid() {
+            return None;
+        }
+        let count = *GetSidSubAuthorityCount(sid);
+        if count == 0 {
+            return None;
+        }
+        Some(*GetSidSubAuthority(sid, u32::from(count) - 1))
+    }
 }
 
 /// The non-elevated half of a split (UAC) token, when this process holds
@@ -129,6 +166,16 @@ mod tests {
             sid.bytes()
                 .all(|b| b.is_ascii_digit() || b == b'-' || b == b'S')
         );
+    }
+
+    #[test]
+    fn the_start_check_agrees_with_this_process() {
+        let t = own().expect("token");
+        let rid = integrity_rid(&t).expect("integrity level");
+        assert!((0x1000..=0x4000).contains(&rid), "{rid:#x}");
+        // Medium (a standard test run) is not elevated; high or an
+        // elevated token is.
+        assert_eq!(elevation(), Some(is_elevated() || rid >= HIGH_INTEGRITY_RID));
     }
 
     #[test]
