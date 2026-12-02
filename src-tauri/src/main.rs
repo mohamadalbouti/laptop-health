@@ -11,6 +11,10 @@
 //!    WebView2 keeps its data in a folder a standard user can write, so an
 //!    elevated WebView would read attacker-writable state (ADR 0018 §1).
 //!
+//! If Tauri cannot start (an error or a panic), a native box says why
+//! instead of the process vanishing: the WebView2 Runtime is missing, or a
+//! general failure (ADR 0022, Store policy 10.4.1).
+//!
 //! `unsafe` lives in `ffi.rs` only; every other module forbids it.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
@@ -25,6 +29,8 @@ mod ffi;
 mod native_text;
 #[cfg(windows)]
 mod nav_guard;
+#[cfg(windows)]
+mod webview2;
 
 #[cfg(windows)]
 #[forbid(unsafe_code)]
@@ -62,22 +68,30 @@ fn main() -> std::process::ExitCode {
     // process past the check above (ADR 0018 §1).
     let mut state = commands::AppState::new(started_ms, elevated, unlock_available);
     state.packaged = ffi::is_packaged();
-    let result = tauri::Builder::default()
-        .plugin(nav_guard::plugin())
-        .manage(state)
-        .invoke_handler(tauri::generate_handler![
-            commands::app_info,
-            commands::collect_standard,
-            commands::unlock_elevated_fields,
-            commands::read_prefs,
-            commands::write_prefs,
-            commands::append_history,
-            commands::delete_all_data,
-        ])
-        .run(tauri::generate_context!());
+    // A panic unwinds (no panic = "abort", Cargo.toml) and is caught here,
+    // so a failed start always ends in the box below.
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        tauri::Builder::default()
+            .plugin(nav_guard::plugin())
+            .manage(state)
+            .invoke_handler(tauri::generate_handler![
+                commands::app_info,
+                commands::collect_standard,
+                commands::unlock_elevated_fields,
+                commands::read_prefs,
+                commands::write_prefs,
+                commands::append_history,
+                commands::delete_all_data,
+            ])
+            .run(tauri::generate_context!())
+    }));
     match result {
-        Ok(()) => std::process::ExitCode::SUCCESS,
-        Err(_) => std::process::ExitCode::from(1),
+        Ok(Ok(())) => std::process::ExitCode::SUCCESS,
+        _ => {
+            let t = native_text::start_failure(webview2::installed());
+            ffi::error_box(&t.title, &t.body);
+            std::process::ExitCode::from(1)
+        }
     }
 }
 
