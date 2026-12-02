@@ -1698,7 +1698,7 @@ dependencies = [
 
 [[package]]
 name = "laptop-health"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "lh-collector-standard",
  "serde",
@@ -1710,7 +1710,7 @@ dependencies = [
 
 [[package]]
 name = "lh-collector-elevated"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "lh-collector-standard",
  "serde_json",
@@ -1718,7 +1718,7 @@ dependencies = [
 
 [[package]]
 name = "lh-collector-standard"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "jsonschema",
  "serde",

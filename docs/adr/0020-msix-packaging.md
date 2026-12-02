@@ -30,6 +30,8 @@ Tauri 2 يُخرج MSI وNSIS، لا MSIX. والمتجر يقبل MSI/EXE أي�
 `packaging/msix/identity.json`: `name` و`publisher` قيم اختبار محلية
 (`SpecFit.LocalTest`، `CN=SpecFit Local Test`) **حتى يحجز المستخدم الاسم في
 Partner Center**، ثم تُنسخ من صفحة Product identity كما هي (علنية لا أسرار).
+**حُجز الاسم (2026-12-02):** `MohamadSamerAlbouti.SpecFit` و
+`CN=2795EF76-FDD0-436E-BB9D-E8509CA0F55C`، في PR الإصدار 1.0.0.
 `publisherDisplayName` = Mohamad Samer Albouti (ADR 0019 §5). الإصدار من
 `package.json` (`1.0.0` ← `1.0.0.0`؛ الجزء الرابع صفر لأن المتجر يحجزه).
 
@@ -83,7 +85,7 @@ Mode في إعدادات ويندوز):
 
     Add-AppxPackage -Register src-tauri\target\msix\unpacked\AppxManifest.xml
 
-ثم يظهر SpecFit في قائمة ابدأ. إزالته: `Get-AppxPackage SpecFit.LocalTest | Remove-AppxPackage`.
+ثم يظهر SpecFit في قائمة ابدأ. إزالته: `Get-AppxPackage MohamadSamerAlbouti.SpecFit | Remove-AppxPackage` (وقبل 1.0.0: `SpecFit.LocalTest`).
 توقيع ذاتي بشهادة اختبار ممكن لكنه يضيف شهادة إلى مخزن الجهاز الموثوق؛ لا
 نفعله ولا نوصي به.
 

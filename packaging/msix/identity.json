@@ -1,6 +1,6 @@
 {
-  "_comment": "Package identity (ADR 0020 §2). name and publisher are local test values until Partner Center reserves the name; then copy them from Partner Center > Product identity. They are public, not secrets.",
-  "name": "SpecFit.LocalTest",
-  "publisher": "CN=SpecFit Local Test",
+  "_comment": "Package identity (ADR 0020 §2), from Partner Center > Product identity for the reserved name SpecFit. Public values, not secrets.",
+  "name": "MohamadSamerAlbouti.SpecFit",
+  "publisher": "CN=2795EF76-FDD0-436E-BB9D-E8509CA0F55C",
   "publisherDisplayName": "Mohamad Samer Albouti"
 }

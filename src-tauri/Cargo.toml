@@ -31,7 +31,7 @@ print_stdout = "warn"
 
 [package]
 name = "laptop-health"
-version = "0.1.0"
+version = "1.0.0"
 description = "laptop-health desktop app: the UI host around the standard collector (ADR 0014)."
 edition.workspace = true
 # tauri 2.13 needs 1.92; the collector crates keep the workspace's 1.85.

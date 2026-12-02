@@ -1,6 +1,6 @@
 [package]
 name = "lh-collector-standard"
-version = "0.1.0"
+version = "1.0.0"
 description = "laptop-health standard Windows collector: raw facts at user privilege (ADR 0011)."
 edition.workspace = true
 rust-version.workspace = true
