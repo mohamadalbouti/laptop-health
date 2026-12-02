@@ -16,6 +16,9 @@
    أي تحميل مكتبات:
    `SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32)`.
 2. **ممنوع تحميل أي DLL بمسار نسبي.**
+   **إضافة (ADR 0021 §1):** `/DEPENDENTLOADFLAG` لا يغطي واردات DLL النظام
+   نفسها؛ ما يستورد تبعية خارج KnownDLLs يُحمَّل متأخراً (`DELAY_LOAD` في
+   `build.rs`)، و`tools/dll-plant-test.ps1` يثبت ذلك.
 3. **رفض التشغيل المرتفع من مجلد قابل للكتابة:** إن كانت العملية
    مرتفعة ومجلد ملفها التنفيذي قابلاً للكتابة بمستخدم عادي (فحص ACL
    المجلد لمجموعات Users و Authenticated Users و Everyone وللمستخدم غير

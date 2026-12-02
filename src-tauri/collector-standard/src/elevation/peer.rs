@@ -65,6 +65,9 @@ pub enum Reject {
     NoThumbprint,
     /// Both signed, by different certificates. Never reconsidered.
     SignerMismatch,
+    /// Helper side: the client's image is not one of the known clients in
+    /// the helper's own folder. Checked before the client's file is opened.
+    NotBeside,
     /// Refused by the development fallback (debug builds only).
     Dev(&'static str),
 }
@@ -90,6 +93,10 @@ impl std::fmt::Display for Reject {
             ),
             Reject::NoThumbprint => write!(f, "the signer certificate could not be read"),
             Reject::SignerMismatch => write!(f, "the peer is signed by another certificate"),
+            Reject::NotBeside => write!(
+                f,
+                "the client is not a known program in the helper's folder"
+            ),
             Reject::Dev(why) => write!(f, "{why}"),
         }
     }
@@ -133,6 +140,32 @@ pub fn same_path(a: &str, b: &str) -> bool {
     ok(a) && ok(b) && a.to_uppercase() == b.to_uppercase()
 }
 
+/// File names the helper accepts as its client, in every build: the app
+/// and the two command-line clients. They are installed beside the helper.
+pub const CLIENT_NAMES: [&str; 3] = ["laptop-health.exe", "lh-collect.exe", "lh-unlock.exe"];
+
+/// Helper side, BEFORE the client's file is opened (ADR 0002: the client's
+/// executable path is checked; ADR 0013 §1: the helper parses no file an
+/// attacker chose). The client must run an image in the helper's own
+/// folder, which `check_location` proved only an administrator can
+/// change, under one of `names`. So the elevated helper only ever runs
+/// WinVerifyTrust on files an administrator put there.
+pub fn check_beside(own_image: &str, peer_image: &str, names: &[&str]) -> Result<(), Reject> {
+    let split = |p: &str| {
+        p.rfind('\\')
+            .map(|i| (p[..i].to_owned(), p[i + 1..].to_owned()))
+    };
+    let (Some((own_dir, _)), Some((peer_dir, peer_name))) = (split(own_image), split(peer_image))
+    else {
+        return Err(Reject::NotBeside);
+    };
+    if !same_path(&own_dir, &peer_dir) || !names.iter().any(|n| n.eq_ignore_ascii_case(&peer_name))
+    {
+        return Err(Reject::NotBeside);
+    }
+    Ok(())
+}
+
 /// Client side, before the signature judgment: the pipe server is the
 /// process the client launched (its handle is still in the client's hand,
 /// so the pid is not reused), and that process runs the image launched.
@@ -156,6 +189,28 @@ pub fn check_launched(
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn the_helper_only_judges_known_clients_in_its_own_folder() {
+        let own = r"C:\Program Files\SpecFit\lh-elevated.exe";
+        let ok = |p: &str| super::check_beside(own, p, &super::CLIENT_NAMES);
+        assert_eq!(ok(r"C:\Program Files\SpecFit\laptop-health.exe"), Ok(()));
+        assert_eq!(ok(r"c:\program files\specfit\LH-COLLECT.EXE"), Ok(()));
+        assert_eq!(ok(r"C:\Program Files\SpecFit\lh-unlock.exe"), Ok(()));
+        for bad in [
+            r"C:\Users\x\Downloads\laptop-health.exe",
+            r"C:\Program Files\SpecFit\sub\laptop-health.exe",
+            r"C:\Program Files\SpecFit\cmd.exe",
+            r"C:\Program Files\SpecFit\laptop-health.exe.evil",
+            r"C:\Program Files\SpecFit\..\SpecFit\laptop-health.exe",
+            r"\server\share\SpecFit\laptop-health.exe",
+            r"laptop-health.exe",
+            "",
+        ] {
+            assert_eq!(ok(bad), Err(super::Reject::NotBeside), "{bad}");
+        }
+    }
+
     use super::*;
 
     const NOSIG: i32 = 0x800B_0100_u32 as i32; // TRUST_E_NOSIGNATURE

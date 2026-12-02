@@ -24,6 +24,28 @@ describe('scanSource: sockets and clients are rejected by name', () => {
   });
 });
 
+describe('scanSource: URLs (ADR 0021 §4)', () => {
+  it.each([
+    'let u = "https://zinadsec.com/";',
+    'fetch("http://example.com/x")',
+    '"http://tauri.localhost.evil.example/"',
+    '"http://user@tauri.localhost/"',
+    '"http://localhost:8080/"',
+    'ws://127.0.0.1:9000',
+  ])('flags %s', (line) => {
+    expect(scanSource('x.rs', line)).not.toEqual([]);
+  });
+
+  it.each([
+    "connect-src 'self' ipc: http://ipc.localhost;",
+    'assert!(ok("http://tauri.localhost/"));',
+    '"https://tauri.localhost/index.html#sec"',
+    '"http://tauri.localhost:8080/"',
+  ])('allows a <name>.localhost host, which never leaves the machine: %s', (line) => {
+    expect(scanSource('x.rs', line)).toEqual([]);
+  });
+});
+
 describe('scanSource: pipes and COM only on this machine (ADR 0013)', () => {
   it.each([
     String.raw`pub const NS: &str = r"\\server\pipe\";`,

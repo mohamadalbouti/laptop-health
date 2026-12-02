@@ -48,7 +48,9 @@ fn run() -> u8 {
     let Some(own) = verify::own_image() else {
         return exit::INTERNAL;
     };
-    let elevated = ffi::token::is_elevated();
+    // Elevated, or at high integrity (ADR 0018 §1): the location guard
+    // applies. An unreadable token counts as elevated.
+    let elevated = ffi::token::elevation() != Some(false);
     if elevated {
         if let Err(why) = ffi::authz::check_location(&own) {
             eprintln!(
@@ -77,7 +79,10 @@ fn run() -> u8 {
     let Some(pid) = pipe.client_pid() else {
         return exit::CLIENT_REJECTED;
     };
-    let (_handle, facts) = match verify::open_peer(pid) {
+    let (_handle, facts) = match verify::open_peer(
+        pid,
+        Some((&own, &lh_collector::elevation::peer::CLIENT_NAMES)),
+    ) {
         Ok(v) => v,
         Err(why) => {
             eprintln!("lh-elevated: client rejected: {why}");
