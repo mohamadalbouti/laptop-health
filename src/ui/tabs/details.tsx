@@ -2,7 +2,7 @@
 
 import { useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
-import { Bar, KV, Missing, Section, Sys } from '../components.tsx';
+import { Bar, KV, Missing, MsgText, Section, Sys } from '../components.tsx';
 import { safeText } from '../../engine/safe-text.ts';
 import type { T } from '../i18n.ts';
 import { field, GB, list, num, processes, round1, str, type ProcRow, type Shown } from '../view.ts';
@@ -263,7 +263,7 @@ export function Storage({ t, p, onUnlock, storeEdition, round }: TabProps) {
             return (
               <div class="vol" key={i}>
                 <div class="row">
-                  <b><Sys text={`${str(v.deviceId) ?? ''} ${str(v.label) ?? ''}`} /></b>
+                  <b><MsgText t={t} m={{ key: 'ui.storage.drive', params: { drive: str(v.deviceId) ?? '' } }} /> <Sys text={v.label} /></b>
                   <span>{size !== null && free !== null ? t('ui.storage.free_of', { free: round1(free / GB), size: round1(size / GB) }) : '-'}</span>
                 </div>
                 <Bar value={used} />

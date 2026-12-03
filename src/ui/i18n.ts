@@ -8,7 +8,6 @@
 import ar from '../locales/ar.json';
 import en from '../locales/en.json';
 import { safeText } from '../engine/safe-text.ts';
-import type { Msg } from '../engine/fields.ts';
 
 export type Lang = 'en' | 'ar';
 export const LANGS: readonly Lang[] = ['en', 'ar'];
@@ -77,9 +76,6 @@ export function translator(lang: Lang): T {
   t.has = (key) => table.has(key);
   return t;
 }
-
-/** An engine message in the current language. */
-export const msgText = (t: T, m: Msg): string => t(m.key, m.params);
 
 /** Engine notes that name Unlock, and what is said when no Unlock button is
  *  on screen: the Store edition (ADR 0019 §2), a copy without the helper,

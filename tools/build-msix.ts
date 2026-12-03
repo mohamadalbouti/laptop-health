@@ -1,7 +1,7 @@
 // npm run build:msix — the Store package (ADR 0020).
 //
-// 1. Needs the release build first: `npm run tauri -- build` (bundle
-//    inactive: it leaves src-tauri/target/release/laptop-health.exe).
+// 1. The npm script makes the release build first, every time (ADR 0025 §3):
+//    packing whatever exe was already there once shipped an older one.
 // 2. Refuses a debug binary (development modules, ADR 0013 §4 / 0014 §D).
 // 3. Stages exactly PACKAGE_FILES plus the rendered manifest.
 // 4. Packs with makeappx.exe from the Windows SDK (MAKEAPPX overrides the path).

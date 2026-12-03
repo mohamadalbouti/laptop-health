@@ -4,8 +4,8 @@
 import type { Evaluated } from '../engine/analyze.ts';
 import type { VerdictRow } from '../engine/verdict.ts';
 import { AI_KEYS, PROFILE_KEYS } from '../engine/verdict.ts';
-import { Missing, Tag, type Tone } from './components.tsx';
-import { msgText, type T } from './i18n.ts';
+import { Missing, MsgText, Tag, type Tone } from './components.tsx';
+import { type T } from './i18n.ts';
 
 export const LEVEL_TONE: Record<0 | 1 | 2, Tone> = { 0: 'bad', 1: 'warn', 2: 'ok' };
 const LABEL_TONE = { fit: 'ok', borderline: 'warn', insufficient: 'bad' } as const;
@@ -107,13 +107,13 @@ export function VerdictBox({ t, evaluated, onProfile, onAi }: Props) {
             </div>
             <div class="vtext">
               <b>{t(`ui.verdict.label.${v.label}`)}</b>
-              <span>{msgText(t, v.headline)}</span>
+              <span><MsgText t={t} m={v.headline} /></span>
             </div>
           </div>
           {v.issues.length ? (
             <ul class="up">
               {v.issues.map((m, i) => (
-                <li key={i}>{msgText(t, m)}</li>
+                <li key={i}><MsgText t={t} m={m} /></li>
               ))}
             </ul>
           ) : null}

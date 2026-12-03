@@ -2,8 +2,7 @@
 
 import { diagnosticsReport } from '../../engine/diagnostics.ts';
 import { FIELD_STATUSES } from '../../../schema/src/field.ts';
-import { Alert, CopyButton, KV, Section, Sys, Tag, type Tone } from '../components.tsx';
-import { msgText } from '../i18n.ts';
+import { Alert, CopyButton, KV, Section, MsgText, Sys, Tag, type Tone } from '../components.tsx';
 import { APP_VERSION } from '../version.ts';
 import { isErr, type TabProps } from './shared.ts';
 
@@ -16,11 +15,11 @@ export function Upgrade({ t, e }: TabProps) {
   return (
     <>
       <Section title={t('ui.upgrade.inside_title')}>
-        <Alert tone={CEILING_TONE[r.ceiling.level] ?? 'mut'}>{msgText(t, r.ceiling.message)}</Alert>
-        {r.inside.length ? <ul class="up">{r.inside.map((m, i) => <li key={i}>{msgText(t, m)}</li>)}</ul> : <p>{t('ui.upgrade.inside_none')}</p>}
+        <Alert tone={CEILING_TONE[r.ceiling.level] ?? 'mut'}><MsgText t={t} m={r.ceiling.message} /></Alert>
+        {r.inside.length ? <ul class="up">{r.inside.map((m, i) => <li key={i}><MsgText t={t} m={m} /></li>)}</ul> : <p>{t('ui.upgrade.inside_none')}</p>}
       </Section>
       <Section title={t('ui.upgrade.free_title')}>
-        <ul class="up">{r.freeFixes.map((m, i) => <li key={i}>{msgText(t, m)}</li>)}</ul>
+        <ul class="up">{r.freeFixes.map((m, i) => <li key={i}><MsgText t={t} m={m} /></li>)}</ul>
       </Section>
       <Section title={t('ui.upgrade.spec_title')} hint={t('ui.upgrade.spec_hint')}>
         {sh ? (
@@ -79,7 +78,7 @@ export function Diagnostics({ t, p, round }: TabProps) {
           [t('ui.diag.elevated'), d.collector.elevated === null ? '-' : t(d.collector.elevated ? 'ui.yes' : 'ui.no')],
           [t('ui.diag.schema'), `${d.schema.received ?? '-'} / ${d.schema.supported} (${t(`ui.diag.compat.${d.schema.compatibility}`)})`],
         ]} />
-        {d.notes.map((m, i) => <p class="hint" key={i}>{msgText(t, m)}</p>)}
+        {d.notes.map((m, i) => <p class="hint" key={i}><MsgText t={t} m={m} /></p>)}
         <CopyButton t={t} label={t('ui.copy.diag_report')} text={() => diagnosticsReport(d, t, APP_VERSION)} />
         <p class="hint">{t('ui.diag.copy_hint')}</p>
       </Section>
