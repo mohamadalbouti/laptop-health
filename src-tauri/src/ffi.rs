@@ -1,14 +1,15 @@
 //! APIs: ConvertStringSecurityDescriptorToSecurityDescriptorW, CreateFileW
-//! (CREATE_NEW), CloseHandle, LocalFree, MessageBoxW.
+//! (CREATE_NEW), CloseHandle, LocalFree, GetCurrentPackageFullName (size
+//! query), GetUserDefaultUILanguage, MessageBoxW.
 //!
 //! The app's only `unsafe` code (ADR 0014 §B). Two jobs, both for the
 //! app's own use, neither reading nor touching anything of the system:
 //! - create a new, empty data file whose DACL grants the current user
 //!   alone (SPEC-SECURITY §8). Everything after creation (writing,
 //!   renaming, deleting) is plain std::fs in `data.rs`;
-//! - show the native refusal box when the app is started elevated from a
-//!   folder a standard user can write to (ADR 0009 §3), before any WebView
-//!   exists.
+//! - show a native box when there is no window to speak for the app: an
+//!   elevated start (ADR 0018) or a failed one (ADR 0022), in the language
+//!   Windows is shown in.
 //!
 //! The collector's FFI (`lh_collector::ffi`) stays read-only: writing is
 //! the app's business, so it lives here.
@@ -16,6 +17,7 @@
 use std::io;
 use std::path::Path;
 use windows::Win32::Foundation::{CloseHandle, ERROR_INSUFFICIENT_BUFFER, HLOCAL, LocalFree};
+use windows::Win32::Globalization::GetUserDefaultUILanguage;
 use windows::Win32::Security::Authorization::{
     ConvertStringSecurityDescriptorToSecurityDescriptorW, SDDL_REVISION_1,
 };
@@ -24,7 +26,9 @@ use windows::Win32::Storage::FileSystem::{
     CREATE_NEW, CreateFileW, FILE_ATTRIBUTE_NORMAL, FILE_SHARE_NONE,
 };
 use windows::Win32::Storage::Packaging::Appx::GetCurrentPackageFullName;
-use windows::Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MB_OK, MB_SETFOREGROUND, MessageBoxW};
+use windows::Win32::UI::WindowsAndMessaging::{
+    MB_ICONERROR, MB_OK, MB_RIGHT, MB_RTLREADING, MB_SETFOREGROUND, MessageBoxW,
+};
 use windows::core::HSTRING;
 
 const GENERIC_WRITE: u32 = 0x4000_0000;
@@ -83,7 +87,6 @@ impl crate::data::CreatePrivate for Private {
     }
 }
 
-/// A modal error box with an OK button, no owner window.
 /// True when the process runs with package identity (the MSIX from the
 /// Store, ADR 0020). A size query only: no name is read or kept.
 pub fn is_packaged() -> bool {
@@ -94,14 +97,27 @@ pub fn is_packaged() -> bool {
     unsafe { GetCurrentPackageFullName(&mut len, None) == ERROR_INSUFFICIENT_BUFFER }
 }
 
-pub fn error_box(title: &str, body: &str) {
+/// The LANGID Windows shows its own interface in, for this user.
+pub fn ui_langid() -> u16 {
+    // SAFETY: no arguments, no pointers.
+    unsafe { GetUserDefaultUILanguage() }
+}
+
+/// A modal error box with an OK button, no owner window. Arabic reads from
+/// the right: without MB_RTLREADING the box lays the text out left to
+/// right, and a sentence holding an English word comes out scrambled.
+pub fn error_box(t: &crate::native_text::Text) {
+    let mut style = MB_OK | MB_ICONERROR | MB_SETFOREGROUND;
+    if t.rtl {
+        style |= MB_RTLREADING | MB_RIGHT;
+    }
     // SAFETY: two NUL-terminated wide strings alive for the call; no owner.
     unsafe {
         MessageBoxW(
             None,
-            &HSTRING::from(body),
-            &HSTRING::from(title),
-            MB_OK | MB_ICONERROR | MB_SETFOREGROUND,
+            &HSTRING::from(t.body.as_str()),
+            &HSTRING::from(t.title.as_str()),
+            style,
         );
     }
 }

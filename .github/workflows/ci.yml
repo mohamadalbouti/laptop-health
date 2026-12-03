@@ -123,6 +123,13 @@ jobs:
           cargo build --locked --bins
           cargo build --locked --release --bins
 
+      # The runner is elevated: the one place where the helper's first check
+      # (its own location, ADR 0013 §6) can be seen refusing for real.
+      - name: Elevated helper refuses a writable location before anything else
+        if: steps.rust.outputs.present == 'true'
+        shell: powershell
+        run: ./tools/check-elevated-location.ps1
+
       - name: Development-only modules absent from release binaries
         if: steps.rust.outputs.present == 'true'
         run: npm run check:dev-fallback

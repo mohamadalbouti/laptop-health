@@ -807,8 +807,8 @@
       }
     },
     "native": {
-      "elevated_refused_title": "SpecFit does not run with administrator rights",
-      "elevated_refused_body": "SpecFit was started with administrator rights, so it will not open. Its window shows text that other programs on this computer can control, so the window never runs with administrator rights.\n\nClose this message and start SpecFit normally, without “Run as administrator”. Where the Unlock button is available, it asks Windows for administrator rights only for a small separate helper that reads the extra values and then closes.\n\nIf this computer starts every program with administrator rights (User Account Control is turned off), SpecFit cannot run on it.",
+      "elevated_refused_title": "SpecFit",
+      "elevated_refused_body": "SpecFit can't run as administrator. For your safety, it only runs with normal rights. Close this message and open SpecFit normally, without \"Run as administrator\".\n\nIf this computer runs every program as administrator (User Account Control is off), SpecFit can't run on it.",
       "webview2_missing_title": "SpecFit needs Microsoft Edge WebView2",
       "webview2_missing_body": "SpecFit draws its window with the Microsoft Edge WebView2 Runtime, and it is not installed on this computer. It is part of Windows 11 and of up-to-date Windows 10.\n\nInstall the WebView2 Runtime from Microsoft (search for “WebView2 Runtime”), or run Windows Update, then start SpecFit again.",
       "start_failed_title": "SpecFit could not start",
