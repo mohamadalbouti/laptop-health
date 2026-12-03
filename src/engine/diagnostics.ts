@@ -59,11 +59,20 @@ const VALUE_LIMIT = 80;
 const isField = (v: unknown): v is { value: unknown; status: FieldStatus; source: string } =>
   isObj(v) && typeof v.status === 'string' && STATUS_SET.has(v.status) && typeof v.source === 'string' && 'value' in v;
 
+/** One decimal at most. A small value never becomes a zero it is not. */
+function shortNumber(n: number): string {
+  if (!Number.isFinite(n) || Number.isInteger(n)) return String(n);
+  const r = Math.round(n * 10) / 10;
+  if (r !== 0) return String(r);
+  return n > 0 ? '<0.1' : '>-0.1';
+}
+
 function summarize(value: unknown): ValueSummary {
   if (value === null || value === undefined) return { kind: 'none' };
   if (Array.isArray(value)) return { kind: 'list', count: value.length };
-  if (typeof value === 'string') return { kind: 'value', text: redactText(safeText(value, VALUE_LIMIT)) };
-  if (typeof value === 'number' || typeof value === 'boolean') return { kind: 'value', text: String(value) };
+  if (typeof value === 'string') return { kind: 'value', text: redactText(safeText(value.trim(), VALUE_LIMIT)).trim() };
+  if (typeof value === 'number') return { kind: 'value', text: shortNumber(value) };
+  if (typeof value === 'boolean') return { kind: 'value', text: String(value) };
   return { kind: 'value', text: '{…}' };
 }
 
@@ -178,17 +187,19 @@ export function diagnostics(
 export type Translate = (key: string, params?: Record<string, string | number>) => string;
 
 const valueText = (v: ValueSummary, t: Translate): string =>
-  v.kind === 'none' ? '' : v.kind === 'list' ? t('diag.value.items', { count: v.count }) : v.text;
+  v.kind === 'none' ? '' : v.kind === 'list' ? t('diag.value.items', { count: v.count }) : v.text.trim();
 
 /**
  * Plain-text report for the "copy diagnostics report" button. Redacted:
  * built only from summarized rows (no process names, paths or addresses)
  * and passed through redactText once more as a final guard.
+ * `appVersion` is SpecFit's own version, which the snapshot does not hold.
  */
-export function diagnosticsReport(d: Diagnostics, t: Translate): string {
+export function diagnosticsReport(d: Diagnostics, t: Translate, appVersion: string): string {
   try {
     const lines: string[] = [];
     lines.push(t('diag.report.title'));
+    lines.push(`${t('diag.report.app')}: ${safeText(appVersion, 40)}`);
     lines.push(`${t('diag.report.collector')}: ${d.collector.name} ${d.collector.version}`);
     lines.push(`${t('diag.report.schema')}: ${d.schema.received ?? '-'} / ${d.schema.supported} (${d.schema.compatibility})`);
     lines.push(

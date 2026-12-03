@@ -3,9 +3,10 @@
 import { useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import { Bar, KV, Missing, Section, Sys } from '../components.tsx';
+import { safeText } from '../../engine/safe-text.ts';
 import type { T } from '../i18n.ts';
 import { field, GB, list, num, processes, round1, str, type ProcRow, type Shown } from '../view.ts';
-import { UnlockHint } from './main.tsx';
+import { AccessNote } from './main.tsx';
 import { isErr, type TabProps } from './shared.ts';
 
 /** A field's value in words, or why it is missing. */
@@ -68,20 +69,35 @@ export function Apps({ t, p }: TabProps) {
   );
 }
 
+/** A scheduled task's actions, each as the one line shown. */
+const taskActions = (e: Record<string, unknown>): string[] =>
+  (Array.isArray(e.actions) ? e.actions : []).map((a) => `${str((a as Record<string, unknown> | null)?.execute) ?? ''} ${str((a as Record<string, unknown> | null)?.arguments) ?? ''}`);
+
 export function Background({ t, p }: TabProps) {
   const s = p.normalized.snapshot;
+  const [q, setQ] = useState('');
+  const needle = q.trim().toLowerCase();
+  // Matched against the text as shown: safeText drops hidden characters, so
+  // a name cannot dodge the search with one.
+  const hit = (...texts: unknown[]) => needle === '' || texts.some((x) => safeText(x).toLowerCase().includes(needle));
   const procs = processes(s);
-  const bg = procs.rows.filter((r) => r.visible === false);
-  const startup = list(s, 'autostart', 'startupEntries');
-  const tasks = list(s, 'autostart', 'scheduledTasks');
-  const services = list(s, 'autostart', 'services');
+  const bgAll = procs.rows.filter((r) => r.visible === false);
+  const bg = bgAll.filter((r) => hit(r.name, r.description));
+  const only = (l: ReturnType<typeof list>, texts: (e: Record<string, unknown>) => unknown[]) => ({ ...l, total: l.items.length, items: l.items.filter((e) => hit(...texts(e))) });
+  const startup = only(list(s, 'autostart', 'startupEntries'), (e) => [e.name, e.command]);
+  const tasks = only(list(s, 'autostart', 'scheduledTasks'), (e) => [e.name, e.path, ...taskActions(e)]);
+  const services = only(list(s, 'autostart', 'services'), (e) => [e.displayName, e.name, e.pathName]);
+  const none = (total: number) => <p>{t(total > 0 ? 'ui.bg.no_match' : 'ui.bg.none')}</p>;
   return (
     <>
+      <div class="ctrl">
+        <input type="search" value={q} placeholder={t('ui.bg.filter')} aria-label={t('ui.bg.filter')} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
+      </div>
       <Section title={t('ui.bg.procs_title', { count: bg.length })} hint={t('ui.bg.procs_hint')}>
-        {procs.status !== 'ok' ? <Missing t={t} status={procs.status} /> : bg.length ? <ProcTable t={t} rows={bg} /> : <p>{t('ui.bg.none')}</p>}
+        {procs.status !== 'ok' ? <Missing t={t} status={procs.status} /> : bg.length ? <ProcTable t={t} rows={bg} /> : none(bgAll.length)}
       </Section>
       <Section title={t('ui.bg.startup_title', { count: startup.items.length })}>
-        {startup.status !== 'ok' ? <Missing t={t} status={startup.status} /> : startup.items.length === 0 ? <p>{t('ui.bg.none')}</p> : (
+        {startup.status !== 'ok' ? <Missing t={t} status={startup.status} /> : startup.items.length === 0 ? none(startup.total) : (
           <ul class="plist">
             {startup.items.map((e, i) => (
               <li key={i}><b><Sys text={e.name} /></b> <span class="hint">{t(`ui.bg.location.${str(e.location) ?? 'other'}`)}</span><div><Sys mono text={e.command} /></div></li>
@@ -90,22 +106,19 @@ export function Background({ t, p }: TabProps) {
         )}
       </Section>
       <Section title={t('ui.bg.tasks_title', { count: tasks.items.length })} hint={t('ui.bg.tasks_hint')}>
-        {tasks.status !== 'ok' ? <Missing t={t} status={tasks.status} /> : tasks.items.length === 0 ? <p>{t('ui.bg.none')}</p> : (
+        {tasks.status !== 'ok' ? <Missing t={t} status={tasks.status} /> : tasks.items.length === 0 ? none(tasks.total) : (
           <ul class="plist">
-            {tasks.items.map((e, i) => {
-              const actions = Array.isArray(e.actions) ? e.actions : [];
-              return (
-                <li key={i}>
-                  <b><Sys text={e.name} /></b> <Sys mono text={e.path} /> <span class="hint"><Sys text={e.state} /></span>
-                  {actions.map((a, j) => <div key={j}><Sys mono text={`${str((a as Record<string, unknown>).execute) ?? ''} ${str((a as Record<string, unknown>).arguments) ?? ''}`} /></div>)}
-                </li>
-              );
-            })}
+            {tasks.items.map((e, i) => (
+              <li key={i}>
+                <b><Sys text={e.name} /></b> <Sys mono text={e.path} /> <span class="hint"><Sys text={e.state} /></span>
+                {taskActions(e).map((a, j) => <div key={j}><Sys mono text={a} /></div>)}
+              </li>
+            ))}
           </ul>
         )}
       </Section>
       <Section title={t('ui.bg.services_title', { count: services.items.length })}>
-        {services.status !== 'ok' ? <Missing t={t} status={services.status} /> : services.items.length === 0 ? <p>{t('ui.bg.none')}</p> : (
+        {services.status !== 'ok' ? <Missing t={t} status={services.status} /> : services.items.length === 0 ? none(services.total) : (
           <ul class="plist">
             {services.items.map((e, i) => (
               <li key={i}><b><Sys text={e.displayName ?? e.name} /></b> <span class="hint"><Sys text={`${str(e.startMode) ?? ''} · ${str(e.state) ?? ''}`} /></span><div><Sys mono text={e.pathName ?? ''} /></div></li>
@@ -189,7 +202,7 @@ export function Hardware({ t, p, onUnlock, storeEdition, round }: TabProps) {
         ]} />
       </Section>
       <Section title={t('ui.hw.tpm')}>
-        {tpmMissing && round.kind === 'standard' ? <UnlockHint t={t} onUnlock={onUnlock} storeEdition={storeEdition} text={t('ui.hw.tpm_needs_admin')} /> : null}
+        {tpmMissing && round.kind === 'standard' ? <AccessNote t={t} onUnlock={onUnlock} storeEdition={storeEdition} text={t('ui.hw.tpm_needs_admin')} /> : null}
         <KV rows={[
           [t('ui.hw.tpm_present'), val(t, f('tpm', 'present'), yesNo(t))],
           [t('ui.hw.tpm_enabled'), val(t, f('tpm', 'enabled'), yesNo(t))],
@@ -210,7 +223,7 @@ export function Storage({ t, p, onUnlock, storeEdition, round }: TabProps) {
   const anyAdmin = disks.items.some((d) => field(d, 'wearPct').status === 'needs_admin');
   return (
     <>
-      {anyAdmin && round.kind === 'standard' ? <UnlockHint t={t} onUnlock={onUnlock} storeEdition={storeEdition} text={t('ui.storage.needs_admin')} /> : null}
+      {anyAdmin && round.kind === 'standard' ? <AccessNote t={t} onUnlock={onUnlock} storeEdition={storeEdition} text={t('ui.storage.needs_admin')} /> : null}
       <Section title={t('ui.storage.disks')}>
         {disks.status !== 'ok' ? <Missing t={t} status={disks.status} /> : disks.items.length === 0 ? <p>{t('ui.status.unavailable')}</p> : (
           <div class="scroll">

@@ -50,7 +50,7 @@ describe('field table and counters', () => {
 
 describe('copied report is redacted', () => {
   it('no process names, paths, user names or IPs', () => {
-    const report = diagnosticsReport(diag('synth-miner'), t);
+    const report = diagnosticsReport(diag('synth-miner'), t, '1.0.0');
     expect(report).toContain('diag.report.title');
     expect(report).not.toMatch(/svchost/i);
     expect(report).not.toContain('203.0.113.50');
@@ -60,7 +60,7 @@ describe('copied report is redacted', () => {
   it('a user name in a field value is redacted', () => {
     const raw = rawFixture('synth-i7-1360p') as { system: { systemModel: { value: string } } };
     raw.system.systemModel.value = 'C:\\Users\\samer\\model';
-    const report = diagnosticsReport(diagnostics(normalizeSnapshot(raw)), t);
+    const report = diagnosticsReport(diagnostics(normalizeSnapshot(raw)), t, '1.0.0');
     expect(report).not.toContain('samer');
     expect(report).toContain('C:\\Users\\USER\\model');
   });
@@ -72,13 +72,29 @@ describe('copied report is redacted', () => {
   });
 });
 
+describe('report values are short and clean', () => {
+  it('names SpecFit and its version, trims strings, one decimal at most', () => {
+    const raw = rawFixture('synth-i7-1360p') as { cpu: { name: { value: string }; loadPct: { value: number } }; system: { uptimeHours: { value: number; status: string } } };
+    raw.cpu.name.value = 'AMD Ryzen 7 4700U with Radeon Graphics         ';
+    raw.cpu.loadPct.value = 12.3456;
+    raw.system.uptimeHours = { ...raw.system.uptimeHours, value: 0.04, status: 'ok' };
+    const lines = diagnosticsReport(diagnostics(normalizeSnapshot(raw)), t, '1.2.3').split('\n');
+    expect(lines[1]).toBe('diag.report.app: 1.2.3');
+    const value = (path: string) => lines.find((l) => l.startsWith(`  ${path} |`))!.split(' | ')[3];
+    expect(value('cpu.name')).toBe('AMD Ryzen 7 4700U with Radeon Graphics');
+    expect(value('cpu.loadPct')).toBe('12.3');
+    // Not zero, so never shown as zero.
+    expect(value('system.uptimeHours')).toBe('<0.1');
+  });
+});
+
 describe('never throws', () => {
   it('fuzz', () => {
     const r = rng(71);
     for (let i = 0; i < 300; i++) {
       const d = diagnostics(normalizeSnapshot(junk(r)));
       expect(d.status).toBe('ok');
-      expect(typeof diagnosticsReport(d, t)).toBe('string');
+      expect(typeof diagnosticsReport(d, t, '1.0.0')).toBe('string');
       expect(diagnostics(junk(r) as never).status).toBe('ok');
     }
   });

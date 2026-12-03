@@ -18,28 +18,25 @@ function SectionFailed({ t }: Pick<TabProps, 't'>) {
   return <Alert tone="warn" title={t('ui.tab.failed_title')}>{t('ui.tab.section_error')}</Alert>;
 }
 
-/** The Unlock invitation, wherever a tab lacks elevated fields. The Store
- *  edition says what it does not read instead (ADR 0019 §2); its `t`
- *  already swaps texts that name Unlock (`storeTranslator`). */
-export function UnlockHint({ t, onUnlock, text, storeEdition }: Pick<TabProps, 't' | 'onUnlock' | 'storeEdition'> & { text: string }) {
-  if (storeEdition) {
+/** The one box of a tab about administrator rights (ADR 0024 §2). "Press
+ *  Unlock" only with the button right there; otherwise it says why these
+ *  readings are missing. `detail` replaces that reason with the tab's own.
+ *  `t` already swaps engine notes that name Unlock (`withoutUnlock`). */
+export function AccessNote({ t, onUnlock, text, detail, storeEdition }: Pick<TabProps, 't' | 'onUnlock' | 'storeEdition'> & { text?: string | undefined; detail?: string | undefined }) {
+  if (onUnlock) {
     return (
-      <Alert tone="acc" title={t('ui.store.needs_title')}>
-        <p>{text}</p>
-        <p class="hint">{t('ui.store.not_available')}</p>
+      <Alert tone="acc" title={t('ui.unlock.needs_title')}>
+        {text ? <p>{text}</p> : null}
+        <button type="button" class="btn" onClick={onUnlock}>
+          {t('ui.unlock.button')}
+        </button>
       </Alert>
     );
   }
   return (
-    <Alert tone="acc" title={t('ui.unlock.needs_title')}>
-      <p>{text}</p>
-      {onUnlock ? (
-        <button type="button" class="btn" onClick={onUnlock}>
-          {t('ui.unlock.button')}
-        </button>
-      ) : (
-        <p class="hint">{t('ui.unlock.not_available')}</p>
-      )}
+    <Alert tone="acc" title={t('ui.no_unlock.title')}>
+      {text ? <p>{text}</p> : null}
+      <p>{detail ?? t(storeEdition ? 'ui.store.not_available' : 'ui.unlock.not_available')}</p>
     </Alert>
   );
 }
@@ -73,7 +70,7 @@ export function Overview({ t, p, round, onUnlock, storeEdition, goTo }: TabProps
         </Alert>
       ) : null}
       {needsAdmin > 0 && round.kind === 'standard' ? (
-        <UnlockHint t={t} onUnlock={onUnlock} storeEdition={storeEdition} text={t('diag.note.needs_admin', { count: needsAdmin })} />
+        <AccessNote t={t} onUnlock={onUnlock} storeEdition={storeEdition} text={t('diag.note.needs_admin', { count: needsAdmin })} />
       ) : null}
       {facts?.lowSpaceVolumes.status === 'ok' && facts.lowSpaceVolumes.value.length ? (
         // The engine sets each volume's level (hardware-facts.ts); the alert
@@ -163,6 +160,10 @@ export function Security({ t, p, onUnlock, storeEdition, round }: TabProps) {
   const banner = r?.banner.key ?? '';
   const level: RiskLevel | 'unknown' = banner.endsWith('.strong') || banner.endsWith('.pool_port')
     ? 'strong' : banner.endsWith('.review') ? 'review' : banner.endsWith('.none') ? 'none' : 'unknown';
+  // One box says everything about administrator rights, so the engine's
+  // note with the same sentence is not listed again below it.
+  const limited = r !== null && r.limitedWithoutAdmin && round.kind === 'standard';
+  const accessBox = limited || storeEdition;
   return (
     <>
       {!r ? <SectionFailed t={t} /> : (
@@ -170,11 +171,12 @@ export function Security({ t, p, onUnlock, storeEdition, round }: TabProps) {
           <Alert tone={RISK_TONE[level]} title={t(`ui.sec.level.${level}`)}>
             <p>{msgText(t, r.banner)}</p>
           </Alert>
-          {r.limitedWithoutAdmin && round.kind === 'standard' ? (
-            <UnlockHint t={t} onUnlock={onUnlock} storeEdition={storeEdition} text={t('risk.note.unlock_adds_paths')} />
+          {accessBox ? (
+            <AccessNote t={t} onUnlock={onUnlock} storeEdition={storeEdition}
+              text={limited ? t('risk.note.unlock_adds_paths') : undefined}
+              detail={storeEdition ? t('ui.store.sec_services') : undefined} />
           ) : null}
-          {storeEdition ? <p class="hint">{t('ui.store.sec_services')}</p> : null}
-          {r.notes.map((m, i) => (
+          {r.notes.filter((m) => !accessBox || m.key !== 'risk.note.unlock_adds_paths').map((m, i) => (
             <p class="hint" key={i}>{msgText(t, m)}</p>
           ))}
           <Section title={t('ui.sec.flagged_title', { count: r.flagged.length })} hint={t('ui.sec.flagged_hint')}>

@@ -31,6 +31,10 @@ const TABLES: Record<Lang, Map<string, string>> = {
 
 export const LOCALE: Record<Lang, string> = { en: 'en-US', ar: 'ar-u-nu-latn' };
 
+/** Parameters that name a thing instead of counting it: written without a
+ *  thousands separator (2020, never 2,020). */
+export const PLAIN_NUMBERS: ReadonlySet<string> = new Set(['year', 'pid', 'port', 'build', 'w', 'h']);
+
 export type Params = Record<string, string | number>;
 export type T = ((key: string, params?: Params) => string) & {
   lang: Lang;
@@ -64,7 +68,8 @@ export function translator(lang: Lang): T {
     return text.replace(/\{([A-Za-z0-9_]+)\}/g, (whole, name: string) => {
       const v = params[name];
       if (v === undefined) return whole;
-      return typeof v === 'number' ? num(v) : safeText(v);
+      if (typeof v !== 'number') return safeText(v);
+      return PLAIN_NUMBERS.has(name) && Number.isFinite(v) ? String(v) : num(v);
     });
   }) as T;
   t.lang = lang;
@@ -76,16 +81,17 @@ export function translator(lang: Lang): T {
 /** An engine message in the current language. */
 export const msgText = (t: T, m: Msg): string => t(m.key, m.params);
 
-/** Engine notes that name Unlock, and what the Store edition says instead
- *  (ADR 0019 §2): it has no Unlock, and must not promise one. */
-export const STORE_SWAPS: Readonly<Record<string, string>> = {
-  'risk.note.unlock_adds_paths': 'ui.store.sec_paths',
-  'diag.note.needs_admin': 'ui.store.overview_needs_admin',
+/** Engine notes that name Unlock, and what is said when no Unlock button is
+ *  on screen: the Store edition (ADR 0019 §2), a copy without the helper,
+ *  and after an Unlock round (ADR 0024 §2). */
+export const NO_UNLOCK_SWAPS: Readonly<Record<string, string>> = {
+  'risk.note.unlock_adds_paths': 'ui.no_unlock.sec_paths',
+  'diag.note.needs_admin': 'ui.no_unlock.needs_admin',
 };
 
-/** `t` for the Store edition: the same, with STORE_SWAPS applied. */
-export function storeTranslator(t: T): T {
-  const swapped = (key: string, params?: Params): string => t(Object.hasOwn(STORE_SWAPS, key) ? STORE_SWAPS[key]! : key, params);
+/** `t` for when Unlock cannot be pressed: the same, with the swaps applied. */
+export function withoutUnlock(t: T): T {
+  const swapped = (key: string, params?: Params): string => t(Object.hasOwn(NO_UNLOCK_SWAPS, key) ? NO_UNLOCK_SWAPS[key]! : key, params);
   return Object.assign(swapped, { lang: t.lang, num: t.num, has: t.has });
 }
 
