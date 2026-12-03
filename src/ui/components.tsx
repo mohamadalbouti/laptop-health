@@ -6,16 +6,44 @@
 import { Component, type ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import { safeText } from '../engine/safe-text.ts';
+import type { Msg } from '../engine/fields.ts';
 import type { FieldStatus } from '../../schema/src/field.ts';
 import type { T } from './i18n.ts';
 import { pct } from './view.ts';
 
+/** A drive, a path or a command line reads left to right whatever letters it
+ *  holds: "auto" would turn one that starts with an Arabic folder around
+ *  (ADR 0025). */
+const PATH = /^[A-Za-z]:|\\|^%[^%]+%/;
+
 export function Sys({ text, mono, max }: { text: unknown; mono?: boolean; max?: number }) {
   const s = safeText(text, max);
   return (
-    <bdi dir="auto" class={mono ? 'mono' : undefined} title={mono ? s : undefined}>
+    <bdi dir={PATH.test(s) ? 'ltr' : 'auto'} class={mono ? 'mono' : undefined} title={mono ? s : undefined}>
       {s}
     </bdi>
+  );
+}
+
+/** "C:" as "C": even isolated, the colon sits on the side where an Arabic
+ *  reader meets it first, and "C:" is read ":C". */
+const driveNames = (s: string): string => s.replace(/\b([A-Za-z]):(?=,|$)/g, '$1');
+
+/** An engine message, each text parameter (a name, a drive) isolated. */
+export function MsgText({ t, m }: { t: T; m: Msg }) {
+  const params = m.params ?? {};
+  // t() leaves a placeholder it has no value for, so numbers go in first.
+  const text = t(m.key, Object.fromEntries(Object.entries(params).filter(([, v]) => typeof v === 'number')));
+  return (
+    <>
+      {text.split(/(\{[A-Za-z0-9_]+\})/).map((part, i) => {
+        const name = part.slice(1, -1);
+        const v = i % 2 === 1 && Object.hasOwn(params, name) ? params[name] : undefined;
+        if (typeof v !== 'string') return part;
+        const drive = name === 'drive' || name === 'volumes';
+        return drive ? <bdi dir="ltr" key={i}>{driveNames(safeText(v))}</bdi> : <Sys key={i} text={v} />;
+      })}
+    </>
   );
 }
 

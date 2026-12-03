@@ -1,10 +1,9 @@
 // Overview, mining & stealth, hardware age, AI readiness.
 
 import type { AlertLevel } from '../../engine/hardware-facts.ts';
-import type { RiskLevel } from '../../engine/risk-score.ts';
+import type { PersistenceItem, RiskLevel } from '../../engine/risk-score.ts';
 import { INDICATORS } from '../../engine/risk-score.ts';
-import { Alert, Bar, CopyButton, KV, Missing, Section, Sys, Tag, type Tone } from '../components.tsx';
-import { msgText } from '../i18n.ts';
+import { Alert, Bar, CopyButton, KV, Missing, MsgText, Section, Sys, Tag, type Tone } from '../components.tsx';
 import { LEVEL_TONE } from '../Verdict.tsx';
 import { field, num, processes, str } from '../view.ts';
 import { isErr, type TabProps } from './shared.ts';
@@ -63,7 +62,7 @@ export function Overview({ t, p, round, onUnlock, storeEdition, goTo }: TabProps
     <>
       {risk && risk.banner.key !== 'risk.banner.none' ? (
         <Alert tone="warn" title={t('ui.overview.risk_title')}>
-          <p>{msgText(t, risk.banner)}</p>
+          <p><MsgText t={t} m={risk.banner} /></p>
           <button type="button" class="btn ghost" onClick={() => goTo('sec')}>
             {t('ui.overview.open_sec')}
           </button>
@@ -78,7 +77,7 @@ export function Overview({ t, p, round, onUnlock, storeEdition, goTo }: TabProps
         <Alert tone={ALERT_TONE[Math.max(...facts.lowSpaceVolumes.value.map((v) => v.level)) as AlertLevel]} title={t('ui.overview.low_space_title')}>
           {facts.lowSpaceVolumes.value.map((v) => (
             <p key={v.id}>
-              <Tag tone={ALERT_TONE[v.level]}>{t(`ui.alert_level.${v.level}`)}</Tag> <Sys text={v.id} /> {t('ui.overview.low_space', { pct: v.usedPct })}
+              <Tag tone={ALERT_TONE[v.level]}>{t(`ui.alert_level.${v.level}`)}</Tag> <MsgText t={t} m={{ key: 'ui.overview.low_space', params: { drive: v.id, pct: v.usedPct } }} />
             </p>
           ))}
         </Alert>
@@ -154,30 +153,49 @@ export function Overview({ t, p, round, onUnlock, storeEdition, goTo }: TabProps
 
 // ---------------------------------------------------------------- mining & stealth
 
+/** Startup entries and tasks. Why the excluded ones are set aside is the
+ *  same for all of them, so it is said once above their list. */
+function PersistenceList({ t, items }: Pick<TabProps, 't'> & { items: readonly PersistenceItem[] }) {
+  if (items.length === 0) return null;
+  return (
+    <ul class="plist">
+      {items.map((x, i) => (
+        <li key={i}>
+          <Tag tone={x.status === 'review' ? 'warn' : 'mut'}>{t(`ui.sec.persist_kind.${x.kind}`)}</Tag> <b><Sys text={x.name} /></b>
+          <div><Sys mono text={x.detail} /></div>
+          {x.status === 'review' ? <div class="hint">{x.matched.map((m) => t(`ui.sec.match.${m}`)).join(' · ')}</div> : null}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function Security({ t, p, onUnlock, storeEdition, round }: TabProps) {
   const r = isErr(p.risk) || p.risk.status !== 'ok' ? null : p.risk;
   // The level is the engine's: the banner it chose names it.
   const banner = r?.banner.key ?? '';
   const level: RiskLevel | 'unknown' = banner.endsWith('.strong') || banner.endsWith('.pool_port')
     ? 'strong' : banner.endsWith('.review') ? 'review' : banner.endsWith('.none') ? 'none' : 'unknown';
-  // One box says everything about administrator rights, so the engine's
-  // note with the same sentence is not listed again below it.
+  // No sentence twice on a tab (ADR 0025): the access box already says the
+  // rights note, and the limits section always says the antivirus one.
   const limited = r !== null && r.limitedWithoutAdmin && round.kind === 'standard';
   const accessBox = limited || storeEdition;
+  const said = new Set(['risk.note.not_antivirus', ...(accessBox ? ['risk.note.unlock_adds_paths'] : [])]);
+  const excluded = r?.persistence.filter((x) => x.status === 'excluded') ?? [];
   return (
     <>
       {!r ? <SectionFailed t={t} /> : (
         <>
           <Alert tone={RISK_TONE[level]} title={t(`ui.sec.level.${level}`)}>
-            <p>{msgText(t, r.banner)}</p>
+            <p><MsgText t={t} m={r.banner} /></p>
           </Alert>
           {accessBox ? (
             <AccessNote t={t} onUnlock={onUnlock} storeEdition={storeEdition}
               text={limited ? t('risk.note.unlock_adds_paths') : undefined}
               detail={storeEdition ? t('ui.store.sec_services') : undefined} />
           ) : null}
-          {r.notes.filter((m) => !accessBox || m.key !== 'risk.note.unlock_adds_paths').map((m, i) => (
-            <p class="hint" key={i}>{msgText(t, m)}</p>
+          {r.notes.filter((m) => !said.has(m.key)).map((m, i) => (
+            <p class="hint" key={i}><MsgText t={t} m={m} /></p>
           ))}
           <Section title={t('ui.sec.flagged_title', { count: r.flagged.length })} hint={t('ui.sec.flagged_hint')}>
             {r.flagged.length === 0 ? <p>{t('ui.sec.flagged_none', { scanned: r.scanned })}</p> : (
@@ -200,7 +218,7 @@ export function Security({ t, p, onUnlock, storeEdition, round }: TabProps) {
                         <td><Tag tone={RISK_TONE[f.level]}>{t(`ui.sec.level.${f.level}`)}</Tag> <span class="hint">{t('ui.sec.score', { score: f.score })}</span></td>
                         <td>
                           <ul class="reasons">
-                            {f.reasons.map((m, i) => <li key={i}>{msgText(t, m)}</li>)}
+                            {f.reasons.map((m, i) => <li key={i}><MsgText t={t} m={m} /></li>)}
                           </ul>
                         </td>
                       </tr>
@@ -213,32 +231,31 @@ export function Security({ t, p, onUnlock, storeEdition, round }: TabProps) {
           <Section title={t('ui.sec.persist_title', { count: r.persistence.length })} hint={t('ui.sec.persist_hint')}>
             {r.persistenceStatus.startup !== 'ok' ? <p><Missing t={t} status={r.persistenceStatus.startup} /> {t('ui.sec.startup')}</p> : null}
             {r.persistenceStatus.tasks !== 'ok' ? <p><Missing t={t} status={r.persistenceStatus.tasks} /> {t('ui.sec.tasks')}</p> : null}
-            {r.persistence.length === 0 ? <p>{t('ui.sec.persist_none')}</p> : (
-              <ul class="plist">
-                {r.persistence.map((x, i) => (
-                  <li key={i}>
-                    <Tag tone={x.status === 'review' ? 'warn' : 'mut'}>{t(`ui.sec.persist_kind.${x.kind}`)}</Tag> <b><Sys text={x.name} /></b>
-                    <div><Sys mono text={x.detail} /></div>
-                    {x.status === 'review'
-                      ? <div class="hint">{x.matched.map((m) => t(`ui.sec.match.${m}`)).join(' · ')}</div>
-                      : <div class="hint">{t(`risk.excluded.${x.reason ?? 'signed_in_protected'}`)}</div>}
-                  </li>
-                ))}
-              </ul>
-            )}
+            {r.persistence.length === 0 ? <p>{t('ui.sec.persist_none')}</p> : null}
+            <PersistenceList t={t} items={r.persistence.filter((x) => x.status === 'review')} />
+            {excluded.length ? <p class="hint">{t('risk.excluded.signed_in_protected')}</p> : null}
+            <PersistenceList t={t} items={excluded} />
           </Section>
           <Section title={t('ui.sec.checked_title')} hint={t('ui.sec.checked_hint')}>
             <table class="d">
+              <thead>
+                <tr>
+                  <th scope="col">{t('ui.sec.checked_col_indicator')}</th>
+                  <th scope="col">{t('ui.sec.checked_col_how')}</th>
+                  <th scope="col">{t('ui.sec.checked_col_count')}</th>
+                </tr>
+              </thead>
               <tbody>
                 {INDICATORS.map((k) => (
                   <tr key={k}>
                     <th scope="row">{t(`ui.sec.indicator.${k}`)}</th>
                     <td class="hint">{t(`ui.sec.indicator_how.${k}`)}</td>
-                    <td>{msgText(t, r.coverageMessages[k])}</td>
+                    <td><MsgText t={t} m={r.coverageMessages[k]} /></td>
                   </tr>
                 ))}
               </tbody>
             </table>
+            <p class="hint">{t('ui.sec.checked_note')}</p>
           </Section>
         </>
       )}
@@ -325,7 +342,7 @@ export function Ai({ t, p }: TabProps) {
             <div class="ai-body">
               <b>{t(`ui.ai.tier.${tier.key}`)}</b>{' '}
               {tier.status === 'ok' ? <Tag tone={LEVEL_TONE[tier.level]}>{t(`ui.level.${tier.level}`)}</Tag> : <Missing t={t} status={tier.status} />}
-              <p>{msgText(t, tier.message)}</p>
+              <p><MsgText t={t} m={tier.message} /></p>
             </div>
           </div>
         ))}
@@ -354,7 +371,7 @@ export function Ai({ t, p }: TabProps) {
         <p class="hint">{t('ui.ai.copilot_min', { tops: a.npu.copilotPlusMinTops })}</p>
       </Section>
       <Section title={t('ui.ai.notes_title')}>
-        <ul class="up">{a.notes.map((m, i) => <li key={i}>{msgText(t, m)}</li>)}</ul>
+        <ul class="up">{a.notes.map((m, i) => <li key={i}><MsgText t={t} m={m} /></li>)}</ul>
       </Section>
     </>
   );
