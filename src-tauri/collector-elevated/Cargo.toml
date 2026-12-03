@@ -1,6 +1,6 @@
 [package]
 name = "lh-collector-elevated"
-version = "0.1.0"
+version = "1.0.0"
 description = "laptop-health elevated helper (lh-elevated) and its development client (lh-unlock), ADR 0013."
 edition.workspace = true
 rust-version.workspace = true

@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { checkIdentity, checkManifest, checkPackage, msixVersion, PACKAGE_FILES, renderManifest } from './msix.ts';
+import { ALLOWED_CAPABILITIES, checkIdentity, checkManifest, checkPackage, FORBIDDEN_FILES, helperGate, msixVersion, PACKAGE_FILES, renderManifest } from './msix.ts';
 
 const TEMPLATE = readFileSync('packaging/msix/AppxManifest.xml', 'utf8');
 const IDENTITY = checkIdentity(JSON.parse(readFileSync('packaging/msix/identity.json', 'utf8')));
@@ -57,6 +57,48 @@ describe('identity and version', () => {
     expect(() => checkIdentity({ ...IDENTITY, publisher: 'Mohamad' })).toThrow(/CN=/);
     expect(() => checkIdentity({ ...IDENTITY, publisherDisplayName: '' })).toThrow();
     expect(() => checkIdentity(null)).toThrow();
+  });
+});
+
+// ADR 0026: enforced here, in npm test, so in CI on every push.
+describe('the helper enters a package only after §4 is signed', () => {
+  const REVIEW = readFileSync('docs/security-review.md', 'utf8');
+  const LINE = /^\*\*توقيع §4:\*\*.*$/m;
+  const withLine = (line: string) => REVIEW.replace(LINE, () => line);
+  const SIGNED = withLine('**توقيع §4:** Mohamad Samer Albouti، 2027-01-15');
+  const DEFERRED = withLine('**توقيع §4:** مؤجّل');
+  const noHelper = FORBIDDEN_FILES.filter((f) => f !== 'lh-elevated.exe');
+
+  it('holds for the repository as it is', () => {
+    expect(REVIEW).toMatch(LINE);
+    expect(helperGate(REVIEW)).toEqual([]);
+  });
+
+  it('refuses every way in while §4 is deferred, and allows it once signed', () => {
+    const ways: Array<Parameters<typeof helperGate> extends [string, ...infer R] ? R : never> = [
+      [noHelper],
+      [FORBIDDEN_FILES, { ...PACKAGE_FILES, 'lh-elevated.exe': 'x.exe' }],
+      [FORBIDDEN_FILES, { ...PACKAGE_FILES, 'other.exe': 'src-tauri/target/release/LH-Elevated.exe' }],
+      [FORBIDDEN_FILES, PACKAGE_FILES, [...ALLOWED_CAPABILITIES, 'allowElevation']],
+    ];
+    for (const w of ways) {
+      expect(helperGate(DEFERRED, ...w)).toHaveLength(1);
+      expect(helperGate(SIGNED, ...w)).toEqual([]);
+    }
+  });
+
+  it('takes nothing else for a signature', () => {
+    const sig = '**توقيع §4:** Mohamad Samer Albouti، 2027-01-15';
+    for (const review of [
+      '',
+      withLine(''),
+      withLine('**توقيع §4:** Mohamad Samer Albouti'),
+      withLine('**توقيع §4:** Mohamad Samer Albouti، YYYY-MM-DD'),
+      withLine(`${sig} (مؤجّل)`),
+      withLine(`${sig}\n**توقيع §4:** مؤجّل`),
+      `${DEFERRED}\n${sig}\n`,
+      DEFERRED.replace('## 5.', () => `## 5.\n${sig}\n`),
+    ]) expect(helperGate(review, noHelper)).not.toEqual([]);
   });
 });
 

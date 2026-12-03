@@ -34,9 +34,9 @@ SpecFit
 
 ### Short description
 
-Check what your laptop can really do, see which programs use its resources,
-and review indicators of hidden mining or stealthy programs. Everything stays
-on your computer.
+Find out if your laptop is right for your work: development, design, AI,
+gaming, study and more. See what limits it, what to upgrade, and what to buy
+next. Everything stays on your computer.
 
 ### Description
 
@@ -116,12 +116,12 @@ Requirements:
 
 ### Search terms (7)
 
-1. laptop hardware check
-2. laptop specs
-3. mining check
-4. battery health
-5. program usage
-6. AI readiness
+1. is my laptop enough
+2. laptop for programming
+3. laptop requirements
+4. laptop hardware check
+5. laptop for AI
+6. laptop upgrade advice
 7. laptop diagnostics
 
 ### What's new in this version
@@ -138,8 +138,9 @@ SpecFit
 
 ### الوصف المختصر
 
-اعرف ما يستطيعه لابتوبك فعلاً، وأي البرامج تستهلك موارده، وراجع مؤشرات
-التعدين الخفي والبرامج المتخفّية. كل شيء يبقى على جهازك.
+اعرف إن كان لابتوبك مناسباً لعملك: البرمجة، أو التصميم، أو الذكاء الاصطناعي،
+أو الألعاب، أو الدراسة، وغيرها. واعرف ما الذي يحدّه، وما يستحق الترقية، وماذا
+تشتري لاحقاً. كل شيء يبقى على جهازك.
 
 ### الوصف
 
@@ -212,12 +213,12 @@ SpecFit
 
 ### كلمات البحث (7)
 
-1. فحص عتاد اللابتوب
-2. مواصفات اللابتوب
-3. فحص التعدين
-4. صحة البطارية
-5. استهلاك البرامج
-6. جاهزية الذكاء الاصطناعي
+1. هل لابتوبي مناسب
+2. لابتوب للبرمجة
+3. متطلبات اللابتوب
+4. فحص عتاد اللابتوب
+5. لابتوب للذكاء الاصطناعي
+6. ترقية اللابتوب
 7. تشخيص اللابتوب
 
 ### ما الجديد في هذا الإصدار

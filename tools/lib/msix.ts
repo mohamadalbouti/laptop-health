@@ -20,11 +20,39 @@ export const PACKAGE_FILES: Readonly<Record<string, string>> = {
   'Assets/Square71x71Logo.png': 'src-tauri/icons/Square71x71Logo.png',
 };
 
-/** Files that must never be in the Store v1 package, by name. */
+const HELPER = 'lh-elevated.exe';
+
+/** Files that must never be in the Store v1 package, by name. Taking the
+ *  helper out fails CI until §4 of the security review is signed: helperGate. */
 export const FORBIDDEN_FILES: readonly string[] = ['lh-elevated.exe', 'lh-unlock.exe', 'lh-collect.exe'];
 
 /** Capabilities the manifest may declare (ADR 0019 §4). */
 export const ALLOWED_CAPABILITIES: readonly string[] = ['runFullTrust'];
+
+/**
+ * The elevated helper enters a package only after the user has read and
+ * signed §4 of docs/security-review.md (ADR 0026). Any of the ways in counts:
+ * the helper off the forbidden list, listed as package content (by either
+ * name), or allowElevation allowed. The signature is one line inside §4,
+ * name and date; anything else, "deferred" included, is not one.
+ */
+export function helperGate(
+  review: string,
+  forbidden: readonly string[] = FORBIDDEN_FILES,
+  files: Readonly<Record<string, string>> = PACKAGE_FILES,
+  capabilities: readonly string[] = ALLOWED_CAPABILITIES,
+): string[] {
+  const ways: string[] = [];
+  if (!forbidden.includes(HELPER)) ways.push(`${HELPER} is not in FORBIDDEN_FILES`);
+  if (Object.entries(files).flat().some((p) => p.toLowerCase().includes('lh-elevated'))) ways.push('PACKAGE_FILES carries the helper');
+  if (capabilities.some((c) => c.toLowerCase() === 'allowelevation')) ways.push('allowElevation is allowed');
+  if (ways.length === 0) return [];
+  // From "## 4." to the next "## ": a signature elsewhere does not count.
+  const section = /^## 4\.[^\n]*\n([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(review.replace(/\r\n/g, '\n'))?.[1] ?? '';
+  const lines = section.split('\n').filter((l) => l.startsWith('**توقيع §4:**'));
+  const signed = lines.length === 1 && /^\*\*توقيع §4:\*\* Mohamad Samer Albouti، 20\d\d-[01]\d-[0-3]\d$/.test(lines[0]!.trimEnd());
+  return signed ? [] : ways.map((w) => `${w}, but §4 of docs/security-review.md is not signed (ADR 0026)`);
+}
 
 /** `1.2.3` from package.json -> `1.2.3.0`. The fourth part stays 0: the Store reserves it. */
 export function msixVersion(semver: string): string {
