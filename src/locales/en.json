@@ -254,8 +254,6 @@
     "settings": {
       "licenses_title": "Open-source component licenses",
       "licenses_hint": "The libraries inside SpecFit, with the version, license and notice of each. License texts are in English, as their owners wrote them.",
-      "licenses_show": "Show licenses",
-      "licenses_hide": "Hide licenses",
       "licenses_count": "Components: {n}",
       "licenses_failed": "The list could not be opened.",
       "data_title": "Data on this laptop",

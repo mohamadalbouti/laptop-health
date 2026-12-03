@@ -535,7 +535,10 @@ describe('choices, language, theme, scan again, delete', () => {
       await ready();
       const box = screen.getByRole('region', { name: t('ui.settings.licenses_title') });
       expect(box.querySelector('details')).toBeNull();
-      fireEvent.click(within(box).getByRole('button', { name: t('ui.settings.licenses_show') }));
+      // One small button, after Delete all data, not a box of its own.
+      expect(box.textContent).toBe(t('ui.settings.licenses_title'));
+      expect(document.querySelector('.danger-zone')!.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      fireEvent.click(within(box).getByRole('button', { name: t('ui.settings.licenses_title') }));
       await waitFor(() => expect(box.querySelectorAll('details').length).toBeGreaterThan(100));
       expect(repeatedSentences(document.body)).toEqual([]);
       const item = [...box.querySelectorAll('details')].find((d) => d.textContent?.startsWith('option-ext'))!;
@@ -544,7 +547,7 @@ describe('choices, language, theme, scan again, delete', () => {
       item.open = true;
       fireEvent(item, new Event('toggle'));
       await waitFor(() => expect(item.querySelector('pre')?.textContent).toContain('Mozilla Public License'));
-      fireEvent.click(within(box).getByRole('button', { name: t('ui.settings.licenses_hide') }));
+      fireEvent.click(within(box).getByRole('button', { name: t('ui.settings.licenses_title') }));
       expect(box.querySelector('details')).toBeNull();
       cleanup();
     }

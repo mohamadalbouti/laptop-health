@@ -1,5 +1,5 @@
-// "Open-source component licenses" (ADR 0027), in the settings area at the
-// end of the page. The notices are generated at build time and are large, so
+// "Open-source component licenses" (ADR 0027), a small text button, the last
+// thing on the page. The notices are generated at build time and are large, so
 // they are a chunk of their own, loaded on the first click; a license text is
 // rendered only when its component is opened, always as a text node.
 
@@ -38,18 +38,11 @@ export function Licenses({ t }: { t: T }) {
   };
   return (
     <section class="licenses" aria-label={t('ui.settings.licenses_title')}>
-      <div class="licenses-head">
-        <div>
-          <b>{t('ui.settings.licenses_title')}</b>
-          <p class="hint">{t('ui.settings.licenses_hint')}</p>
-        </div>
-        <button type="button" class="btn ghost" aria-expanded={open} onClick={toggle}>
-          {t(open ? 'ui.settings.licenses_hide' : 'ui.settings.licenses_show')}
-        </button>
-      </div>
+      <button type="button" class="licenses-btn" aria-expanded={open} onClick={toggle}>{t('ui.settings.licenses_title')}</button>
       {open && failed ? <p role="status">{t('ui.settings.licenses_failed')}</p> : null}
       {open && notices ? (
         <>
+          <p class="hint">{t('ui.settings.licenses_hint')}</p>
           <p class="hint">{t('ui.settings.licenses_count', { n: notices.packages.length })}</p>
           <div class="licenses-list">
             {notices.packages.map((p) => <Component key={`${p.name}@${p.version}`} p={p} texts={notices.texts} />)}

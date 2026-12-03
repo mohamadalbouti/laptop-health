@@ -288,10 +288,10 @@ export function App({ bridge, now = Date.now }: AppProps) {
           </div>
         </>
       ) : null}
-      <Licenses t={t} />
       <DeleteData t={t} onDelete={() => void deleteAll()} />
       <footer>{t('ui.footer')}</footer>
       <p class="app-footer">{t('ui.app_footer', { version: APP_VERSION })}</p>
+      <Licenses t={t} />
     </div>
   );
 }
