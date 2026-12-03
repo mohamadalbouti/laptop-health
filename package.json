@@ -31,6 +31,8 @@
     "build:ui": "vite build",
     "tauri": "tauri",
     "check:no-network-tree": "tsx tools/check-no-network-tree.ts",
+    "gen:notices": "tsx tools/gen-notices.ts write",
+    "check:licenses": "tsx tools/gen-notices.ts check",
     "check:words": "tsx tools/check-words.ts",
     "build:msix": "npm run tauri -- build --no-bundle && tsx tools/build-msix.ts"
   },

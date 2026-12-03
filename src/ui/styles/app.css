@@ -44,6 +44,14 @@ h2 { font-size: 17px; margin-block: 0 12px; }
   border-radius: 8px; padding-block: 6px; padding-inline: 10px; font-family: inherit; font-size: 13.5px;
 }
 .confirm p { margin-block: 4px 8px; font-size: 13.5px; }
+/* Third-party licenses (ADR 0027): license texts are English, whatever the page direction. */
+.licenses { margin-block-start: 28px; padding: 14px; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); }
+.licenses-head { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+.licenses .hint { margin: 2px 0 0; }
+.licenses-list { max-block-size: 420px; overflow: auto; margin-block-start: 10px; }
+.licenses-list details { border-block-start: 1px solid var(--line); padding-block: 6px; }
+.licenses-list summary { cursor: pointer; }
+.licenses-list pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; margin-block: 8px; }
 /* Delete all data: its own red-edged box at the end of the page, far from the toolbar. */
 .danger-zone {
   display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;

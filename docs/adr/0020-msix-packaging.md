@@ -46,6 +46,7 @@ Partner Center**، ثم تُنسخ من صفحة Product identity كما هي (�
 | `Assets/Square150x150Logo.png` | كذلك |
 | `Assets/Square44x44Logo.png` | كذلك |
 | `Assets/Square71x71Logo.png` | كذلك |
+| `THIRD-PARTY-NOTICES.txt` | جذر المستودع، يولّده كل بناء (ADR 0027) |
 | `AppxManifest.xml` | مُصيَّر من القالب |
 
 - **الأيقونات داخل الحزمة:** السكربت يفك الحزمة بعد بنائها

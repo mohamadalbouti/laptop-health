@@ -47,6 +47,8 @@ SpecFit is made by **Mohamad Samer Albouti** · [zinadsec.com](https://zinadsec.
 
 © 2026 Mohamad Samer Albouti. All rights reserved. The source is public to
 read; it is not open source. See [LICENSE](LICENSE).
+Third-party components keep their own licenses:
+[THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
 
 ---
 
@@ -87,6 +89,7 @@ SpecFit تطبيق سطح مكتب لويندوز يقرأ عتاد لابتوب
 SpecFit من إنتاج **Mohamad Samer Albouti** · [zinadsec.com](https://zinadsec.com)
 
 © 2026 Mohamad Samer Albouti. جميع الحقوق محفوظة. الكود منشور للقراءة، وليس
-مفتوح المصدر. راجع [LICENSE](LICENSE).
+مفتوح المصدر. راجع [LICENSE](LICENSE). ومكوّنات الأطراف الأخرى برخصها:
+[THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
 
 </div>

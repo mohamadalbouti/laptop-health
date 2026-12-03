@@ -12,6 +12,7 @@ import { cmdError, DEFAULT_PREFS, type AppInfo, type Bridge, type Prefs, type Un
 import { applyLang, LANGS, translator, withoutUnlock, type Lang, type T } from './i18n.ts';
 import { applyProgress, finishedCount, STAGES, type ProgressMap } from './progress.ts';
 import { applyTheme, THEMES, type Theme } from './theme.ts';
+import { Licenses } from './Licenses.tsx';
 import { VerdictBox } from './Verdict.tsx';
 import { APP_VERSION } from './version.ts';
 import { Age, Ai, Overview, Security } from './tabs/main.tsx';
@@ -287,6 +288,7 @@ export function App({ bridge, now = Date.now }: AppProps) {
           </div>
         </>
       ) : null}
+      <Licenses t={t} />
       <DeleteData t={t} onDelete={() => void deleteAll()} />
       <footer>{t('ui.footer')}</footer>
       <p class="app-footer">{t('ui.app_footer', { version: APP_VERSION })}</p>
