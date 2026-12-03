@@ -104,10 +104,10 @@ table.d tbody th { font-weight: 600; }
 
 .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-block-end: 16px; }
 .tabs button {
-  background: transparent; border: 1px solid var(--line); color: var(--mut);
-  padding-block: 7px; padding-inline: 13px; border-radius: 8px; cursor: pointer; font-family: inherit; font-size: 13.5px;
+  background: var(--panel); border: 1px solid var(--line); color: var(--txt);
+  padding-block: 7px; padding-inline: 13px; border-radius: 8px; cursor: pointer; font-family: inherit; font-size: 13.5px; font-weight: 600;
 }
-.tabs button.on { background: var(--panel); color: var(--txt); border-color: var(--acc); }
+.tabs button.on { background: var(--acc); color: var(--on-acc); border-color: var(--acc); }
 
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin-block-end: 16px; }
 .card { padding: 14px; }

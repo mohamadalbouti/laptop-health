@@ -4,6 +4,7 @@ import { diagnosticsReport } from '../../engine/diagnostics.ts';
 import { FIELD_STATUSES } from '../../../schema/src/field.ts';
 import { Alert, CopyButton, KV, Section, Sys, Tag, type Tone } from '../components.tsx';
 import { msgText } from '../i18n.ts';
+import { APP_VERSION } from '../version.ts';
 import { isErr, type TabProps } from './shared.ts';
 
 const CEILING_TONE: Record<string, Tone> = { worth: 'ok', limited: 'warn', not_worth: 'bad', unknown: 'mut' };
@@ -79,7 +80,7 @@ export function Diagnostics({ t, p, round }: TabProps) {
           [t('ui.diag.schema'), `${d.schema.received ?? '-'} / ${d.schema.supported} (${t(`ui.diag.compat.${d.schema.compatibility}`)})`],
         ]} />
         {d.notes.map((m, i) => <p class="hint" key={i}>{msgText(t, m)}</p>)}
-        <CopyButton t={t} label={t('ui.copy.diag_report')} text={() => diagnosticsReport(d, t)} />
+        <CopyButton t={t} label={t('ui.copy.diag_report')} text={() => diagnosticsReport(d, t, APP_VERSION)} />
         <p class="hint">{t('ui.diag.copy_hint')}</p>
       </Section>
       <Section title={t('ui.diag.stages_title')} hint={t('ui.diag.stages_hint')}>
