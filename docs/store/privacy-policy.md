@@ -3,7 +3,8 @@
 Draft for publication on zinadsec.com (ADR 0019 §7). The English text comes
 first and the Arabic text follows. Both say the same thing.
 
-Effective date: on first publication in the Microsoft Store.
+Effective date / تاريخ السريان: **YYYY-MM-DD** (the publisher writes the real
+date on publication day; not published with this placeholder).
 
 ---
 
@@ -92,9 +93,9 @@ private package storage.
 ### How to delete your data
 
 - **In the app:** the "Delete all data" button removes your preferences and
-  your measurement history.
+  your measurement history. It does not remove WebView2's temporary files.
 - **Uninstall:** uninstalling SpecFit from Windows removes the app and the
-  data Windows keeps for it.
+  data Windows keeps for it, including WebView2's temporary files.
 
 ### Copying a report
 
@@ -128,9 +129,12 @@ service), it will:
 Any change to this policy will be published on zinadsec.com with a new
 effective date.
 
-### Contact
+### If you contact us
 
-Questions or requests: **support@zinadsec.com**
+If you write to **support@zinadsec.com**, the publisher receives your email
+address and your message. They are used only to reply to you, and are
+deleted when they are no longer needed. You can ask for them to be deleted
+at any time, by writing to the same address. The app itself sends no email.
 
 ---
 
@@ -207,9 +211,10 @@ SpecFit. كل ما يحفظه SpecFit مذكور في القسم التالي، 
 
 ### كيف تحذف بياناتك
 
-- **من داخل التطبيق:** زر "حذف كل البيانات" يحذف تفضيلاتك وسجل القياسات.
+- **من داخل التطبيق:** زر "حذف كل البيانات" يحذف تفضيلاتك وسجل القياسات. ولا
+  يحذف ملفات WebView2 المؤقتة.
 - **إلغاء التثبيت:** إلغاء تثبيت SpecFit من ويندوز يحذف التطبيق والبيانات
-  التي يحفظها ويندوز له.
+  التي يحفظها ويندوز له، ومنها ملفات WebView2 المؤقتة.
 
 ### نسخ التقرير
 
@@ -239,6 +244,8 @@ SpecFit أداة تشخيص وفرز، وليس مضاد فيروسات. يعر�
 
 أي تغيير في هذه السياسة يُنشر على zinadsec.com مع تاريخ سريان جديد.
 
-### للتواصل
+### إن تواصلت معنا
 
-للأسئلة والطلبات: **support@zinadsec.com**
+إن راسلت **support@zinadsec.com** يستلم الناشر بريدك ورسالتك، ويستعملهما للرد
+عليك فقط، ويحذفهما حين لا تعود حاجة إليهما. وتستطيع طلب حذفهما في أي وقت
+بمراسلة العنوان نفسه. التطبيق نفسه لا يرسل أي بريد.

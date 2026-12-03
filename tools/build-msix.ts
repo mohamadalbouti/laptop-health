@@ -16,7 +16,7 @@ import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 import { judgeBinary, readMarker } from './lib/dev-fallback.ts';
-import { checkIdentity, checkManifest, checkPackage, msixVersion, PACKAGE_FILES, renderManifest } from './lib/msix.ts';
+import { checkIdentity, checkManifest, checkPackage, helperGate, msixVersion, PACKAGE_FILES, renderManifest } from './lib/msix.ts';
 import { walk } from './lib/walk.ts';
 
 const OUT = 'src-tauri/target/msix';
@@ -47,6 +47,9 @@ function findMakeappx(): string {
 
 const sha256 = (path: string): string => createHash('sha256').update(readFileSync(path)).digest('hex');
 const pkgPath = (root: string, full: string): string => relative(root, full).split(sep).join('/');
+
+const gate = helperGate(readFileSync('docs/security-review.md', 'utf8'));
+if (gate.length > 0) die(gate.join('\n'));
 
 const exe = PACKAGE_FILES['laptop-health.exe']!;
 if (!existsSync(exe)) die(`${exe} is missing: run \`npm run tauri -- build\` first`);
