@@ -72,6 +72,23 @@ The only capability in the manifest is `runFullTrust`.
   usage figures from other processes, and the TCP table with owning
   processes are not available to AppContainer apps. These are the core of
   the product.
+- **WACK "Blocked executables" (optional test, fails; overall result PASS).**
+  It lists process-launch APIs and matches names in the file's bytes. Each
+  reference in `laptop-health.exe` 1.0.0:
+  - `CreateProcessW`: the Rust standard library. The packaged app uses it
+    for one program, `powercfg.exe` from System32 (the battery report).
+  - `ShellExecuteExW`: the Unlock code (ADR 0013). It starts only
+    `lh-elevated.exe`, which is not in the package, so it is never reached.
+  - `ShellExecuteW`: Tauri's own WebView2 error dialog, for its link.
+  - `cmd.exe`, `\cmd.exe`: text inside the Rust standard library's support
+    for batch files. The app runs no batch file.
+  - `powershell.exe`: advice text shown to the user (`ui.sec.steps.parent`).
+  - `cSI`, `ReG`: chance byte sequences in machine code, not names.
+  - `cmd` alone: a three-letter match. The app does not start `cmd`.
+
+  On Windows in S mode `powercfg.exe` may be blocked. The code then reports
+  the battery capacity as unavailable and the rest of the scan goes on. This
+  was read in the code, not run on an S mode device.
 - **"The app closes right away."** It was started elevated. This is
   intended (ADR 0018). Ask for it to be run as a standard user.
 - **Antivirus wording (policy 10.1.1):** the listing and the app say
