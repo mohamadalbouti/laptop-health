@@ -49,8 +49,9 @@ fn main() -> std::process::ExitCode {
     // elevation cannot be read counts as elevated.
     let elevated = native_text::must_refuse(lh_collector::ffi::token::elevation());
     if elevated {
-        let t = native_text::elevated_refusal();
-        ffi::error_box(&t.title, &t.body);
+        ffi::error_box(&native_text::elevated_refusal(native_text::Lang::of(
+            ffi::ui_langid(),
+        )));
         return std::process::ExitCode::from(4);
     }
     let own = lh_collector::elevation::verify::own_image();
@@ -88,8 +89,10 @@ fn main() -> std::process::ExitCode {
     match result {
         Ok(Ok(())) => std::process::ExitCode::SUCCESS,
         _ => {
-            let t = native_text::start_failure(webview2::installed());
-            ffi::error_box(&t.title, &t.body);
+            ffi::error_box(&native_text::start_failure(
+                native_text::Lang::of(ffi::ui_langid()),
+                webview2::installed(),
+            ));
             std::process::ExitCode::from(1)
         }
     }
