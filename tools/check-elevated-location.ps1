@@ -5,20 +5,38 @@
 # valid pipe name. Code 2 (bad arguments) would mean it looked at the
 # caller's input before its own location.
 #
-# Needs an elevated shell and the built helper. CI runs it on the elevated
-# runner; a developer may run it from an elevated PowerShell. It copies the
-# helper to a fresh folder that grants Users modify, and deletes it after.
+# The control: the same file in a folder only administrators can change
+# (Program Files) must pass the location check and exit with code 2 for its
+# missing argument. Without it, a helper that always refused would pass.
+#
+# CI only, on the elevated runner: it starts, elevated, a file from a folder
+# every user may write to. On a real machine that is the very attack.
 
 param([string]$Helper = (Join-Path $PSScriptRoot '..\src-tauri\target\release\lh-elevated.exe'))
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
+if ($env:GITHUB_ACTIONS -ne 'true') {
+    throw 'check-elevated-location.ps1 is for CI only: it runs a file elevated from a user-writable folder.'
+}
+
 $id = [Security.Principal.WindowsIdentity]::GetCurrent()
 if (-not (New-Object Security.Principal.WindowsPrincipal $id).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
     throw 'Run this elevated: without elevation the helper has no location check to make.'
 }
 
+function Invoke-Helper([string]$Exe, [string]$Arguments) {
+    $si = New-Object Diagnostics.ProcessStartInfo $Exe, $Arguments
+    $si.UseShellExecute = $false
+    $si.RedirectStandardError = $true
+    $p = [Diagnostics.Process]::Start($si)
+    $err = $p.StandardError.ReadToEnd()
+    $p.WaitForExit()
+    [pscustomobject]@{ Code = $p.ExitCode; Err = $err.Trim() }
+}
+
+$safe = Join-Path $env:ProgramFiles ('specfit-location-' + [guid]::NewGuid().ToString('N'))
 $dir = Join-Path $env:TEMP ('specfit-location-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $dir | Out-Null
 try {
@@ -30,19 +48,26 @@ try {
 
     $failed = $false
     foreach ($a in @('', '--wrong', ('--pipe lh-elevated-' + ('0' * 32)))) {
-        $si = New-Object Diagnostics.ProcessStartInfo $exe, $a
-        $si.UseShellExecute = $false
-        $si.RedirectStandardError = $true
-        $p = [Diagnostics.Process]::Start($si)
-        $err = $p.StandardError.ReadToEnd()
-        $p.WaitForExit()
-        $ok = $p.ExitCode -eq 4 -and $err -match 'refusing to run elevated from a location'
-        Write-Host ("{0}: args '{1}' -> exit {2}; {3}" -f $(if ($ok) { 'ok' } else { 'FAIL' }), $a, $p.ExitCode, $err.Trim())
+        $r = Invoke-Helper $exe $a
+        # The reason too: "Unreadable" or "NotLocal" would be a broken check.
+        $ok = $r.Code -eq 4 -and $r.Err -match 'refusing to run elevated from a location' -and $r.Err -match '\(Writable \{'
+        Write-Host ("{0}: writable, args '{1}' -> exit {2}; {3}" -f $(if ($ok) { 'ok' } else { 'FAIL' }), $a, $r.Code, $r.Err)
         if (-not $ok) { $failed = $true }
     }
+
+    New-Item -ItemType Directory -Path $safe | Out-Null
+    $exe = Join-Path $safe 'lh-elevated.exe'
+    Copy-Item -LiteralPath $Helper -Destination $exe
+    $r = Invoke-Helper $exe ''
+    $ok = $r.Code -eq 2 -and $r.Err -match 'without a valid --pipe name'
+    Write-Host ("{0}: protected, no args -> exit {1}; {2}" -f $(if ($ok) { 'ok' } else { 'FAIL' }), $r.Code, $r.Err)
+    if (-not $ok) { $failed = $true }
+
     if ($failed) { exit 1 }
     Write-Host 'elevated-location: PASS'
 }
 finally {
-    Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue
+    foreach ($d in $dir, $safe) {
+        Remove-Item -LiteralPath $d -Recurse -Force -ErrorAction SilentlyContinue
+    }
 }
