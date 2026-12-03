@@ -62,6 +62,7 @@ tauri = { version = "2.13.0", default-features = false, features = ["wry", "comp
 version = "0.62.2"
 features = [
     "Win32_Foundation",
+    "Win32_Globalization",
     "Win32_Security",
     "Win32_Security_Authorization",
     "Win32_Storage_FileSystem",

@@ -12,7 +12,7 @@ import { FIXTURE_NAMES, rawFixture } from '../../tests/helpers/fixtures.ts';
 import { App } from './App.tsx';
 import { DEFAULT_PREFS, type AppInfo, type Bridge, type Prefs, type UnlockOutcome } from './bridge.ts';
 import type { HistoryRecord } from '../engine/history.ts';
-import { missingKeys, translator, type Lang } from './i18n.ts';
+import { keysOf, missingKeys, PLAIN_NUMBERS, translator, type Lang } from './i18n.ts';
 import type { ProgressEvent } from './progress.ts';
 import { TAB_KEYS } from './tabs/shared.ts';
 
@@ -216,6 +216,40 @@ describe('no administrator rights (SPEC-WINDOWS-V1 §7)', () => {
     }
   });
 
+  // ADR 0024 §2: "press Unlock" only with a button to press, and one box per
+  // tab about administrator rights, with no sentence said twice.
+  for (const lang of ['en', 'ar'] as Lang[]) {
+    for (const [what, info] of [
+      ['no helper beside the app', { packaged: false, unlockAvailable: false }],
+      ['Store edition', { packaged: true, unlockAvailable: false }],
+      ['Unlock available', { packaged: false, unlockAvailable: true }],
+    ] as const) {
+      it(`one administrator-rights box per tab, Unlock named only with its button: ${what} (${lang})`, async () => {
+        render(<App bridge={fakeBridge({ fixture: 'synth-no-admin', info, prefs: { ...DEFAULT_PREFS, lang } })} />);
+        await ready();
+        const t = translator(lang);
+        const titles = [t('ui.unlock.needs_title'), t('ui.no_unlock.title')];
+        let boxes = 0;
+        for (const tab of TAB_KEYS) {
+          fireEvent.click(screen.getByRole('tab', { name: t(`ui.tab.${tab}`) }));
+          const pane = screen.getByRole('tabpanel');
+          const text = pane.textContent ?? '';
+          const found = [...pane.querySelectorAll('.alert > b')].filter((b) => titles.includes(b.textContent ?? ''));
+          expect(found.length, tab).toBeLessThanOrEqual(1);
+          boxes += found.length;
+          if (!info.unlockAvailable) expect(text, tab).not.toContain('Unlock');
+          for (const p of [t('risk.note.unlock_adds_paths'), t('ui.no_unlock.sec_paths'), t('ui.store.not_available'), t('ui.store.sec_services'), t('ui.unlock.not_available')]) {
+            expect(text.split(p).length - 1, `${tab}: ${p}`).toBeLessThanOrEqual(1);
+          }
+          // The Store reason opens two sentences; only one may be on a tab.
+          const opening = lang === 'en' ? 'This edition from the Microsoft Store' : 'تعمل هذه النسخة من متجر مايكروسوفت';
+          expect(text.split(opening).length - 1, tab).toBeLessThanOrEqual(1);
+        }
+        expect(boxes).toBeGreaterThanOrEqual(4);
+      });
+    }
+  }
+
   it('a packaged copy WITH the helper keeps Unlock (the update after approval)', async () => {
     render(<App bridge={fakeBridge({ fixture: 'synth-no-admin', info: { packaged: true, unlockAvailable: true } })} />);
     await ready();
@@ -245,6 +279,57 @@ describe('no administrator rights (SPEC-WINDOWS-V1 §7)', () => {
       const keys = ['needs_title', 'not_available', 'failed_title', 'outcome.location', 'outcome.rejected', 'outcome.helper_failed', 'outcome.timeout', 'outcome.unavailable'];
       for (const k of keys) expect(t(`ui.unlock.${k}`)).not.toMatch(/writable|helper|elevat|قابل للكتابة|المساعد|المرتفع/i);
     }
+  });
+});
+
+describe('numbers that name a thing have no thousands separator', () => {
+  for (const lang of ['en', 'ar'] as Lang[]) {
+    it(`years and resolutions plain, counts grouped (${lang})`, () => {
+      const t = translator(lang);
+      for (const key of ['ui.upgrade.cpu_value', 'reco.ceiling.limited', 'reco.ceiling.worth']) {
+        expect(t(key, { year: 2020 })).toContain('2020');
+      }
+      expect(t('ui.hw.resolution', { w: 1920, h: 1080, hz: 60 })).toMatch(/1920.*1080/);
+      expect(t('diag.value.items', { count: 2020 })).toContain('2,020');
+      // Every placeholder that looks like a year, an id or a port is covered.
+      const names = new Set(keysOf(lang).flatMap((k) => [...t(k).matchAll(/\{([A-Za-z0-9_]+)\}/g)].map((m) => m[1]!)));
+      for (const n of names) if (/^(year|.*Year|pid|.*Pid|port|.*Port|build)$/.test(n)) expect(PLAIN_NUMBERS.has(n), n).toBe(true);
+    });
+
+    it(`no tab shows a year with a separator, on every fixture (${lang})`, async () => {
+      for (const name of FIXTURE_NAMES) {
+        render(<App bridge={fakeBridge({ fixture: name, prefs: { ...DEFAULT_PREFS, lang } })} />);
+        await ready();
+        fireEvent.click(screen.getByRole('tab', { name: translator(lang)('ui.tab.upgrade') }));
+        // Money and sizes may be grouped; 1990-2039 with a comma is a year only
+        // when no unit follows it.
+        const text = screen.getByRole('tabpanel').textContent ?? '';
+        expect([...text.matchAll(/.{0,12}\b(?:1,99\d|2,0[0-3]\d)\b.{0,8}/g)].map((m) => m[0]).filter((x) => !/(?:GB|NOK|غ)/.test(x)), name).toEqual([]);
+        cleanup();
+      }
+    });
+  }
+});
+
+describe('search in Running in background', () => {
+  it('filters all four lists, and says when nothing matches', async () => {
+    render(<App bridge={fakeBridge({ fixture: 'synth-miner' })} />);
+    await ready();
+    fireEvent.click(screen.getByRole('tab', { name: 'Running in background' }));
+    const pane = screen.getByRole('tabpanel');
+    const items = () => pane.querySelectorAll('tbody tr, .plist > li').length;
+    const before = items();
+    expect(before).toBeGreaterThan(0);
+    const first = pane.querySelector('tbody tr b, .plist > li b')!.textContent!;
+    const box = within(pane).getByRole('searchbox');
+    fireEvent.input(box, { target: { value: first.toUpperCase() } });
+    await waitFor(() => expect(items()).toBeGreaterThan(0));
+    expect(pane.textContent).toContain(first);
+    fireEvent.input(box, { target: { value: 'no-such-program-anywhere' } });
+    await waitFor(() => expect(items()).toBe(0));
+    expect(within(pane).getAllByText('Nothing here matches the search.').length).toBeGreaterThan(0);
+    fireEvent.input(box, { target: { value: '' } });
+    await waitFor(() => expect(items()).toBe(before));
   });
 });
 

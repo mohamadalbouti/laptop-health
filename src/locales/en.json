@@ -187,7 +187,8 @@
       "fields": "Fields (path | source | status | value)",
       "derived": "Derived results",
       "issues": "Normalizer repairs",
-      "section_errors": "Sections that failed"
+      "section_errors": "Sections that failed",
+      "app": "SpecFit version"
     },
     "export": {
       "full_warning": {
@@ -334,16 +335,13 @@
         "location": "To protect you, Unlock only works when the app is installed in a protected place, and this copy is running from a folder that other programs can change. Install the app (for example in Program Files), open it from there, and press Unlock again. Everything else below is complete.",
         "different_user": "The administrator rights belong to another account. Unlock only works when you are signed in as an administrator yourself.",
         "rejected": "To protect you, these readings were not used: the part that read them could not be confirmed as belonging to this app.",
-        "helper_failed": "The extra readings could not start, or stopped early. Try Unlock again.",
-        "timeout": "The extra readings took too long. Try Unlock again.",
+        "helper_failed": "The extra readings could not start, or stopped early. Scan again, then press Unlock.",
+        "timeout": "The extra readings took too long. Scan again, then press Unlock.",
         "unavailable": "The part that reads these is not installed with this copy of the app."
       }
     },
     "store": {
-      "needs_title": "Some readings need administrator rights",
       "not_available": "This edition from the Microsoft Store runs without administrator rights, so it does not read these values.",
-      "overview_needs_admin": "{count} fields need administrator rights.",
-      "sec_paths": "Some program paths and signatures need administrator rights. The other indicators are already computed.",
       "sec_services": "This edition from the Microsoft Store runs without administrator rights, so this tab does not check programs that run as Windows services or with administrator rights. The checks here cover only the programs it can read."
     },
     "verdict": {
@@ -648,7 +646,9 @@
         "startup_folder_common": "Startup folder (all users)",
         "startup_folder_user": "Startup folder (your account)",
         "other": "Other"
-      }
+      },
+      "filter": "Search programs, startup, tasks and services",
+      "no_match": "Nothing here matches the search."
     },
     "hw": {
       "cpu": "Processor",
@@ -807,12 +807,17 @@
       }
     },
     "native": {
-      "elevated_refused_title": "SpecFit does not run with administrator rights",
-      "elevated_refused_body": "SpecFit was started with administrator rights, so it will not open. Its window shows text that other programs on this computer can control, so the window never runs with administrator rights.\n\nClose this message and start SpecFit normally, without “Run as administrator”. Where the Unlock button is available, it asks Windows for administrator rights only for a small separate helper that reads the extra values and then closes.\n\nIf this computer starts every program with administrator rights (User Account Control is turned off), SpecFit cannot run on it.",
+      "elevated_refused_title": "SpecFit",
+      "elevated_refused_body": "SpecFit can't run as administrator. For your safety, it only runs with normal rights. Close this message and open SpecFit normally, without \"Run as administrator\".\n\nIf this computer runs every program as administrator (User Account Control is off), SpecFit can't run on it.",
       "webview2_missing_title": "SpecFit needs Microsoft Edge WebView2",
       "webview2_missing_body": "SpecFit draws its window with the Microsoft Edge WebView2 Runtime, and it is not installed on this computer. It is part of Windows 11 and of up-to-date Windows 10.\n\nInstall the WebView2 Runtime from Microsoft (search for “WebView2 Runtime”), or run Windows Update, then start SpecFit again.",
       "start_failed_title": "SpecFit could not start",
       "start_failed_body": "SpecFit could not open its window. Nothing on this computer was changed.\n\nRestart the computer and try again. If it still does not start, contact support@zinadsec.com."
+    },
+    "no_unlock": {
+      "title": "Some readings need administrator rights",
+      "needs_admin": "{count} fields need administrator rights.",
+      "sec_paths": "Some program paths and signatures need administrator rights. The other indicators are already computed."
     }
   }
 }

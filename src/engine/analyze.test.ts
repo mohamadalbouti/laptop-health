@@ -144,7 +144,7 @@ describe('message keys', () => {
       const p = prepare(rawFixture(name));
       collectKeys(p, keys);
       for (const profile of PROFILE_KEYS) for (const ai of AI_KEYS) collectKeys(evaluate(p, profile, ai), keys);
-      if (p.diagnostics.status === 'ok') diagnosticsReport(p.diagnostics, (k) => (keys.add(k), k));
+      if (p.diagnostics.status === 'ok') diagnosticsReport(p.diagnostics, (k) => (keys.add(k), k), '1.0.0');
     }
     expect(keys.size).toBeGreaterThan(40);
     const missing = [...keys].filter((k) => !EN.has(k) || !AR.has(k));

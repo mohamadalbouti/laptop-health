@@ -86,6 +86,10 @@ fn a_malformed_name_or_an_extra_argument_exits_at_once() {
     ] {
         let mut c = helper(&args);
         assert_eq!(exit_code(&mut c, 10), i32::from(exit::BAD_ARGS), "{args:?}");
+        let mut err = String::new();
+        use std::io::Read;
+        c.stderr.take().unwrap().read_to_string(&mut err).unwrap();
+        assert!(err.contains("without a valid --pipe name"), "{err}");
     }
     // Nothing was created under the good name.
     assert!(Pipe::open(&good).is_err());
