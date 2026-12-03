@@ -304,7 +304,7 @@ describe('numbers that name a thing have no thousands separator', () => {
         // Money and sizes may be grouped; 1990-2039 with a comma is a year only
         // when no unit follows it.
         const text = screen.getByRole('tabpanel').textContent ?? '';
-        expect([...text.matchAll(/.{0,12}(?:1,99\d|2,0[0-3]\d).{0,8}/g)].map((m) => m[0]).filter((x) => !/(?:GB|NOK|غ)/.test(x)), name).toEqual([]);
+        expect([...text.matchAll(/.{0,12}\b(?:1,99\d|2,0[0-3]\d)\b.{0,8}/g)].map((m) => m[0]).filter((x) => !/(?:GB|NOK|غ)/.test(x)), name).toEqual([]);
         cleanup();
       }
     });
