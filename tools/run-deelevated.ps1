@@ -62,16 +62,28 @@ try {
     New-LocalUser -Name $name -Password $password -AccountNeverExpires -PasswordNeverExpires -Description 'CI: de-elevated test run' | Out-Null
     Add-LocalGroupMember -Group $usersGroup -Member $name -ErrorAction SilentlyContinue
     Start-Service seclogon
-    $cred = New-Object System.Management.Automation.PSCredential($name, $password)
 
     foreach ($exe in $exes) {
-        $out = Join-Path $env:RUNNER_TEMP 'deelevated-stdout.txt'
-        $err = Join-Path $env:RUNNER_TEMP 'deelevated-stderr.txt'
         Write-Host "==> $exe (as $name, not elevated)"
-        $p = Start-Process -FilePath $exe -WorkingDirectory (Split-Path -Parent $exe) `
-            -Credential $cred -LoadUserProfile -PassThru -Wait `
-            -RedirectStandardOutput $out -RedirectStandardError $err
-        Get-Content $out, $err | Write-Host
+        # Not Start-Process: it opens the process by id after starting it, and
+        # fails ("the process has exited") when a short test program is already
+        # gone. Process.Start keeps the handle it was given.
+        $si = New-Object System.Diagnostics.ProcessStartInfo $exe
+        $si.WorkingDirectory = Split-Path -Parent $exe
+        $si.UseShellExecute = $false
+        $si.CreateNoWindow = $true
+        $si.LoadUserProfile = $true
+        $si.UserName = $name
+        $si.Password = $password
+        $si.RedirectStandardOutput = $true
+        $si.RedirectStandardError = $true
+        $p = [System.Diagnostics.Process]::Start($si)
+        # Both at once: reading one to its end first can block on the other.
+        $out = $p.StandardOutput.ReadToEndAsync()
+        $err = $p.StandardError.ReadToEndAsync()
+        $p.WaitForExit()
+        Write-Host $out.Result
+        Write-Host $err.Result
         if ($p.ExitCode -ne 0) {
             Write-Host "<== exit code $($p.ExitCode)"
             $failed += $exe
