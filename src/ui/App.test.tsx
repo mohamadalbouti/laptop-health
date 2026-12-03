@@ -9,7 +9,9 @@ import { readFileSync } from 'node:fs';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/preact';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { FIXTURE_NAMES, rawFixture } from '../../tests/helpers/fixtures.ts';
+import { repeatedSentences } from '../../tests/helpers/repeated-text.ts';
 import { App } from './App.tsx';
+import { Sys } from './components.tsx';
 import { DEFAULT_PREFS, type AppInfo, type Bridge, type Prefs, type UnlockOutcome } from './bridge.ts';
 import type { HistoryRecord } from '../engine/history.ts';
 import { keysOf, missingKeys, PLAIN_NUMBERS, translator, type Lang } from './i18n.ts';
@@ -279,6 +281,91 @@ describe('no administrator rights (SPEC-WINDOWS-V1 §7)', () => {
       const keys = ['needs_title', 'not_available', 'failed_title', 'outcome.location', 'outcome.rejected', 'outcome.helper_failed', 'outcome.timeout', 'outcome.unavailable'];
       for (const k of keys) expect(t(`ui.unlock.${k}`)).not.toMatch(/writable|helper|elevat|قابل للكتابة|المساعد|المرتفع/i);
     }
+  });
+});
+
+// ADR 0025 §1: no sentence twice on the screen, in or out of a box, whatever
+// the tab. The whole page is read, not only the tab panel: the verdict above
+// and the footer below are on the same screen.
+describe('no sentence is said twice', () => {
+  it('the check itself sees a repeat in a box, a note and a table', () => {
+    const div = document.createElement('div');
+    div.append(...['p', 'td', 'p', 'td'].map((tag) => Object.assign(document.createElement(tag), { textContent: 'Some paths need administrator rights. Other text here is fine, 3 of 4' })));
+    expect(repeatedSentences(div)).toEqual(['Some paths need administrator rights', 'Other text here is fine, 3 of 4']);
+  });
+
+  const STORE = { packaged: true, unlockAvailable: false };
+  const EDITIONS = [
+    ['Store edition', STORE, FIXTURE_NAMES],
+    ['no helper beside the app', { packaged: false, unlockAvailable: false }, ['synth-no-admin', 'synth-miner']],
+    ['Unlock available', { packaged: false, unlockAvailable: true }, ['synth-no-admin', 'synth-miner']],
+    ['after a declined Unlock', { packaged: false, unlockAvailable: true }, ['synth-no-admin']],
+  ] as const;
+  for (const lang of ['en', 'ar'] as Lang[]) {
+    for (const [what, info, fixtures] of EDITIONS) {
+      it(`on every tab: ${what} (${lang})`, async () => {
+        const t = translator(lang);
+        const found: string[] = [];
+        for (const fixture of fixtures) {
+          render(<App bridge={fakeBridge({ fixture, info, unlock: 'declined', prefs: { ...DEFAULT_PREFS, lang } })} now={() => 4000} />);
+          await ready();
+          if (what === 'after a declined Unlock') {
+            fireEvent.click(screen.getAllByRole('button', { name: t('ui.unlock.button') })[0]!);
+            await screen.findByText(t('ui.unlock.failed_title'));
+          }
+          for (const tab of TAB_KEYS) {
+            fireEvent.click(screen.getByRole('tab', { name: t(`ui.tab.${tab}`) }));
+            found.push(...repeatedSentences(document.body).map((s) => `${fixture}, ${tab}: ${s}`));
+          }
+          cleanup();
+        }
+        expect(found).toEqual([]);
+      });
+    }
+  }
+});
+
+describe('drives and paths keep their own direction in Arabic (ADR 0025 §2)', () => {
+  it('a drive is isolated and has no colon to land on the wrong side', async () => {
+    const raw = structuredClone(rawFixture('synth-i7-1360p')) as Record<string, unknown>;
+    const GB = 1024 ** 3;
+    const vol = (id: string) => ({ deviceId: id, label: 'بيانات', fileSystem: 'NTFS', sizeBytes: 100 * GB, freeBytes: 8 * GB });
+    raw.volumes = { status: 'ok', source: 'synthetic', value: [vol('C:'), vol('D:')] };
+    render(<App bridge={fakeBridge({ fixture: 'synth-i7-1360p', raw, prefs: { ...DEFAULT_PREFS, lang: 'ar' } })} />);
+    await ready();
+    const t = translator('ar');
+    for (const [tab, drive, sentence] of [
+      ['overview', 'C', 'القسم C ممتلئ بنسبة 92%.'],
+      ['upgrade', 'C, D', 'القسم C, D ممتلئ'],
+      ['storage', 'C', 'القسم C بيانات'],
+    ] as const) {
+      fireEvent.click(screen.getByRole('tab', { name: t(`ui.tab.${tab}`) }));
+      const pane = screen.getByRole('tabpanel');
+      expect(pane.textContent, tab).toContain(sentence);
+      expect(pane.textContent, tab).not.toMatch(/\b[CD]:/);
+      expect([...pane.querySelectorAll('bdi')].find((b) => b.textContent === drive)?.getAttribute('dir'), tab).toBe('ltr');
+    }
+  });
+
+  it('every path shown is isolated as LTR, an Arabic folder first too', async () => {
+    const t = translator('ar');
+    let paths = 0;
+    for (const fixture of FIXTURE_NAMES) {
+      render(<App bridge={fakeBridge({ fixture, prefs: { ...DEFAULT_PREFS, lang: 'ar' } })} />);
+      await ready();
+      for (const tab of TAB_KEYS) {
+        fireEvent.click(screen.getByRole('tab', { name: t(`ui.tab.${tab}`) }));
+        for (const b of screen.getByRole('tabpanel').querySelectorAll('bdi')) {
+          if (!/\\/.test(b.textContent ?? '')) continue;
+          paths++;
+          expect(b.getAttribute('dir'), b.textContent ?? '').toBe('ltr');
+        }
+      }
+      cleanup();
+    }
+    expect(paths).toBeGreaterThan(20);
+    render(<Sys text={'\\مجلد\\a.exe'} />);
+    expect(document.querySelector('bdi')?.getAttribute('dir')).toBe('ltr');
   });
 });
 

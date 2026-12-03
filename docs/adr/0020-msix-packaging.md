@@ -18,7 +18,7 @@ Tauri 2 يُخرج MSI وNSIS، لا MSIX. والمتجر يقبل MSI/EXE أي�
 - `packaging/msix/AppxManifest.xml` في المستودع، بأربع قيم فقط تُملأ وقت
   البناء: `{{IDENTITY_NAME}}` و`{{PUBLISHER}}` و`{{PUBLISHER_DISPLAY_NAME}}`
   و`{{VERSION}}`. لا شيء آخر مولّد.
-- `npm run build:msix` (`tools/build-msix.ts`): بعد `npm run tauri -- build`.
+- `npm run build:msix` (`tools/build-msix.ts`): يبني التطبيق أولاً ثم يغلّفه (ADR 0025 §3).
   `makeappx.exe` من أحدث Windows SDK مثبّت (أو `MAKEAPPX`). أداة بناء لا
   تُشحن، مسجّلة في ADR 0008.
 - **رُفض:** `bundle.targets` في Tauri (لا MSIX)، وMSIX Packaging Tool (تفاعلية

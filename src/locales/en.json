@@ -74,13 +74,13 @@
       "none": "No indicators worth review were found in what this scan can see."
     },
     "coverage": {
-      "indicator_complete": "Checked for this indicator: {evaluated} of {total} running programs. None was blocked for lack of rights.",
-      "indicator": "Checked for this indicator: {evaluated} of {total} running programs. Needing elevated rights: {needsAdmin}, of which system services: {services}, and system processes or programs started elevated in your session: {inSession}. No program you started from your account without elevation is blocked for lack of rights.",
-      "indicator_other_sessions": "Checked for this indicator: {evaluated} of {total} running programs. Needing elevated rights: {needsAdmin}, of which system services: {services}, system processes or programs started elevated in your session: {inSession}, and programs in other users' sessions: {otherSessions}. No program you started from your account without elevation is blocked for lack of rights."
+      "indicator_complete": "{evaluated} of {total}",
+      "indicator": "{evaluated} of {total}. Need elevated rights: {needsAdmin} (services: {services}, in your session: {inSession})",
+      "indicator_other_sessions": "{evaluated} of {total}. Need elevated rights: {needsAdmin} (services: {services}, in your session: {inSession}, in other sessions: {otherSessions})"
     },
     "excluded": {
       "signed_in_writable": "Evaluated and set aside: the file is in a writable location but has a valid signature.",
-      "signed_in_protected": "Evaluated and set aside: everything this entry starts is a signed file in a location your account cannot write to."
+      "signed_in_protected": "Evaluated and set aside: everything these entries start is a signed file in a location your account cannot write to."
     },
     "note": {
       "not_antivirus": "This is a triage tool, not an antivirus. It shows indicators worth review; it cannot confirm or rule out malware.",
@@ -124,7 +124,7 @@
       "storage_hdd_to_ssd": "Replace the HDD with an SSD (top priority): the biggest speed gain for the money.",
       "storage_emmc": "eMMC storage is usually soldered and cannot be replaced. Check the service manual for a free M.2 slot; if there is none, this storage is the ceiling of this laptop.",
       "storage_sata_to_nvme": "Move to NVMe: your SSD uses the SATA bus. If the board has an M.2 NVMe slot, read speeds multiply.",
-      "free_space": "Free up space: {volumes} is more than 85% full. Use Storage Sense or Disk Cleanup.",
+      "free_space": "Free up space: drive {volumes} is more than 85% full. Use Storage Sense or Disk Cleanup.",
       "enable_virtualization": "Enable virtualization in the firmware (BIOS/UEFI): free and immediate. Look for Intel VT-x, AMD-V or SVM Mode.",
       "battery_replace": "Replace the battery: its health is only {pct}%."
     },
@@ -253,7 +253,7 @@
     },
     "settings": {
       "data_title": "Data on this laptop",
-      "data_hint": "Your saved choices and the scan history. Nothing leaves this laptop.",
+      "data_hint": "Your saved choices and the scan history.",
       "language": "Language",
       "theme": "Theme",
       "delete": "Delete all data",
@@ -446,7 +446,7 @@
       "risk_title": "Indicators worth review",
       "open_sec": "Open the mining & stealth check",
       "low_space_title": "Low free space",
-      "low_space": "is {pct}% full.",
+      "low_space": "Drive {drive} is {pct}% full.",
       "top_ram": "Top 5 by memory",
       "top_cpu": "Top 5 by processor",
       "sample": "Measured over {sec} seconds"
@@ -498,6 +498,10 @@
       },
       "checked_title": "What exactly was checked",
       "checked_hint": "Each indicator alone is weak. The strength is in several indicators on the same program.",
+      "checked_col_indicator": "Indicator",
+      "checked_col_how": "What it looks for",
+      "checked_col_count": "Running programs checked",
+      "checked_note": "The programs that need elevated rights are system services, system processes or programs started elevated in your session, and programs in other users' sessions. No program you started from your account without elevation is blocked for lack of rights.",
       "indicator": {
         "minerName": "Known mining program names",
         "masquerade": "System process names used elsewhere",
@@ -700,6 +704,7 @@
       "temp": "Temperature",
       "hours": "Power-on hours",
       "free_of": "{free} GB free of {size} GB",
+      "drive": "Drive {drive}",
       "media_0": "Unspecified",
       "media_3": "HDD",
       "media_4": "SSD",
