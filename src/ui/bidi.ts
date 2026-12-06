@@ -10,7 +10,7 @@
 
 import { Fragment, h, options, type VNode } from 'preact';
 
-const ARABIC = /[؀-ۿݐ-ݿࢠ-ࣿﭐ-﷿ﹰ-﻿]/;
+const ARABIC = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
 const LATIN = /[A-Za-z]/;
 const DIGIT = /[0-9]/;
 /** A run starts and ends on a letter, a digit, a percent sign or a bracket,
