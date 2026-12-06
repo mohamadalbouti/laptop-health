@@ -6,7 +6,7 @@
   "build": {
     "frontendDist": "../dist",
     "beforeDevCommand": "npm run build:ui",
-    "beforeBuildCommand": "npm run build:ui"
+    "beforeBuildCommand": "npm run gen:notices && npm run build:ui"
   },
   "app": {
     "withGlobalTauri": false,

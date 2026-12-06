@@ -528,6 +528,31 @@ describe('choices, language, theme, scan again, delete', () => {
     expect(screen.getByRole('button', { name: 'Cloud AI apps' }).getAttribute('aria-pressed')).toBe('true');
   });
 
+  it('open-source licenses: listed on request, in both languages, texts opened one by one (ADR 0027)', async () => {
+    for (const lang of ['en', 'ar'] as Lang[]) {
+      const t = translator(lang);
+      render(<App bridge={fakeBridge({ fixture: 'synth-i7-1360p', prefs: { ...DEFAULT_PREFS, lang } })} />);
+      await ready();
+      const box = screen.getByRole('region', { name: t('ui.settings.licenses_title') });
+      expect(box.querySelector('details')).toBeNull();
+      // One small button, after Delete all data, not a box of its own.
+      expect(box.textContent).toBe(t('ui.settings.licenses_title'));
+      expect(document.querySelector('.danger-zone')!.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      fireEvent.click(within(box).getByRole('button', { name: t('ui.settings.licenses_title') }));
+      await waitFor(() => expect(box.querySelectorAll('details').length).toBeGreaterThan(100));
+      expect(repeatedSentences(document.body)).toEqual([]);
+      const item = [...box.querySelectorAll('details')].find((d) => d.textContent?.startsWith('option-ext'))!;
+      expect(item.textContent).toContain('MPL-2.0');
+      expect(item.querySelector('pre')).toBeNull();
+      item.open = true;
+      fireEvent(item, new Event('toggle'));
+      await waitFor(() => expect(item.querySelector('pre')?.textContent).toContain('Mozilla Public License'));
+      fireEvent.click(within(box).getByRole('button', { name: t('ui.settings.licenses_title') }));
+      expect(box.querySelector('details')).toBeNull();
+      cleanup();
+    }
+  });
+
   it('a failed scan says so and offers to try again', async () => {
     render(<App bridge={fakeBridge({ fixture: 'synth-i7-1360p', failCollect: 'busy' })} />);
     expect(await screen.findByText('A scan is already running.')).toBeTruthy();

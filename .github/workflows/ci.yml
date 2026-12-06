@@ -88,6 +88,12 @@ jobs:
         if: steps.rust.outputs.present == 'true'
         run: npm run check:no-network-tree
 
+      # GPL, AGPL, LGPL, no license, or anything else outside the allowed list
+      # fails here, and so do committed notices that miss a component (ADR 0027).
+      - name: Third-party licenses allowed, notices up to date
+        if: steps.rust.outputs.present == 'true'
+        run: npm run check:licenses
+
       - name: cargo clippy (deny warnings)
         if: steps.rust.outputs.present == 'true'
         working-directory: src-tauri
