@@ -3,8 +3,7 @@
 Draft for publication on zinadsec.com (ADR 0019 §7). The English text comes
 first and the Arabic text follows. Both say the same thing.
 
-Effective date / تاريخ السريان: **YYYY-MM-DD** (the publisher writes the real
-date on publication day; not published with this placeholder).
+Effective date / تاريخ السريان: **2026-12-06**
 
 ---
 
