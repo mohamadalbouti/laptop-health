@@ -735,8 +735,10 @@ export function riskReport(snapshot: unknown): RiskReport {
     const limitedWithoutAdmin =
       procs.status === 'needs_admin' || INDICATORS.some((k) => coverage[k].needsAdmin > 0);
 
+    // Windows always runs processes: an ok list with none in it was not
+    // read, and a clean banner over it would be a false all-clear (1.0.1).
     const banner =
-      procs.status !== 'ok'
+      procs.status !== 'ok' || all.length === 0
         ? msg('risk.banner.processes_unavailable')
         : counts.strong > 0
           ? msg('risk.banner.strong', { count: counts.strong })

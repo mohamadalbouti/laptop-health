@@ -62,7 +62,10 @@
       "storage_size:ok:1"
     ],
     "issues": [
-      "verdict.issue.none"
+      "verdict.issue.minimum.cpu_age",
+      "verdict.issue.minimum.ram",
+      "verdict.issue.minimum.threads",
+      "verdict.issue.minimum.storage_size"
     ]
   },
   "reco": {

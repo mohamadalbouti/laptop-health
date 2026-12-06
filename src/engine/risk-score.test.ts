@@ -279,3 +279,19 @@ describe('never throws', () => {
     }
   });
 });
+
+describe('a scan that read no program is not a clean scan (1.0.1)', () => {
+  it('an ok list with no process says the list was not read, never "none of the 0"', () => {
+    const s = fixture('synth-i7-1360p');
+    s.sample.processes.value = [];
+    const r = report(s);
+    expect(r.scanned).toBe(0);
+    expect(r.banner.key).toBe('risk.banner.processes_unavailable');
+  });
+
+  it('a timed-out list says the same', () => {
+    const s = fixture('synth-i7-1360p') as unknown as { sample: { processes: unknown } };
+    s.sample.processes = { status: 'unavailable', source: 'toolhelp+GetProcessTimes', reason: 'timeout', value: [] };
+    expect(report(s).banner.key).toBe('risk.banner.processes_unavailable');
+  });
+});

@@ -28,7 +28,7 @@ export function Upgrade({ t, e }: TabProps) {
             [t('ui.upgrade.storage'), t('ui.upgrade.storage_value', { gb: sh.storageGB })],
             [t('ui.upgrade.cpu'), sh.cpuNotBeforeYear !== null ? t('ui.upgrade.cpu_value', { year: sh.cpuNotBeforeYear }) : t('ui.status.unknown')],
             [t('ui.upgrade.gpu'), sh.dedicatedGpu ? (sh.vramGB !== null ? t('ui.upgrade.gpu_vram', { gb: sh.vramGB }) : t('ui.upgrade.gpu_yes')) : t('ui.upgrade.gpu_no')],
-            [t('ui.upgrade.virt'), t(sh.virtualization ? 'ui.upgrade.virt_yes' : 'ui.no')],
+            [t('ui.upgrade.virt'), t(sh.virtualization ? 'ui.upgrade.virt_yes' : 'ui.upgrade.virt_no')],
           ]} />
         ) : <p>{t('ui.status.unknown')}</p>}
       </Section>
