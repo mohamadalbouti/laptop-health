@@ -67,7 +67,8 @@
     "issues": [
       "verdict.issue.cpu_age",
       "verdict.issue.ram_below_min",
-      "verdict.issue.storage_hdd"
+      "verdict.issue.storage_hdd",
+      "verdict.issue.minimum.threads"
     ]
   },
   "reco": {

@@ -160,6 +160,9 @@ describe('app footer line (ADR 0017)', () => {
     expect(bar).toContain('block-size: var(--app-footer-h)');
     expect(bar).toContain('box-sizing: border-box');
     expect(bar).toContain('white-space: nowrap');
+    // Solid, so text scrolling under it never shows through.
+    expect(bar).toContain('background: var(--bg)');
+    expect(bar).not.toMatch(/opacity|transparent|rgba|hsla|color-mix/);
     expect(rule('.wrap')).toMatch(/padding-block: \S+ calc\(var\(--app-footer-h\) \+ \d+px\)/);
     expect(css).toMatch(/--app-footer-h: \d+px/);
     // The bar sits outside the tab panel, so every tab ends the same way.
