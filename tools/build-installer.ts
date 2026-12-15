@@ -13,7 +13,9 @@
 //    not signed by the same certificate as the other (the helper accepts
 //    only a client signed like itself, ADR 0013 §5).
 // 5. The helper links nothing the notices do not already cover (ADR 0027).
-// 6. Bundles the NSIS installer with tauri, from those binaries.
+// 6. Bundles the NSIS installer with tauri, from those binaries, without
+//    letting tauri patch them (that would break their signatures), and
+//    checks they are byte-identical afterwards.
 //
 // Output: src-tauri/target/release/bundle/nsis/SpecFit_<version>_x64-setup.exe
 
@@ -97,7 +99,14 @@ if (NO_BUNDLE) {
   process.exit(0);
 }
 
-run(process.execPath, [...TAURI, 'bundle', '--bundles', 'nsis', '--config', INSTALLER_CONFIG]);
+// Tauri patches the bundle type into the main binary in place unless told
+// not to, which would break the signature SignPath put on it. No updater
+// reads that type here (ADR 0019 §3). The hashes prove the binaries bundled
+// are the ones checked above.
+const hash = (p: string): string => createHash('sha256').update(readFileSync(p)).digest('hex');
+const before = [app, helper].map(hash);
+run(process.execPath, [...TAURI, 'bundle', '--bundles', 'nsis', '--no-binary-patching', '--config', INSTALLER_CONFIG]);
+if ([app, helper].map(hash).join() !== before.join()) die('tauri bundle changed laptop-health.exe or lh-elevated.exe: their signatures no longer hold');
 
 const version = JSON.parse(readFileSync('package.json', 'utf8')).version as string;
 const dir = 'src-tauri/target/release/bundle/nsis';
@@ -105,5 +114,5 @@ const setup = existsSync(dir) ? readdirSync(dir).filter((f) => f === `SpecFit_${
 if (setup.length !== 1) die(`expected ${dir}/SpecFit_${version}_x64-setup.exe`);
 const path = join(dir, setup[0]!);
 console.log(`build:installer: ${path}`);
-console.log(`  sha256 ${createHash('sha256').update(readFileSync(path)).digest('hex').toUpperCase()}`);
+console.log(`  sha256 ${hash(path).toUpperCase()}`);
 console.log(`  binaries ${REQUIRE_SIGNED ? 'signed, one certificate' : 'NOT checked for a signature'}`);

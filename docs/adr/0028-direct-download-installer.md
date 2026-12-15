@@ -63,13 +63,22 @@ ADR 0019 §3 يبقى، والإصدارات الجديدة تُنزَّل يد�
 ### 4. التوقيع: SignPath Foundation، في GitHub Actions فقط
 
 - `.github/workflows/release.yml`، يدوي (`workflow_dispatch`) ومن `main` فقط،
-  بلا cache. يشغّل `npm run check` ثم `build:installer --no-bundle`، يرسل
-  `laptop-health.exe` و`lh-elevated.exe` إلى SignPath (الجولة 1)، يعيدهما إلى
-  `target/release`، ثم `build:installer --bundle-only --require-signed` (يتحقق
-  أن التوقيعين صالحان وبشهادة واحدة)، ثم يرسل المثبّت (الجولة 2). الناتج
-  artifact في الـ run. **إنشاء Release منه خطوة المستخدم.**
-- قبل قبول SignPath وضبط متغيّرات المستودع `SIGNPATH_*`، الـ workflow يتوقف قبل
-  التغليف: لا مثبّت غير موقّع يُصنع هنا.
+  بلا cache و`npm ci --ignore-scripts`. أربع وظائف: `build` (بلا أسرار:
+  `npm run check` ثم `build:installer --no-bundle`)، ثم `sign-binaries` (SignPath
+  الجولة 1 على `laptop-health.exe` و`lh-elevated.exe`)، ثم `bundle` (بلا أسرار:
+  `build:installer --bundle-only --require-signed`)، ثم `sign-installer` (الجولة
+  2، ثم فحص أن توقيع المثبّت صالح وبشهادة التطبيق نفسها). الناتج artifact في الـ
+  run. **إنشاء Release منه خطوة المستخدم.**
+- وظيفتا التوقيع وحدهما في environment اسمه `release`، يحمل الرمز والمتغيّرات
+  ويقبل `main` وحده (deployment branch policy). ولا تشغّلان أي كود من المستودع
+  أو تبعياته، فقط Action التوقيع. وسياسة SignPath تُقيَّد بالمستودع والفرع
+  `main` وهذا الـ workflow (origin verification).
+- **Tauri لا يعدّل الثنائيات الموقّعة:** `tauri bundle` يكتب نوع الحزمة في
+  الثنائية الرئيسية في مكانها فيُبطل توقيعها، إلا مع `--no-binary-patching`.
+  نوع الحزمة لا يقرؤه إلا المحدّث، ولا محدّث (ADR 0019 §3). `build:installer`
+  يمرّر الخيار ويتحقق أن تجزئة الثنائيتين لم تتغيّر بعد التغليف.
+- قبل قبول SignPath وضبط environment `release`، وظيفة التوقيع الأولى تفشل فلا
+  يُصنع مثبّت: لا مثبّت غير موقّع يُصنع هنا.
 - Tauri لا يوقّع (`signCommand` ممنوع في الإعداد). أداة إلغاء التثبيت التي
   يولّدها NSIS داخل المثبّت تبقى غير موقّعة: لا تُوقَّع من خارج المثبّت. إن
   رفضها SignPath يُعاد النظر بهذا الـ ADR.
@@ -86,15 +95,26 @@ ADR 0019 §3 يبقى، والإصدارات الجديدة تُنزَّل يد�
 ### 6. قبل أول إصدار مباشر (لا يُنشر قبلها)
 
 1. توقيع §4 من `docs/security-review.md` (المستخدم).
-2. قبول SignPath، وضبط `SIGNPATH_API_TOKEN` (secret) و
-   `SIGNPATH_ORGANIZATION_ID` و`SIGNPATH_PROJECT_SLUG` و`SIGNPATH_POLICY_SLUG`
-   (variables)، وartifact configurations باسمي `binaries` و`installer`.
+2. قبول SignPath، وإنشاء environment `release` في إعدادات المستودع مقيّد بـ
+   `main`، وفيه `SIGNPATH_API_TOKEN` (secret) و`SIGNPATH_ORGANIZATION_ID` و
+   `SIGNPATH_PROJECT_SLUG` و`SIGNPATH_POLICY_SLUG` (variables)، وartifact
+   configurations باسمي `binaries` و`installer` في SignPath.
 3. تحقق يدوي على المثبّت الموقّع: يثبّت في `Program Files\SpecFit`، والتطبيق
    يفتح بلا صلاحيات بعد التثبيت، وUnlock يعمل ويرفع التغطية (كما ملحق ADR
    0013)، ونسخ المجلد إلى التنزيلات وتشغيل المساعد منه يرفض (معيار §4)،
    وإلغاء التثبيت يزيل الملفات.
 4. سياسة الخصوصية وصفحة zinadsec.com: سطر عن نسخة التنزيل المباشر (لا تتصل
    بالإنترنت أيضاً، والتحديث يدوي من Releases). المستخدم ينشرها.
+
+## المراجعة الباردة (2026-12-15)
+
+ست ملاحظات: واحدة عالية (Tauri يعدّل الثنائية الموقّعة) أُصلحت بـ
+`--no-binary-patching` وفحص التجزئة؛ واثنتان متوسطتان (الرمز خارج environment،
+وكود التبعيات مع الرمز في وظيفة واحدة) أُصلحتا بالـ environment وفصل الوظائف؛
+ومن الثلاث المنخفضة أُصلح فحص توقيع المثبّت النهائي. رُفضتا: إمكان تشغيل
+`tauri build --config` على إعداد المثبّت يدوياً (الفحص يمنع السهو لا من يتعمّد،
+كما ADR 0026)؛ وتثبيت إصدار Rust (CI يبني بـ stable أيضاً، والإصدار الدقيق
+يُطبع في سجل البناء).
 
 ## العواقب
 

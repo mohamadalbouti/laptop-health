@@ -3,12 +3,16 @@
 # this run, and making a GitHub Release from it is the user's step.
 #
 # SignPath Foundation signs (ADR 0028 §4). Until the project is accepted and
-# its slugs are set as repository variables, the SignPath steps are skipped
-# and the run stops before bundling: an unsigned installer is never made
-# here, because Unlock refuses unsigned binaries (ADR 0013 §5).
+# the `release` environment holds its values, the signing jobs fail and no
+# installer is made: never an unsigned one, because Unlock refuses unsigned
+# binaries (ADR 0013 §5).
 #
-# No caches: a release build starts from the lockfiles alone, so nothing a
-# pull request run wrote can reach it. Actions are pinned to full commit
+# Four jobs, so that no job that runs dependency code holds the SignPath
+# token: build and bundle have no secret; sign-binaries and sign-installer
+# run only the SignPath action, in the `release` environment, which holds
+# the token and admits main alone (ADR 0028 §4).
+#
+# No caches, and npm ci --ignore-scripts. Actions are pinned to full commit
 # SHAs (ADR 0008); the comment names the release.
 
 name: release
@@ -20,15 +24,12 @@ permissions:
   contents: read
 
 jobs:
-  installer:
+  build:
     if: github.ref == 'refs/heads/main'
     runs-on: windows-latest
     timeout-minutes: 60
-    permissions:
-      contents: read
-      actions: read # SignPath reads the uploaded artifact
-    env:
-      SIGNPATH_READY: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' && vars.SIGNPATH_PROJECT_SLUG != '' }}
+    outputs:
+      artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -38,18 +39,21 @@ jobs:
         with:
           node-version-file: .nvmrc
 
-      - name: Install (from lockfile)
-        run: npm ci
+      - name: Install (from lockfile, no install scripts)
+        run: npm ci --ignore-scripts
 
+      # Not pinned (CI builds with stable too); the exact compiler is in the log.
       - name: Rust toolchain
-        run: rustup toolchain install stable --profile minimal
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustc -Vv
 
       # The full check first: a release is never built from a tree CI would refuse.
       - name: Checks
         run: npm run check
 
       # Gate (§4 signed), configs, release build of the app and the helper,
-      # development-only modules absent, notices cover the helper. No bundle yet.
+      # development-only modules absent, notices cover the helper. No bundle.
       - name: Release build and checks
         run: npm run build:installer -- --no-bundle
 
@@ -67,13 +71,15 @@ jobs:
           path: ${{ runner.temp }}/unsigned/
           retention-days: 1
 
-      - name: Stop here until SignPath is set up
-        if: env.SIGNPATH_READY != 'true'
-        shell: bash
-        run: |
-          echo "SignPath is not configured (repository variables SIGNPATH_*): no installer is made unsigned (ADR 0028 §4)."
-          exit 1
-
+  sign-binaries:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 30
+    environment: release
+    permissions:
+      contents: read
+      actions: read # SignPath reads the uploaded artifact
+    steps:
       - name: SignPath, round 1 (laptop-health.exe, lh-elevated.exe)
         uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # v3.2
         with:
@@ -82,16 +88,50 @@ jobs:
           project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
           signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG }}
           artifact-configuration-slug: binaries
-          github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
+          github-artifact-id: ${{ needs.build.outputs.artifact-id }}
           wait-for-completion: true
           output-artifact-directory: ${{ runner.temp }}/signed
 
-      - name: Put the signed binaries where tauri bundles from
-        shell: bash
-        run: cp "$RUNNER_TEMP/signed/laptop-health.exe" "$RUNNER_TEMP/signed/lh-elevated.exe" src-tauri/target/release/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signed-binaries
+          path: ${{ runner.temp }}/signed/
+          retention-days: 1
 
-      # Checks the signatures (one certificate for both), the markers and
-      # the notices, then bundles without building again.
+  bundle:
+    needs: sign-binaries
+    runs-on: windows-latest
+    timeout-minutes: 60
+    outputs:
+      artifact-id: ${{ steps.setup.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Install (from lockfile, no install scripts)
+        run: npm ci --ignore-scripts
+
+      - name: Rust toolchain (cargo, for the notices)
+        run: rustup toolchain install stable --profile minimal
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: signed-binaries
+          path: src-tauri/target/release
+
+      # Every release build regenerates the notices (ADR 0027); this job
+      # builds nothing, so it makes them the same way.
+      - name: Notices
+        run: npm run gen:notices
+
+      # Checks both signatures (valid, one certificate) and the markers,
+      # bundles without patching the signed app (--no-binary-patching), and
+      # checks the binaries are byte-identical afterwards.
       - name: Bundle the installer from the signed binaries
         run: npm run build:installer -- --bundle-only --require-signed
 
@@ -103,6 +143,15 @@ jobs:
           path: src-tauri/target/release/bundle/nsis/*-setup.exe
           retention-days: 1
 
+  sign-installer:
+    needs: bundle
+    runs-on: windows-latest
+    timeout-minutes: 30
+    environment: release
+    permissions:
+      contents: read
+      actions: read
+    steps:
       - name: SignPath, round 2 (the installer)
         uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # v3.2
         with:
@@ -111,13 +160,26 @@ jobs:
           project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
           signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG }}
           artifact-configuration-slug: installer
-          github-artifact-id: ${{ steps.setup.outputs.artifact-id }}
+          github-artifact-id: ${{ needs.bundle.outputs.artifact-id }}
           wait-for-completion: true
           output-artifact-directory: ${{ runner.temp }}/release
 
-      - name: SHA-256 of the signed installer
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: signed-binaries
+          path: ${{ runner.temp }}/binaries
+
+      # The installer must be signed, and by the certificate that signed the app.
+      - name: Installer signature and SHA-256
         shell: pwsh
-        run: Get-ChildItem "$env:RUNNER_TEMP/release/*-setup.exe" | Get-FileHash -Algorithm SHA256 | Format-List
+        run: |
+          $setup = @(Get-ChildItem "$env:RUNNER_TEMP/release/*-setup.exe")
+          if ($setup.Count -ne 1) { throw "expected one installer, found $($setup.Count)" }
+          $s = Get-AuthenticodeSignature -LiteralPath $setup[0].FullName
+          $a = Get-AuthenticodeSignature -LiteralPath "$env:RUNNER_TEMP/binaries/laptop-health.exe"
+          if ($s.Status -ne 'Valid') { throw "installer signature: $($s.Status)" }
+          if ($s.SignerCertificate.Thumbprint -ne $a.SignerCertificate.Thumbprint) { throw 'installer and app signed by different certificates' }
+          Get-FileHash -Algorithm SHA256 -LiteralPath $setup[0].FullName | Format-List
 
       - name: Upload the signed installer
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
