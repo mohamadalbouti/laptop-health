@@ -26,4 +26,4 @@ workspace = true
 # live in lh_collector (ADR 0013 §8). serde_json is already in the tree.
 [dependencies]
 lh-collector-standard = { path = "../collector-standard" }
-serde_json = "1.0.154"
+serde_json = "1.0.157"
