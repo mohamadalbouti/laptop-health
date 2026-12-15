@@ -109,3 +109,5 @@
 | الأداة | السبب |
 |---|---|
 | `makeappx.exe` من Windows SDK (مايكروسوفت، مجاني) | تغليف MSIX وفك الحزمة للتحقق من محتواها (ADR 0020). ليست تبعية npm ولا cargo؛ يُستدعى من `tools/build-msix.ts` بمسار مطلق |
+| NSIS و`nsis_tauri_utils` (ينزّلهما Tauri CLI عند أول `tauri bundle`) | بناء المثبّت المباشر (ADR 0028). يُشحن الناتج مثبّتاً فقط؛ لا شيء منهما في ملفات التطبيق المثبّتة |
+| `signpath/github-action-submit-signing-request` (GitHub Action، مثبّتة بـ SHA) | إرسال طلبات التوقيع إلى SignPath في `release.yml` (ADR 0028 §4). تعمل في CI وحده |
