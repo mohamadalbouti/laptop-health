@@ -11,7 +11,13 @@ worth upgrading, and what to look for in the next one.
 It also shows which programs use the laptop's resources, what runs in the
 background, and indicators of hidden mining that are worth review.
 
-- **Microsoft Store:** the link will be added here when the app is published.
+- **Microsoft Store:** [SpecFit](https://apps.microsoft.com/detail/9PC7T1764NWW).
+  It runs with standard user rights, so it does not scan system services.
+- **Full version (direct download):** adds an optional, one-time admin scan
+  (system services, disk health, TPM). It will be published under
+  [Releases](https://github.com/mohamadalbouti/laptop-health/releases),
+  signed, once its security review is done. See the
+  [code signing policy](CODE_SIGNING_POLICY.md).
 - **No internet connection.** SpecFit sends nothing to anyone. An automated
   check on every push looks for network code.
 - **A diagnosis and triage tool, not an antivirus.** It shows indicators
@@ -28,8 +34,7 @@ certification notes there are in English only.
 
 ## Building from source
 
-For reading and review; see the [license](#license). Windows, Node.js (the
-version in `.nvmrc`) and Rust:
+Windows, Node.js (the version in `.nvmrc`) and Rust:
 
 ```
 npm ci
@@ -45,8 +50,8 @@ Report vulnerabilities privately: see [SECURITY.md](SECURITY.md).
 
 SpecFit is made by **Mohamad Samer Albouti** · [zinadsec.com](https://zinadsec.com)
 
-© 2026 Mohamad Samer Albouti. All rights reserved. The source is public to
-read; it is not open source. See [LICENSE](LICENSE).
+SpecFit is open source under the [MIT License](LICENSE).
+© 2026 Mohamad Samer Albouti.
 Third-party components keep their own licenses:
 [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
 
@@ -67,7 +72,12 @@ SpecFit تطبيق سطح مكتب لويندوز يقرأ عتاد لابتوب
 ويعرض أيضاً البرامج التي تستهلك موارد الجهاز، وما يعمل في الخلفية، ومؤشرات
 تعدين خفي تستحق المراجعة.
 
-- **متجر مايكروسوفت:** يُضاف الرابط هنا عند نشر التطبيق.
+- **متجر مايكروسوفت:** [SpecFit](https://apps.microsoft.com/detail/9PC7T1764NWW).
+  يعمل بصلاحيات المستخدم العادي، فلا يفحص خدمات النظام.
+- **النسخة الكاملة (تنزيل مباشر):** تضيف فحصاً اختيارياً لمرة واحدة بصلاحيات
+  المسؤول (خدمات النظام، وصحة القرص، وTPM). تُنشر موقّعة في
+  [Releases](https://github.com/mohamadalbouti/laptop-health/releases) بعد
+  انتهاء مراجعتها الأمنية. راجع [سياسة التوقيع](CODE_SIGNING_POLICY.md).
 - **لا يتصل بالإنترنت**، ولا يرسل أي شيء إلى أي جهة. فحص آلي على كل push يبحث
   عن أي كود شبكة.
 - **أداة تشخيص وفرز، لا مضاد فيروسات.** يعرض مؤشرات تستحق المراجعة. وجود مؤشر
@@ -84,12 +94,12 @@ SpecFit تطبيق سطح مكتب لويندوز يقرأ عتاد لابتوب
 
 أبلغ عن الثغرات بسرية: راجع [SECURITY.md](SECURITY.md).
 
-### الحقوق
+### الرخصة
 
 SpecFit من إنتاج **Mohamad Samer Albouti** · [zinadsec.com](https://zinadsec.com)
 
-© 2026 Mohamad Samer Albouti. جميع الحقوق محفوظة. الكود منشور للقراءة، وليس
-مفتوح المصدر. راجع [LICENSE](LICENSE). ومكوّنات الأطراف الأخرى برخصها:
+SpecFit مفتوح المصدر برخصة [MIT](LICENSE).
+© 2026 Mohamad Samer Albouti. ومكوّنات الأطراف الأخرى برخصها:
 [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
 
 </div>
