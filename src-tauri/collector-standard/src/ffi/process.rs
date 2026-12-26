@@ -64,20 +64,6 @@ pub fn list() -> Result<Vec<ProcEntry>, OsError> {
     Ok(out)
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_session_list_agrees_with_the_direct_answer() {
-        let all = sessions();
-        let me = std::process::id();
-        assert_eq!(all.get(&me).copied(), session_of(me));
-        // It covers more than this process can open: the System process.
-        assert_eq!(all.get(&4), Some(&0));
-    }
-}
-
 #[derive(Clone, Debug, Default)]
 pub struct ProcFacts {
     /// Creation time as raw FILETIME (UTC, 100 ns since 1601).
@@ -227,4 +213,18 @@ pub(super) fn image_path_of(h: HANDLE) -> Result<String, OsError> {
     Ok(String::from_utf16_lossy(
         &buf[..(len as usize).min(buf.len())],
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_session_list_agrees_with_the_direct_answer() {
+        let all = sessions();
+        let me = std::process::id();
+        assert_eq!(all.get(&me).copied(), session_of(me));
+        // It covers more than this process can open: the System process.
+        assert_eq!(all.get(&4), Some(&0));
+    }
 }
