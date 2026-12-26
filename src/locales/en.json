@@ -110,7 +110,22 @@
       "no_dedicated_gpu": "There is no dedicated graphics card: exports and processing will be slow.",
       "virtualization_off": "Virtualization is disabled in the firmware (BIOS/UEFI). Turn it on first: it is free and immediate.",
       "ai_memory_low": "Only {gb} GB is available to run a local model: you will be limited to very small, slow models.",
-      "none": "No clear hardware bottleneck for this use."
+      "none": "No clear hardware bottleneck for this use.",
+      "minimum": {
+        "cpu_age": "The processor ({date}) meets the minimum for this work, but is older than recommended ({goodDate} or newer): heavy tasks will take longer.",
+        "cpu_tier": "The processor ({date}) meets the minimum for this work, but its performance class is below the recommended one: heavy tasks will take longer.",
+        "cpu_both": "The processor ({date}) meets the minimum for this work, but is both older than recommended ({goodDate} or newer) and in a lower performance class.",
+        "ram": "{gb} GB of memory meets the minimum ({min} GB) but not the recommended {good} GB: with several apps open, expect slowdowns.",
+        "threads": "{threads} processor threads meet the minimum ({min}) but not the recommended {good}: work that uses every core will be slower.",
+        "storage_sata": "The fastest disk is an SSD, but not NVMe: large files and projects open more slowly than they could.",
+        "storage_mixed": "There is an SSD alongside a mechanical disk (HDD): anything kept on the HDD will open slowly.",
+        "storage_size": "The largest disk is {gb} GB: enough to start, but below the {need} GB recommended for this work, so space will run short.",
+        "gpu_vram": "The dedicated graphics card has {gb} GB of memory, below the recommended {good} GB: large projects and effects will be slower.",
+        "gpu_vram_unknown": "There is a dedicated graphics card, but its memory could not be read, so it is not counted as reaching the recommended {good} GB.",
+        "gpu_unified": "The graphics share the main memory (no dedicated card): usable for this work, but slower than a dedicated card.",
+        "ai_memory": "{gb} GB is available to a local model: enough for small models only ({good} GB is recommended).",
+        "general": "Several requirements are met only at their minimum, so the device works for this use without headroom."
+      }
     }
   },
   "reco": {
@@ -479,6 +494,7 @@
       "flagged_title": "Programs with indicators ({count})",
       "flagged_hint": "The score adds up several indicators. It is not a final judgment: many legitimate programs are unsigned or use the processor constantly.",
       "flagged_none": "None of the {scanned} running programs has an indicator worth review.",
+      "flagged_unread": "No running program was read in this scan.",
       "col": {
         "program": "Program and path",
         "level": "Level",
@@ -763,6 +779,7 @@
       "gpu_no": "Integrated is enough",
       "virt": "Virtualization",
       "virt_yes": "Required (VT-x / AMD-V)",
+      "virt_no": "Not required",
       "tiers_title": "3. If you buy a new laptop",
       "tiers_hint": "Guidance reviewed {date}. Prices and models change within months; device families are examples, not recommendations of a specific model.",
       "tiers_basis": "The suggested tier is based on your selections — your main type of work and your AI usage. Change either to re-rank it.",

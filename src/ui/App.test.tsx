@@ -78,6 +78,10 @@ function fakeBridge(opts: {
 const BIDI_CONTROL = new RegExp(`[${String.fromCodePoint(0x202a)}-${String.fromCodePoint(0x202e)}${String.fromCodePoint(0x2066)}-${String.fromCodePoint(0x2069)}]`);
 
 const ready = () => screen.findByRole('tablist', undefined, { timeout: 5000 });
+/** Text that Arabic pages split into isolated runs (src/ui/bidi.ts): the
+ *  innermost element whose whole text is `s`. */
+const wholeText = (s: string) => (_: string, el: Element | null) =>
+  el?.textContent === s && ![...el.children].some((c) => c.textContent === s);
 
 beforeEach(() => missingKeys.clear());
 afterEach(() => cleanup());
@@ -131,7 +135,7 @@ describe('app footer line (ADR 0017)', () => {
   };
 
   for (const lang of ['en', 'ar'] as Lang[]) {
-    it(`shows the version from package.json as one text node, on every tab (${lang})`, async () => {
+    it(`shows the version from package.json in one line, on every tab (${lang})`, async () => {
       render(<App bridge={fakeBridge({ fixture: FIXTURE_NAMES[0]!, prefs: { ...DEFAULT_PREFS, lang } })} />);
       await ready();
       const t = translator(lang);
@@ -139,8 +143,15 @@ describe('app footer line (ADR 0017)', () => {
         fireEvent.click(screen.getByRole('tab', { name: t(`ui.tab.${tab}`) }));
         const line = document.querySelector('.app-footer');
         expect(line?.textContent).toBe(expected[lang]);
-        expect(line?.childNodes).toHaveLength(1);
-        expect(line?.firstChild?.nodeType).toBe(Node.TEXT_NODE);
+        if (lang === 'en') {
+          expect(line?.childNodes).toHaveLength(1);
+          expect(line?.firstChild?.nodeType).toBe(Node.TEXT_NODE);
+        } else {
+          // Arabic: the version and the Latin names keep their own order.
+          const runs = [...(line?.querySelectorAll('bdi') ?? [])];
+          expect(runs.every((b) => b.getAttribute('dir') === 'ltr')).toBe(true);
+          expect(runs.map((b) => b.textContent)).toEqual(expect.arrayContaining([version, 'zinadsec.com']));
+        }
       }
     });
   }
@@ -160,6 +171,9 @@ describe('app footer line (ADR 0017)', () => {
     expect(bar).toContain('block-size: var(--app-footer-h)');
     expect(bar).toContain('box-sizing: border-box');
     expect(bar).toContain('white-space: nowrap');
+    // Solid, so text scrolling under it never shows through.
+    expect(bar).toContain('background: var(--bg)');
+    expect(bar).not.toMatch(/opacity|transparent|rgba|hsla|color-mix/);
     expect(rule('.wrap')).toMatch(/padding-block: \S+ calc\(var\(--app-footer-h\) \+ \d+px\)/);
     expect(css).toMatch(/--app-footer-h: \d+px/);
     // The bar sits outside the tab panel, so every tab ends the same way.
@@ -311,7 +325,7 @@ describe('no sentence is said twice', () => {
           await ready();
           if (what === 'after a declined Unlock') {
             fireEvent.click(screen.getAllByRole('button', { name: t('ui.unlock.button') })[0]!);
-            await screen.findByText(t('ui.unlock.failed_title'));
+            await screen.findByText(wholeText(t('ui.unlock.failed_title')));
           }
           for (const tab of TAB_KEYS) {
             fireEvent.click(screen.getByRole('tab', { name: t(`ui.tab.${tab}`) }));
@@ -366,6 +380,67 @@ describe('drives and paths keep their own direction in Arabic (ADR 0025 §2)', (
     expect(paths).toBeGreaterThan(20);
     render(<Sys text={'\\مجلد\\a.exe'} />);
     expect(document.querySelector('bdi')?.getAttribute('dir')).toBe('ltr');
+  });
+});
+
+describe('Latin and digit runs keep their order in Arabic (1.0.1)', () => {
+  const ARABIC = /[؀-ۿ]/;
+  const RUN = /[A-Za-z0-9]/;
+  /** Text nodes not inside a <bdi>, <pre> or <code>. */
+  const loose = (root: Element) => {
+    const out: string[] = [];
+    const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      if (n.parentElement?.closest('bdi, pre, code, option, textarea')) continue;
+      out.push(n.textContent ?? '');
+    }
+    return out;
+  };
+
+  it('no Arabic sentence holds a bare Latin or digit run, on every fixture and tab', async () => {
+    const t = translator('ar');
+    for (const fixture of FIXTURE_NAMES) {
+      render(<App bridge={fakeBridge({ fixture, prefs: { ...DEFAULT_PREFS, lang: 'ar' } })} />);
+      await ready();
+      for (const tab of TAB_KEYS) {
+        fireEvent.click(screen.getByRole('tab', { name: t(`ui.tab.${tab}`) }));
+        const bad = loose(document.body).filter((s) => (ARABIC.test(s) && RUN.test(s)) || (/[0-9]/.test(s) && /[A-Za-z]/.test(s)));
+        expect(bad, `${fixture} ${tab}`).toEqual([]);
+      }
+      cleanup();
+    }
+  });
+
+  it('English pages are not split', async () => {
+    render(<App bridge={fakeBridge({ fixture: 'synth-i7-1360p', prefs: { ...DEFAULT_PREFS, lang: 'en' } })} />);
+    await ready();
+    expect(document.querySelector('.app-footer bdi')).toBeNull();
+  });
+});
+
+describe('1.0.1 wording', () => {
+  it('virtualization not needed for the work reads "Not required", not "No"', async () => {
+    for (const lang of ['en', 'ar'] as Lang[]) {
+      const t = translator(lang);
+      render(<App bridge={fakeBridge({ fixture: 'synth-i7-1360p', prefs: { ...DEFAULT_PREFS, lang, profile: 'dev' } })} />);
+      await ready();
+      fireEvent.click(screen.getByRole('tab', { name: t('ui.tab.upgrade') }));
+      const row = [...screen.getByRole('tabpanel').querySelectorAll('dl div')].find((r) => r.querySelector('dt')?.textContent === t('ui.upgrade.virt'));
+      expect(row?.textContent, lang).toBe(t('ui.upgrade.virt') + t('ui.upgrade.virt_no'));
+      cleanup();
+    }
+  });
+
+  it('a scan that read no program never says "None of the 0"', async () => {
+    const raw = structuredClone(rawFixture('synth-i7-1360p')) as { sample: { processes: { value: unknown[] } } };
+    raw.sample.processes.value = [];
+    const t = translator('en');
+    render(<App bridge={fakeBridge({ fixture: 'synth-i7-1360p', raw })} />);
+    await ready();
+    fireEvent.click(screen.getByRole('tab', { name: t('ui.tab.sec') }));
+    const pane = screen.getByRole('tabpanel');
+    expect(pane.textContent).toContain(t('ui.sec.flagged_unread'));
+    expect(pane.textContent).not.toContain('None of the 0');
   });
 });
 

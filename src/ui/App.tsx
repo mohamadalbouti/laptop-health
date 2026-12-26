@@ -9,6 +9,7 @@ import { evaluate, prepare, type Prepared } from '../engine/analyze.ts';
 import { historyRecord } from '../engine/history.ts';
 import { Boundary } from './components.tsx';
 import { cmdError, DEFAULT_PREFS, type AppInfo, type Bridge, type Prefs, type UnlockOutcome } from './bridge.ts';
+import { setIsolation } from './bidi.ts';
 import { applyLang, LANGS, translator, withoutUnlock, type Lang, type T } from './i18n.ts';
 import { applyProgress, finishedCount, STAGES, type ProgressMap } from './progress.ts';
 import { applyTheme, THEMES, type Theme } from './theme.ts';
@@ -122,6 +123,8 @@ export function App({ bridge, now = Date.now }: AppProps) {
   const [tab, setTab] = useState<TabKey>('overview');
   const [notice, setNotice] = useState<string | null>(null);
   const firstShown = useRef(false);
+  // Before any child is built: Latin runs in Arabic text read in order.
+  setIsolation(prefs.lang === 'ar');
   const t = useMemo(() => translator(prefs.lang), [prefs.lang]);
 
   useEffect(() => applyLang(prefs.lang), [prefs.lang]);

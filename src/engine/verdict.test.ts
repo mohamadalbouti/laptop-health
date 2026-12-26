@@ -52,6 +52,44 @@ describe('verdicts', () => {
   });
 });
 
+describe('a verdict short of fit always says why', () => {
+  it('borderline with every row at the minimum explains each row, not "no bottleneck"', () => {
+    const r = ok(v('real-ryzen-4700u', 'dev', 'cloud'));
+    expect(r.label).toBe('borderline');
+    const keys = r.issues.map((i) => i.key);
+    expect(keys).not.toContain('verdict.issue.none');
+    expect(keys).toEqual([
+      'verdict.issue.minimum.cpu_age',
+      'verdict.issue.minimum.ram',
+      'verdict.issue.minimum.threads',
+      'verdict.issue.minimum.storage_size',
+    ]);
+    const ram = row(r, 'ram');
+    expect(r.issues[1]?.params).toEqual(ram?.status === 'ok' ? { gb: ram.have.gb, ...ram.need } : null);
+  });
+
+  it('a row already explained is not explained twice', () => {
+    const r = ok(v('real-ryzen-4700u', 'dev', 'cloud'));
+    for (const k of new Set(r.issues.map((i) => i.key))) expect(r.issues.filter((i) => i.key === k)).toHaveLength(1);
+  });
+
+  it('fit keeps "no clear bottleneck"', () => {
+    expect(ok(v('synth-i7-1360p', 'general')).issues.map((i) => i.key)).toEqual(['verdict.issue.none']);
+  });
+
+  it('every verdict below fit names at least one reason', () => {
+    for (const name of FIXTURE_NAMES) {
+      for (const p of PROFILE_KEYS) {
+        for (const a of AI_KEYS) {
+          const r = verdict(hardwareFacts(fixture(name)), p, a);
+          if (r.status !== 'ok' || r.label === 'fit') continue;
+          expect(r.issues.map((i) => i.key), `${name} ${p} ${a}`).not.toContain('verdict.issue.none');
+        }
+      }
+    }
+  });
+});
+
 describe('missing readings never move the score', () => {
   it('an unreadable row is listed but not scored', () => {
     const s = fixture('synth-i7-1360p');

@@ -1,6 +1,6 @@
 {
   "name": "laptop-health",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Laptop hardware diagnostics and triage tool (Windows first).",
   "license": "MIT",
@@ -56,5 +56,8 @@
     "@sinclair/typebox": "^0.34.52",
     "@tauri-apps/api": "^2.13.0",
     "preact": "^11.2.0"
+  },
+  "overrides": {
+    "node-html-parser": "^9.0.23"
   }
 }

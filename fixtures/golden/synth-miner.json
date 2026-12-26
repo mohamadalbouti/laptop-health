@@ -87,7 +87,10 @@
     ],
     "issues": [
       "verdict.issue.cpu_age",
-      "verdict.issue.ram_below_min"
+      "verdict.issue.ram_below_min",
+      "verdict.issue.minimum.threads",
+      "verdict.issue.minimum.storage_sata",
+      "verdict.issue.minimum.storage_size"
     ]
   },
   "reco": {

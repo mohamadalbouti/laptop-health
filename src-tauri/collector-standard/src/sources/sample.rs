@@ -86,20 +86,134 @@ pub fn package_facts(raw: &ffi::package::RawPackage, image: Option<&str>) -> Opt
     })
 }
 
+/// Time kept back from the window for reading every process after it.
+/// Without it a slow start ended the stage with none read (1.0.1).
+pub const LOOP_RESERVE: Duration = Duration::from_secs(5);
+/// The shortest interval the PDH rates are measured over.
+pub const PDH_MIN_INTERVAL: Duration = Duration::from_secs(1);
+
+/// How long the process sample waits: the window, but never into the time
+/// kept for reading the processes after it.
+pub fn window_wait(since_t0: Duration, window: Duration, remaining: Duration) -> Duration {
+    window
+        .saturating_sub(since_t0)
+        .min(remaining.saturating_sub(LOOP_RESERVE))
+}
+
+/// How long the PDH thread waits once its counters are set up: to the end of
+/// the window, and at least its own interval after the first collect. `None` when that would pass
+/// the deadline: the counters are then reported as timed out.
+pub fn pdh_wait(until_window_end: Duration, remaining: Duration) -> Option<Duration> {
+    let wait = until_window_end.max(PDH_MIN_INTERVAL);
+    (wait < remaining).then_some(wait)
+}
+
+type PdhPart = (
+    ListField<GpuEngineUsage>,
+    Field<f64>,
+    Field<f64>,
+    Field<f64>,
+);
+
+fn pdh_unavailable(r: Reason) -> PdhPart {
+    (
+        ListField::unavailable("pdh:GPU Engine", r),
+        Field::unavailable("pdh:Processor", r),
+        Field::unavailable("pdh:PhysicalDisk", r),
+        Field::unavailable("pdh:PhysicalDisk", r),
+    )
+}
+
+/// All PDH work, on its own thread. Setting up the counters took 14 s on a
+/// real machine (the GPU Engine wildcard); on the stage thread that left no
+/// time to read a single process (1.0.0 showed "None of the 0").
+fn pdh_sample(window_end: Instant, hard_end: Instant) -> PdhPart {
+    let Some(c) = counters() else {
+        return pdh_unavailable(Reason::QueryFailed);
+    };
+    let now = Instant::now();
+    let Some(wait) = pdh_wait(
+        window_end.saturating_duration_since(now),
+        hard_end.saturating_duration_since(now),
+    ) else {
+        return pdh_unavailable(Reason::Timeout);
+    };
+    std::thread::sleep(wait);
+    if c.q.collect().is_err() {
+        return pdh_unavailable(Reason::QueryFailed);
+    }
+    read_counters(&c)
+}
+
+fn read_counters(c: &Counters) -> PdhPart {
+    let gpu = match &c.gpu {
+        Ok(counter) => match c.q.array(*counter) {
+            Ok(items) => {
+                let mut by_pid: BTreeMap<u32, f64> = BTreeMap::new();
+                for (inst, v) in items {
+                    if let Some(pid) = pid_from_gpu_instance(&inst) {
+                        *by_pid.entry(pid).or_default() += v.max(0.0);
+                    }
+                }
+                ListField::ok(
+                    by_pid
+                        .into_iter()
+                        .map(|(pid, utilization_pct)| GpuEngineUsage {
+                            pid,
+                            utilization_pct,
+                        })
+                        .collect(),
+                    "pdh:GPU Engine(*)\\Utilization Percentage",
+                )
+            }
+            Err(e) => ListField::unavailable("pdh:GPU Engine", reason(e)),
+        },
+        // No GPU Engine object on this machine (old driver, VM).
+        Err(_) => ListField::unavailable("pdh:GPU Engine", Reason::NotSupported),
+    };
+    let one = |r: &Result<ffi::pdh::Counter, OsError>, src: &str| match r {
+        Ok(counter) => Field::from_option(c.q.value(*counter), src, Reason::QueryFailed),
+        Err(_) => Field::unavailable(src, Reason::NotSupported),
+    };
+    (
+        gpu,
+        one(&c.cpu, "pdh:Processor(_Total)\\% Processor Time"),
+        one(&c.busy, "pdh:PhysicalDisk(_Total)\\% Disk Time"),
+        one(&c.queue, "pdh:PhysicalDisk(_Total)\\Avg. Disk Queue Length"),
+    )
+}
+
+/// The process list as read. A list cut short by the deadline with nothing
+/// in it is not an empty machine: it is a timeout, and says so.
+pub fn process_list(out: Vec<Process>, cut_short: bool) -> ListField<Process> {
+    if cut_short && out.is_empty() {
+        ListField::unavailable(PROCESS_SOURCE, Reason::Timeout)
+    } else {
+        ListField::ok(out, PROCESS_SOURCE)
+    }
+}
+
+const PROCESS_SOURCE: &str = "toolhelp+GetProcessTimes";
+
 pub fn sample(d: &Deadline, window: Duration, elevated: bool) -> (SamplePart, StageStatus) {
     let mut all_ok = true;
     let _com = ffi::com::init(); // PackageManager
     let mut packages = ffi::package::Lookup::new();
-    let pdh = counters();
     let t0_ft = now_filetime();
     let before = times_now();
     let t0 = Instant::now();
+    let hard_end = t0 + d.remaining();
+    let (pdh_tx, pdh_rx) = std::sync::mpsc::sync_channel(1);
+    let pdh_thread = std::thread::Builder::new()
+        .name("lh-pdh".into())
+        .spawn(move || {
+            // The receiver may be gone (timed out); nothing to do then.
+            let _ = pdh_tx.send(pdh_sample(t0 + window, hard_end));
+        });
 
-    // The window, bounded by the stage deadline.
-    std::thread::sleep(window.min(d.remaining()));
+    std::thread::sleep(window_wait(t0.elapsed(), window, d.remaining()));
 
     let after_list = ffi::process::list();
-    let pdh_ok = pdh.as_ref().is_some_and(|c| c.q.collect().is_ok());
     let duration_ms = t0.elapsed().as_secs_f64() * 1000.0;
     let windows = ffi::window::visible_window_pids();
     let sessions = ffi::process::sessions();
@@ -111,9 +225,11 @@ pub fn sample(d: &Deadline, window: Duration, elevated: bool) -> (SamplePart, St
     let processes = match after_list {
         Ok(list) => {
             let mut out = Vec::with_capacity(list.len());
+            let mut cut_short = false;
             for p in list {
                 if d.expired() {
                     all_ok = false;
+                    cut_short = true;
                     break;
                 }
                 out.push(one_process(
@@ -126,11 +242,11 @@ pub fn sample(d: &Deadline, window: Duration, elevated: bool) -> (SamplePart, St
                     &mut packages,
                 ));
             }
-            ListField::ok(out, "toolhelp+GetProcessTimes")
+            process_list(out, cut_short)
         }
         Err(e) => {
             all_ok = false;
-            ListField::unavailable("toolhelp+GetProcessTimes", reason(e))
+            ListField::unavailable(PROCESS_SOURCE, reason(e))
         }
     };
 
@@ -161,54 +277,13 @@ pub fn sample(d: &Deadline, window: Duration, elevated: bool) -> (SamplePart, St
         }
     };
 
-    let (gpu_engine_usage, load_pct, disk_busy_pct, disk_queue_length) = match (&pdh, pdh_ok) {
-        (Some(c), true) => {
-            let gpu = match &c.gpu {
-                Ok(counter) => match c.q.array(*counter) {
-                    Ok(items) => {
-                        let mut by_pid: BTreeMap<u32, f64> = BTreeMap::new();
-                        for (inst, v) in items {
-                            if let Some(pid) = pid_from_gpu_instance(&inst) {
-                                *by_pid.entry(pid).or_default() += v.max(0.0);
-                            }
-                        }
-                        ListField::ok(
-                            by_pid
-                                .into_iter()
-                                .map(|(pid, utilization_pct)| GpuEngineUsage {
-                                    pid,
-                                    utilization_pct,
-                                })
-                                .collect(),
-                            "pdh:GPU Engine(*)\\Utilization Percentage",
-                        )
-                    }
-                    Err(e) => ListField::unavailable("pdh:GPU Engine", reason(e)),
-                },
-                // No GPU Engine object on this machine (old driver, VM).
-                Err(_) => ListField::unavailable("pdh:GPU Engine", Reason::NotSupported),
-            };
-            let one = |r: &Result<ffi::pdh::Counter, OsError>, src: &str| match r {
-                Ok(counter) => Field::from_option(c.q.value(*counter), src, Reason::QueryFailed),
-                Err(_) => Field::unavailable(src, Reason::NotSupported),
-            };
-            (
-                gpu,
-                one(&c.cpu, "pdh:Processor(_Total)\\% Processor Time"),
-                one(&c.busy, "pdh:PhysicalDisk(_Total)\\% Disk Time"),
-                one(&c.queue, "pdh:PhysicalDisk(_Total)\\Avg. Disk Queue Length"),
-            )
-        }
-        _ => {
-            all_ok = false;
-            let r = Reason::QueryFailed;
-            (
-                ListField::unavailable("pdh:GPU Engine", r),
-                Field::unavailable("pdh:Processor", r),
-                Field::unavailable("pdh:PhysicalDisk", r),
-                Field::unavailable("pdh:PhysicalDisk", r),
-            )
-        }
+    // The PDH thread has run beside the process loop; what it has not
+    // answered by the deadline is reported as timed out, never as zero.
+    let (gpu_engine_usage, load_pct, disk_busy_pct, disk_queue_length) = match pdh_thread {
+        Ok(_) => pdh_rx
+            .recv_timeout(d.remaining())
+            .unwrap_or_else(|_| pdh_unavailable(Reason::Timeout)),
+        Err(_) => pdh_unavailable(Reason::QueryFailed),
     };
     if gpu_engine_usage.status != Status::Ok || load_pct.status != Status::Ok {
         all_ok = false;
@@ -748,5 +823,41 @@ mod tests {
             assert_eq!(decided[remote].check, SignatureCheck::SkippedRemote);
             assert_eq!(decided[remote].trust_result, None);
         }
+    }
+
+    const S: fn(u64) -> Duration = Duration::from_secs;
+    const MS: fn(u64) -> Duration = Duration::from_millis;
+
+    #[test]
+    fn the_window_is_kept_when_there_is_time() {
+        assert_eq!(window_wait(MS(50), S(10), S(20)), MS(9_950));
+    }
+
+    #[test]
+    fn the_process_loop_always_keeps_its_reserve() {
+        assert_eq!(window_wait(MS(0), S(10), S(12)), S(7));
+        assert_eq!(window_wait(S(14), S(10), S(4)), Duration::ZERO);
+    }
+
+    #[test]
+    fn slow_counters_still_get_their_own_interval() {
+        // Ready 14 s in, past a 10 s window: one more second for the rates.
+        assert_eq!(pdh_wait(Duration::ZERO, S(4)), Some(MS(1_000)));
+        // Ready early: wait out the window.
+        assert_eq!(pdh_wait(S(8), S(18)), Some(S(8)));
+    }
+
+    #[test]
+    fn counters_that_cannot_finish_in_time_say_so() {
+        // The real case of 1.0.0: the counters took the whole stage.
+        assert_eq!(pdh_wait(Duration::ZERO, MS(500)), None);
+    }
+
+    #[test]
+    fn an_empty_list_cut_short_is_a_timeout_not_an_empty_machine() {
+        let l = process_list(Vec::new(), true);
+        assert_eq!(l.status, Status::Unavailable);
+        assert_eq!(l.reason, Some(Reason::Timeout));
+        assert_eq!(process_list(Vec::new(), false).status, Status::Ok);
     }
 }

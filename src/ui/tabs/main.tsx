@@ -198,7 +198,7 @@ export function Security({ t, p, onUnlock, storeEdition, round }: TabProps) {
             <p class="hint" key={i}><MsgText t={t} m={m} /></p>
           ))}
           <Section title={t('ui.sec.flagged_title', { count: r.flagged.length })} hint={t('ui.sec.flagged_hint')}>
-            {r.flagged.length === 0 ? <p>{t('ui.sec.flagged_none', { scanned: r.scanned })}</p> : (
+            {r.scanned === 0 ? <p>{t('ui.sec.flagged_unread')}</p> : r.flagged.length === 0 ? <p>{t('ui.sec.flagged_none', { scanned: r.scanned })}</p> : (
               <div class="scroll">
                 <table class="d">
                   <thead>

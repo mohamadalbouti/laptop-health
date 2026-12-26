@@ -80,6 +80,9 @@ export function verdict(f: HardwareFacts, profileKey: string, aiKey: string): Ve
     const needs = needsFor(profileKey, aiKey);
     if (!needs) return { status: 'unknown', reason: 'unknown_profile', rows };
     const issues: Msg[] = [];
+    // Rows at the minimum: met, but not the recommended level. Named only
+    // when the verdict falls short of fit, so "at the limit" says why.
+    const atMinimum: Msg[] = [];
 
     // 1. CPU: age and tier, the weaker decides (cpu-fitness.ts).
     const cpu = cpuFitness(f.cpu, profileKey, aiKey);
@@ -95,6 +98,9 @@ export function verdict(f: HardwareFacts, profileKey: string, aiKey: string): Ve
       if (cpu.level === 0) {
         const which = cpu.limitedBy === 'tier' ? 'tier' : cpu.limitedBy === 'age' ? 'age' : 'both';
         issues.push(msg(`verdict.issue.cpu_${which}`, { date: cpu.age.actual, floorDate: cpu.age.floor.date }));
+      } else if (cpu.level === 1) {
+        const which = cpu.limitedBy === 'tier' ? 'tier' : cpu.limitedBy === 'age' ? 'age' : 'both';
+        atMinimum.push(msg(`verdict.issue.minimum.cpu_${which}`, { date: cpu.age.actual, goodDate: cpu.age.good.date }));
       }
     } else {
       rows.push({ key: 'cpu', status: 'unknown', level: null, need: {} });
@@ -108,7 +114,7 @@ export function verdict(f: HardwareFacts, profileKey: string, aiKey: string): Ve
       if (l === 0) issues.push(msg('verdict.issue.ram_below_min', { gb: f.ramGB.value, min: needs.ramGB.min }));
       else if (l === 1 && f.ramUsedPct.status === 'ok' && f.ramUsedPct.value >= 80) {
         issues.push(msg('verdict.issue.ram_pressure', { gb: f.ramGB.value, usedPct: f.ramUsedPct.value }));
-      }
+      } else if (l === 1) atMinimum.push(msg('verdict.issue.minimum.ram', { gb: f.ramGB.value, ...needs.ramGB }));
     } else rows.push({ key: 'ram', status: f.ramGB.status, level: null, need: { ...needs.ramGB } });
 
     // 3. Threads.
@@ -122,6 +128,7 @@ export function verdict(f: HardwareFacts, profileKey: string, aiKey: string): Ve
         need: { ...needs.threads },
       });
       if (l === 0) issues.push(msg('verdict.issue.threads_below_min', { threads: f.threads.value, min: needs.threads.min }));
+      else if (l === 1) atMinimum.push(msg('verdict.issue.minimum.threads', { threads: f.threads.value, ...needs.threads }));
     } else rows.push({ key: 'threads', status: f.threads.status, level: null, need: { ...needs.threads } });
 
     // 4. Storage type and 5. size.
@@ -130,10 +137,12 @@ export function verdict(f: HardwareFacts, profileKey: string, aiKey: string): Ve
       const l: Level = s.hasSsd && !s.hasHdd ? (s.hasNvme ? 2 : 1) : s.hasSsd ? 1 : 0;
       rows.push({ key: 'storage_type', status: 'ok', level: l, have: { kind: s.best, hdd: s.hasHdd ? 1 : 0 }, need: { fast: needs.fastStorage ? 1 : 0 } });
       if (l === 0) issues.push(msg(s.hasEmmc && !s.hasHdd ? 'verdict.issue.storage_emmc' : 'verdict.issue.storage_hdd'));
+      else if (l === 1) atMinimum.push(msg(s.hasHdd ? 'verdict.issue.minimum.storage_mixed' : 'verdict.issue.minimum.storage_sata'));
       if (s.largestGB !== null) {
         const size = judge(s.largestGB, needs.storageFloorGB / 2, needs.storageFloorGB);
         rows.push({ key: 'storage_size', status: 'ok', level: size, have: { gb: s.largestGB }, need: { gb: needs.storageFloorGB } });
         if (size === 0) issues.push(msg('verdict.issue.storage_small', { gb: s.largestGB, need: needs.storageFloorGB }));
+        else if (size === 1) atMinimum.push(msg('verdict.issue.minimum.storage_size', { gb: s.largestGB, need: needs.storageFloorGB }));
       } else rows.push({ key: 'storage_size', status: 'unknown', level: null, need: { gb: needs.storageFloorGB } });
     } else {
       rows.push({ key: 'storage_type', status: f.storage.status, level: null, need: { fast: needs.fastStorage ? 1 : 0 } });
@@ -154,10 +163,16 @@ export function verdict(f: HardwareFacts, profileKey: string, aiKey: string): Ve
           have: { kind: 'discrete', name: f.discreteGpu?.name ?? '', ...(vram !== null ? { vramGB: vram } : {}) },
           need,
         });
+        if (vram === null || vram < GOOD_VRAM_GB) {
+          atMinimum.push(vram === null
+            ? msg('verdict.issue.minimum.gpu_vram_unknown', { good: GOOD_VRAM_GB })
+            : msg('verdict.issue.minimum.gpu_vram', { gb: vram, good: GOOD_VRAM_GB }));
+        }
       } else {
         const unified = arch.value === 'unified';
         rows.push({ key: 'gpu', status: 'ok', level: unified ? 1 : 0, have: { kind: arch.value }, need });
         if (!unified) issues.push(msg('verdict.issue.no_dedicated_gpu'));
+        else atMinimum.push(msg('verdict.issue.minimum.gpu_unified'));
       }
     }
 
@@ -178,6 +193,7 @@ export function verdict(f: HardwareFacts, profileKey: string, aiKey: string): Ve
         const l = judge(mem.gb, AI_MEMORY.min, AI_MEMORY.good);
         rows.push({ key: 'ai_memory', status: 'ok', level: l, have: { gb: mem.gb, mode: mem.mode }, need });
         if (l === 0) issues.push(msg('verdict.issue.ai_memory_low', { gb: mem.gb }));
+        else if (l === 1) atMinimum.push(msg('verdict.issue.minimum.ai_memory', { gb: mem.gb, good: AI_MEMORY.good }));
       } else rows.push({ key: 'ai_memory', status: mem.status, level: null, need });
     }
 
@@ -188,7 +204,8 @@ export function verdict(f: HardwareFacts, profileKey: string, aiKey: string): Ve
     const sum = judged.reduce((a, r) => a + r.level, 0);
     const scorePct = Math.round((sum / (judged.length * 2)) * 100);
     const label: VerdictLabel = scorePct >= 80 ? 'fit' : scorePct >= 50 ? 'borderline' : 'insufficient';
-    if (issues.length === 0) issues.push(msg('verdict.issue.none'));
+    if (label !== 'fit') issues.push(...atMinimum);
+    if (issues.length === 0) issues.push(msg(label === 'fit' ? 'verdict.issue.none' : 'verdict.issue.minimum.general'));
     return {
       status: 'ok',
       profile: profileKey,
