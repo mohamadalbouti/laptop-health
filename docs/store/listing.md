@@ -21,8 +21,8 @@ words.
 - Copyright and trademark info: `© 2026 Mohamad Samer Albouti. All rights reserved.`
 - Website: zinadsec.com
 - Support contact: support@zinadsec.com
-- Privacy policy: the page on zinadsec.com that publishes
-  `docs/store/privacy-policy.md`
+- Privacy policy: https://zinadsec.com/specfit/privacy/ (published
+  2026-12-06 from `docs/store/privacy-policy.md`)
 
 ---
 
@@ -224,3 +224,36 @@ SpecFit
 ### ما الجديد في هذا الإصدار
 
 الإصدار الأول.
+
+---
+
+## Screenshots / لقطات الشاشة
+
+Files in `docs/store/screenshots/`, taken from version 1.0.0 by the
+publisher. Checked before commit: no user name, device name, path, serial
+number or list of the publisher's programs is visible. What shows is the
+processor model and the battery's model name, which are not personal. The
+files carry no metadata beyond colour and size chunks.
+
+Each caption starts with what SpecFit answers first: is the laptop right for
+your work. Partner Center allows 200 characters per caption.
+
+### English (en-us)
+
+| File | Caption |
+|---|---|
+| `en/01-scan.png` | Is your laptop right for your work? SpecFit checks it by itself in about 20 seconds, and nothing leaves your computer. |
+| `en/02-overview.png` | Is your laptop right for your work? Choose the kind of work you do and get a clear answer, item by item. |
+| `en/03-hardware-age.png` | Is your laptop right for your work? See how old its hardware really is, from the processor's release date. |
+| `en/04-ai-readiness.png` | Is your laptop right for your work with AI? Cloud AI apps, coding agents and local models, each judged on its own. |
+| `en/05-upgrade-buying.png` | Is your laptop right for your work? If not, see what is worth upgrading and which class of laptop to look for next. |
+
+### العربية (ar)
+
+| الملف | العنوان |
+|---|---|
+| `ar/01-overview.png` | هل لابتوبك مناسب لعملك؟ اختر نوع عملك واحصل على جواب واضح، بنداً بنداً. |
+| `ar/02-hardware-age.png` | هل لابتوبك مناسب لعملك؟ اعرف العمر الحقيقي لعتاده من تاريخ إصدار المعالج. |
+| `ar/03-ai-readiness.png` | هل لابتوبك مناسب لعملك مع الذكاء الاصطناعي؟ التطبيقات السحابية ووكلاء البرمجة والنماذج المحلية، كلٌّ على حدة. |
+| `ar/04-battery.png` | هل لابتوبك مناسب لعملك؟ اعرف صحة البطارية وسعتها الفعلية مقارنة بسعتها التصميمية. |
+| `ar/05-upgrade-buying.png` | هل لابتوبك مناسب لعملك؟ إن لم يكن، اعرف ما يستحق الترقية وأي فئة تبحث عنها في جهازك القادم. |

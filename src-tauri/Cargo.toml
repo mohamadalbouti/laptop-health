@@ -13,7 +13,7 @@ default-members = [".", "collector-standard", "collector-elevated"]
 [workspace.package]
 edition = "2024"
 rust-version = "1.85"
-license = "UNLICENSED"
+license = "MIT"
 publish = false
 
 [workspace.lints.rust]
@@ -52,7 +52,7 @@ workspace = true
 [dependencies]
 lh-collector-standard = { path = "collector-standard" }
 serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.154"
+serde_json = "1.0.157"
 # No plugin, no default features: no dynamic ACL (capabilities are fixed at
 # build time), no tray, no updater. custom-protocol is added by the CLI for
 # release builds.

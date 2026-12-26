@@ -66,6 +66,7 @@
 
 | `vite` | بناء الواجهة إلى `dist/` (ADR 0001). لا خادم تطوير يُستخدم (ADR 0014 §ب) |
 | `@preact/preset-vite` | تحويل JSX لـ Preact في Vite |
+| `overrides: node-html-parser ^9` (2026-12-26) | تبعية بناء فقط عبر `@preact/preset-vite`. الإصدار 6 يجلب `domutils` و`css-what` بثغرات أوقفت `npm audit` في CI. لا يدخل التطبيق. يُحذف حين يحدّثها `vite-prerender-plugin` |
 | `@tauri-apps/cli` | `tauri build` في CI (ADR 0011 §1) وتشغيل التطبيق محلياً |
 | `happy-dom` | DOM لاختبارات المكوّنات في vitest (ADR 0014 §أ.4) |
 | `@testing-library/preact` | تصيير المكوّنات والاستعلام عنها في الاختبارات (ADR 0014 §أ.4) |
@@ -109,3 +110,5 @@
 | الأداة | السبب |
 |---|---|
 | `makeappx.exe` من Windows SDK (مايكروسوفت، مجاني) | تغليف MSIX وفك الحزمة للتحقق من محتواها (ADR 0020). ليست تبعية npm ولا cargo؛ يُستدعى من `tools/build-msix.ts` بمسار مطلق |
+| NSIS و`nsis_tauri_utils` (ينزّلهما Tauri CLI عند أول `tauri bundle`) | بناء المثبّت المباشر (ADR 0028). يُشحن الناتج مثبّتاً فقط؛ لا شيء منهما في ملفات التطبيق المثبّتة |
+| `signpath/github-action-submit-signing-request` (GitHub Action، مثبّتة بـ SHA) | إرسال طلبات التوقيع إلى SignPath في `release.yml` (ADR 0028 §4). تعمل في CI وحده |

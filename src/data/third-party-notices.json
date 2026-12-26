@@ -691,7 +691,7 @@
   },
   {
    "name": "Rust standard library",
-   "version": "1.99.1",
+   "version": "1.97.0",
    "license": "(MIT OR Apache-2.0) AND Unicode-3.0 AND MIT AND Apache-2.0 WITH LLVM-exception",
    "source": "https://github.com/rust-lang/rust",
    "texts": [
@@ -762,9 +762,9 @@
   },
   {
    "name": "serde_json",
-   "version": "1.0.154",
+   "version": "1.0.157",
    "license": "MIT OR Apache-2.0",
-   "source": "https://crates.io/crates/serde_json/1.0.154",
+   "source": "https://crates.io/crates/serde_json/1.0.157",
    "texts": [
     7,
     8

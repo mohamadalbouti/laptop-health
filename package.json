@@ -3,7 +3,7 @@
   "version": "1.0.1",
   "private": true,
   "description": "Laptop hardware diagnostics and triage tool (Windows first).",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "type": "module",
   "engines": {
     "node": ">=22.12"
@@ -34,7 +34,8 @@
     "gen:notices": "tsx tools/gen-notices.ts write",
     "check:licenses": "tsx tools/gen-notices.ts check",
     "check:words": "tsx tools/check-words.ts",
-    "build:msix": "npm run tauri -- build --no-bundle && tsx tools/build-msix.ts"
+    "build:msix": "npm run tauri -- build --no-bundle && tsx tools/build-msix.ts",
+    "build:installer": "tsx tools/build-installer.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -55,5 +56,8 @@
     "@sinclair/typebox": "^0.34.52",
     "@tauri-apps/api": "^2.13.0",
     "preact": "^11.2.0"
+  },
+  "overrides": {
+    "node-html-parser": "^9.0.23"
   }
 }

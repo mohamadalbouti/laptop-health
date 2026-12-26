@@ -21,7 +21,7 @@ workspace = true
 # Every direct dependency is justified in ADR 0008's dependency log.
 [dependencies]
 serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.154"
+serde_json = "1.0.157"
 
 [target.'cfg(windows)'.dependencies.windows]
 version = "0.62.2"
