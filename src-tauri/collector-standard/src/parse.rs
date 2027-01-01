@@ -120,6 +120,73 @@ pub fn cim_date(s: &str) -> CimDate {
     CimDate::Date(format!("{y:04}-{m:02}-{d:02}"))
 }
 
+/// CIM DATETIME with its time and UTC offset -> ISO 8601 `Z` (e.g.
+/// Win32_Process.CreationDate). `None` for any other shape, a wildcard
+/// field, or a year before 1990: never a sentinel date.
+pub fn iso_from_cim(s: &str) -> Option<String> {
+    const SHAPE: &[u8; 25] = b"dddddddddddddd.ddddddsddd";
+    let b = s.as_bytes();
+    let fits = b.len() == SHAPE.len()
+        && b.iter().zip(SHAPE).all(|(c, want)| match want {
+            b'd' => c.is_ascii_digit(),
+            b's' => matches!(c, b'+' | b'-'),
+            other => c == other,
+        });
+    if !fits {
+        return None;
+    }
+    let local = unix_ms_from_iso(&format!(
+        "{}-{}-{}T{}:{}:{}.{}Z",
+        &s[0..4],
+        &s[4..6],
+        &s[6..8],
+        &s[8..10],
+        &s[10..12],
+        &s[12..14],
+        &s[15..18]
+    ))?;
+    // UTC = local - offset, in minutes.
+    let offset = s[22..25].parse::<i64>().ok()? * 60_000;
+    let ms = if b[21] == b'-' { local + offset } else { local - offset };
+    let (year, _, _) = civil_from_days(ms.div_euclid(86_400_000));
+    (year >= MIN_PLAUSIBLE_YEAR).then(|| iso_from_unix_ms(ms))
+}
+
+/// The counters of an NVMe SMART / Health Information log (log page 02h),
+/// raw. `None`: the drive did not report it.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct NvmeHealth {
+    /// Percentage Used; the specification lets it exceed 100.
+    pub wear_pct: Option<f64>,
+    pub temperature_c: Option<f64>,
+    pub power_on_hours: Option<f64>,
+    pub media_errors: Option<f64>,
+}
+
+pub const NVME_HEALTH_LOG_BYTES: usize = 512;
+
+/// Parse the log. An all-zero page is a driver that answered without
+/// data, not a cold, unworn drive: nothing is reported.
+pub fn nvme_health(log: &[u8]) -> Option<NvmeHealth> {
+    if log.len() < NVME_HEALTH_LOG_BYTES || log.iter().all(|b| *b == 0) {
+        return None;
+    }
+    // 128-bit little-endian counters. Above 2^53 the number would not
+    // survive JSON, and no real drive gets there: not reported.
+    let counter = |at: usize| -> Option<f64> {
+        let v = u128::from_le_bytes(log[at..at + 16].try_into().ok()?);
+        (v <= 1 << 53).then_some(v as f64)
+    };
+    let kelvin = u16::from_le_bytes([log[1], log[2]]);
+    Some(NvmeHealth {
+        wear_pct: Some(f64::from(log[5])),
+        // 0 K: not reported.
+        temperature_c: (kelvin != 0).then(|| f64::from(kelvin) - 273.0),
+        power_on_hours: counter(128),
+        media_errors: counter(160),
+    })
+}
+
 /// A port from a MIB_TCPROW DWORD: network byte order in the low 16 bits.
 /// Without this, pool port 3333 arrives as 1293 (schema `Port` contract).
 pub fn port_from_dword(dw: u32) -> u16 {
@@ -366,6 +433,54 @@ mod tests {
             cim_date("\u{662}\u{660}\u{662}\u{660}\u{660}\u{664}\u{661}\u{665}"),
             CimDate::Malformed
         ); // non-ASCII digits
+    }
+
+    #[test]
+    fn cim_datetimes_become_utc() {
+        assert_eq!(
+            iso_from_cim("20261231090500.123456+060").as_deref(),
+            Some("2026-12-31T08:05:00.123Z")
+        );
+        assert_eq!(
+            iso_from_cim("20261231200000.000000-300").as_deref(),
+            Some("2027-01-01T01:00:00.000Z")
+        );
+        for bad in [
+            "",
+            "20261231",
+            "20261231090500.123456",
+            "********090500.123456+060",
+            "20261331090500.123456+060",
+            "16010101000000.000000+000",
+            "20261231090500,123456+060",
+        ] {
+            assert_eq!(iso_from_cim(bad), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn the_nvme_health_log_is_read_raw() {
+        let mut log = [0u8; NVME_HEALTH_LOG_BYTES];
+        assert_eq!(nvme_health(&log), None, "all zero is no answer");
+        log[1..3].copy_from_slice(&311u16.to_le_bytes());
+        log[5] = 104;
+        log[128..144].copy_from_slice(&4321u128.to_le_bytes());
+        log[160] = 2;
+        assert_eq!(
+            nvme_health(&log),
+            Some(NvmeHealth {
+                wear_pct: Some(104.0),
+                temperature_c: Some(38.0),
+                power_on_hours: Some(4321.0),
+                media_errors: Some(2.0),
+            })
+        );
+        log[1..3].fill(0);
+        log[128..144].fill(0xFF);
+        let h = nvme_health(&log).unwrap();
+        assert_eq!((h.temperature_c, h.power_on_hours), (None, None));
+        assert_eq!(h.wear_pct, Some(104.0));
+        assert_eq!(nvme_health(&log[..511]), None);
     }
 
     #[test]

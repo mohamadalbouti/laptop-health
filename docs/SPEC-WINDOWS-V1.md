@@ -256,7 +256,7 @@
 |---|---|---|---|
 | CPU model | `Win32_Processor` | ok | ... |
 | CPU release year | `cpu_model_parse` | ok | 2020 |
-| TPM version | `Win32_Tpm` | needs_admin | — |
+| TPM version | `Tbsi_GetDeviceInfo` (ADR 0030) | ok | 2.0 |
 | GPU VRAM | `registry` | unavailable | — |
 | Pool-port check | `tcp_table` | ok | 0 matches |
 

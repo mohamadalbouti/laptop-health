@@ -26,7 +26,7 @@ describe('v4: processes opened by the elevated helper', () => {
   it('an unlocked fixture normalizes without a single repair', () => {
     const r = normalizeSnapshot(unlocked());
     expect(r.issues).toEqual([]);
-    expect(r.schema).toEqual({ received: 4, supported: 4, compatibility: 'same' });
+    expect(r.schema).toEqual({ received: 5, supported: 5, compatibility: 'same' });
     const w = r.snapshot.sample.processes.value.find((p) => p.pid === UNLOCKED_WORKER_PID)!;
     expect(w.openStatus).toBe('ok_elevated');
     expect(w.cpuTimeDeltaMs).toBeNull();
@@ -71,7 +71,7 @@ describe('v4: processes opened by the elevated helper', () => {
     const s = structuredClone(rawFixture('synth-miner')) as Json;
     s.schemaVersion = 3;
     const r = normalizeSnapshot(s);
-    expect(r.schema).toEqual({ received: 3, supported: 4, compatibility: 'older' });
+    expect(r.schema).toEqual({ received: 3, supported: 5, compatibility: 'older' });
     expect(r.issues.map((i) => i.path)).toEqual(['$.schemaVersion']);
     expect(risk(s).flagged.find((p) => p.pid === 6666)?.level).toBe('strong');
   });

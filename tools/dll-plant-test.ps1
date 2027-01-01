@@ -39,7 +39,7 @@ $probe = Join-Path $work 'probe.dll'
 # time by name (WebView2, theming, WMI, crypto, shell).
 $Names = @(
     'authz.dll', 'bcrypt.dll', 'comctl32.dll', 'dwmapi.dll', 'dxgi.dll', 'iphlpapi.dll',
-    'msimg32.dll', 'pdh.dll', 'version.dll', 'wintrust.dll', 'wtsapi32.dll', 'crypt32.dll',
+    'msimg32.dll', 'pdh.dll', 'tbs.dll', 'version.dll', 'wintrust.dll', 'wtsapi32.dll', 'crypt32.dll',
     'WebView2Loader.dll', 'uxtheme.dll', 'cryptbase.dll', 'cryptsp.dll', 'rsaenh.dll',
     'profapi.dll', 'propsys.dll', 'dbghelp.dll', 'dbgcore.dll', 'winhttp.dll', 'wininet.dll',
     'wbemcomn.dll', 'fastprox.dll', 'wbemprox.dll', 'wldp.dll', 'userenv.dll', 'textshaping.dll',

@@ -14,6 +14,7 @@
 pub mod access;
 pub mod authz;
 pub mod com;
+pub mod disk;
 pub mod dll;
 pub mod dxgi;
 pub mod hash;
@@ -29,6 +30,7 @@ pub mod sys;
 pub mod tasks;
 pub mod tcp;
 pub mod token;
+pub mod tpm;
 pub mod trust;
 pub mod version;
 pub mod window;

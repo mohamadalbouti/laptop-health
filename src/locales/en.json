@@ -87,7 +87,8 @@
       "unlock_adds_paths": "Some program paths and signatures need administrator rights. Unlock adds them; the other indicators are already computed.",
       "signature_partial": "The signature could not be checked for some programs (count: {count}). Their other indicators are still computed.",
       "gpu_unavailable": "Graphics card usage per program could not be read, so that indicator is not available.",
-      "network_unavailable": "Network connections could not be read, so the mining-pool port indicator is not available."
+      "network_unavailable": "Network connections could not be read, so the mining-pool port indicator is not available.",
+      "service_paths": "Some Windows services were checked by the file registered for them (count: {count}). That path comes from the service settings, not from the running program."
     }
   },
   "verdict": {
@@ -315,7 +316,8 @@
           "storage": "Disks",
           "volumes": "Volumes",
           "battery": "Battery",
-          "services": "Services"
+          "services": "Services",
+          "processes": "Details of system programs"
         },
         "dxgi": "Graphics memory",
         "registry": {
@@ -330,7 +332,11 @@
         "elevated": "Administrator helper",
         "file_info": "File details",
         "access": "Folder permissions",
-        "signatures": "Digital signatures"
+        "signatures": "Digital signatures",
+        "tpm": "TPM",
+        "disk": {
+          "health": "Disk health"
+        }
       }
     },
     "failed": {
@@ -361,7 +367,7 @@
     },
     "store": {
       "not_available": "This edition from the Microsoft Store runs without administrator rights, so it does not read these values.",
-      "sec_services": "This edition from the Microsoft Store runs without administrator rights, so this tab does not check programs that run as Windows services or with administrator rights. The checks here cover only the programs it can read."
+      "sec_services": "This edition from the Microsoft Store runs without administrator rights. It checks many Windows services by the file registered for them. The files of some system programs and of programs started as administrator stay unchecked."
     },
     "verdict": {
       "title": "Does your hardware fit your work?",
@@ -575,7 +581,8 @@
         "passwords_title": "Change passwords from another device",
         "passwords": "if unwanted software is confirmed: most of it also steals data."
       },
-      "steps_compare": "Scan once with the laptop idle and once while you work, and compare. A program that uses the processor at the same rate both times deserves the closest look."
+      "steps_compare": "Scan once with the laptop idle and once while you work, and compare. A program that uses the processor at the same rate both times deserves the closest look.",
+      "path_from_service": "The file registered for this Windows service. The path was not read from the running program."
     },
     "age": {
       "platform_title": "Platform age",
@@ -709,13 +716,14 @@
       "tpm_present": "Present",
       "tpm_enabled": "Enabled",
       "tpm_version": "Version",
-      "tpm_needs_admin": "Windows shows the TPM only to administrators.",
+      "tpm_needs_admin": "Whether the TPM is enabled is shown by Windows to administrators only.",
       "soldered_soldered": "Soldered: cannot be upgraded",
       "soldered_partially_soldered": "Partly soldered: one slot",
-      "soldered_socketed": "In slots"
+      "soldered_socketed": "In slots",
+      "tpm_none": "Windows sees no TPM. It may be turned off in the firmware settings."
     },
     "storage": {
-      "needs_admin": "Disk wear, temperature and error counters are readable by administrators only.",
+      "needs_admin": "Windows shows the wear, temperature and power-on hours of some disks to administrators only.",
       "disks": "Physical disks",
       "volumes": "Volumes",
       "kind": "Type",
@@ -747,7 +755,8 @@
       "bus_15": "File-backed virtual",
       "bus_16": "Storage Spaces",
       "bus_17": "NVMe",
-      "bus_18": "SCM"
+      "bus_18": "SCM",
+      "media_errors": "Data errors"
     },
     "battery": {
       "title": "Battery",

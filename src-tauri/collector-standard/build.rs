@@ -9,7 +9,7 @@
 // imports from System32 only (Windows 10 1607+).
 /// System32 DLLs this binary imports whose own imports are not KnownDLLs
 /// (checked by tools/dll-plant-test.ps1, which plants those names too).
-const DELAY_LOAD: &[&str] = &["wtsapi32.dll"];
+const DELAY_LOAD: &[&str] = &["wtsapi32.dll", "tbs.dll"];
 
 fn main() {
     let target_env = std::env::var("CARGO_CFG_TARGET_ENV").unwrap_or_default();

@@ -85,7 +85,7 @@
     "counts": {
       "ok": 56,
       "needs_admin": 0,
-      "unavailable": 1,
+      "unavailable": 2,
       "parse_failed": 0,
       "unknown": 0
     },

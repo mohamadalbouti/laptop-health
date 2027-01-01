@@ -9,10 +9,14 @@
 #![forbid(unsafe_code)]
 
 use super::{reason, stage_status};
+use crate::ffi::wmi::{Row, Wmi};
 use crate::ffi::{self, OsError};
+use crate::listing::{Listed, ListedProcess, ServiceImage};
 use crate::model::*;
+use crate::parse::iso_from_cim;
 use crate::stage::Deadline;
 use crate::targets::{self, Env};
+use std::collections::BTreeSet;
 
 /// The system as the target resolver sees it (ADR 0012 §2).
 struct RealEnv {
@@ -230,4 +234,73 @@ pub fn scheduled_tasks(d: &Deadline) -> (ListField<ScheduledTask>, StageStatus) 
         }
         Err(e) => (ListField::unavailable(src, reason(e)), StageStatus::Partial),
     }
+}
+
+/// Services and processes as the system lists them to a standard user (ADR
+/// 0030 §3), for the given pids. Services first (`Listed`'s contract).
+/// Never ExecutablePath or CommandLine: no other process's memory is read.
+pub fn listed(d: &Deadline, pids: &BTreeSet<u32>) -> (Listed, StageStatus) {
+    let _com = ffi::com::init();
+    let Ok(wmi) = Wmi::connect(r"ROOT\CIMV2") else {
+        return (Listed::default(), StageStatus::Partial);
+    };
+    let pid = |r: &Row| {
+        r.get("ProcessId")
+            .i64()
+            .and_then(|p| u32::try_from(p).ok())
+            .filter(|p| pids.contains(p))
+    };
+    let services = wmi.query(
+        "SELECT ProcessId, PathName FROM Win32_Service WHERE ProcessId <> 0",
+        &["ProcessId", "PathName"],
+        d,
+    );
+    let processes = wmi.query(
+        "SELECT ProcessId, Name, CreationDate, KernelModeTime, UserModeTime FROM Win32_Process",
+        &[
+            "ProcessId",
+            "Name",
+            "CreationDate",
+            "KernelModeTime",
+            "UserModeTime",
+        ],
+        d,
+    );
+    let all = services.is_ok() && processes.is_ok();
+    let env = RealEnv::new();
+    let out = Listed {
+        services: services
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|r| {
+                Some(ServiceImage {
+                    pid: pid(r)?,
+                    path: r.get("PathName").str().and_then(|c| {
+                        targets::command_line(&env, &c)
+                            .into_iter()
+                            .find(|t| t.role == TargetRole::Executable)
+                            .and_then(|t| t.path)
+                            .filter(|p| env.is_local(p) && env.is_file(p))
+                    }),
+                })
+            })
+            .collect(),
+        processes: processes
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|r| {
+                // 100 ns units. Windows reports 0 for "not available".
+                let ticks = r.get("KernelModeTime").f64().zip(r.get("UserModeTime").f64());
+                Some(ListedProcess {
+                    pid: pid(r)?,
+                    name: r.get("Name").str()?,
+                    start_time: r.get("CreationDate").str().and_then(|s| iso_from_cim(&s)),
+                    cpu_time_total_ms: ticks
+                        .map(|(k, u)| (k + u) / 10_000.0)
+                        .filter(|ms| *ms > 0.0),
+                })
+            })
+            .collect(),
+    };
+    (out, stage_status(all))
 }

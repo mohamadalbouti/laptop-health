@@ -6,8 +6,8 @@ export const PROGRESS_EVENT = 'scan-progress';
 
 export const STAGES = [
   'wmi.os', 'wmi.bios', 'wmi.cpu', 'wmi.memory', 'wmi.video', 'dxgi', 'registry.vram', 'wmi.npu',
-  'wmi.storage', 'wmi.volumes', 'wmi.battery', 'powercfg.battery', 'wmi.services', 'tasks', 'startup',
-  'sample', 'elevated', 'file_info', 'access', 'signatures',
+  'wmi.storage', 'tpm', 'wmi.volumes', 'wmi.battery', 'powercfg.battery', 'wmi.services', 'tasks', 'startup',
+  'disk.health', 'sample', 'wmi.processes', 'elevated', 'file_info', 'access', 'signatures',
 ] as const;
 export type Stage = (typeof STAGES)[number];
 

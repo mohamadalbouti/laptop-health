@@ -421,7 +421,7 @@ mod tests {
         let v = serde_json::to_value(&r).unwrap();
         assert_eq!(v["unlock"], "dev_fixture");
         assert_eq!(v["dev"], crate::dev_unlock::MARKER);
-        assert_eq!(v["snapshot"]["schemaVersion"], 4);
+        assert_eq!(v["snapshot"]["schemaVersion"], lh_collector::model::SCHEMA_VERSION);
     }
 
     #[test]

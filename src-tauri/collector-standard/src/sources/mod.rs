@@ -11,9 +11,10 @@ mod startup;
 
 use crate::collect::*;
 use crate::ffi::{self, OsError};
+use crate::listing::Listed;
 use crate::model::*;
 use crate::stage::Deadline;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 
 pub struct WindowsSources {
@@ -102,6 +103,18 @@ impl Sources for WindowsSources {
 
     fn disks(&self, d: &Deadline) -> (ListField<Disk>, StageStatus) {
         hardware::disks(d)
+    }
+
+    fn tpm(&self, _d: &Deadline) -> (Tpm, StageStatus) {
+        hardware::tpm()
+    }
+
+    fn disk_health(&self, d: &Deadline, drives: Vec<u32>) -> (HealthLogs, StageStatus) {
+        hardware::disk_health(d, drives)
+    }
+
+    fn listed(&self, d: &Deadline, pids: BTreeSet<u32>) -> (Listed, StageStatus) {
+        startup::listed(d, &pids)
     }
 
     fn volumes(&self, d: &Deadline) -> (ListField<Volume>, StageStatus) {

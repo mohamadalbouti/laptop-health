@@ -105,7 +105,7 @@
     "counts": {
       "ok": 57,
       "needs_admin": 0,
-      "unavailable": 0,
+      "unavailable": 1,
       "parse_failed": 0,
       "unknown": 0
     },

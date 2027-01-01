@@ -5,7 +5,7 @@
 //! classification happens in the TypeScript engine.
 //!
 //! Layout:
-//! - `model`, `parse`, `stage`, `collect`: safe, platform-independent;
+//! - `model`, `parse`, `stage`, `collect`, `listing`: safe, platform-independent;
 //!   `#![forbid(unsafe_code)]` in each.
 //! - `ffi`: the only place `unsafe` is allowed; each file names the Win32
 //!   APIs it calls.
@@ -13,6 +13,7 @@
 
 pub mod collect;
 pub mod elevation;
+pub mod listing;
 pub mod model;
 pub mod parse;
 pub mod stage;

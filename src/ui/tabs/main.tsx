@@ -214,6 +214,7 @@ export function Security({ t, p, onUnlock, storeEdition, round }: TabProps) {
                         <td>
                           <b><Sys text={f.name} /></b>
                           <div><Sys mono text={f.path ?? t('ui.status.unavailable')} /></div>
+                          {f.pathFrom === 'service' ? <div class="hint">{t('ui.sec.path_from_service')}</div> : null}
                         </td>
                         <td><Tag tone={RISK_TONE[f.level]}>{t(`ui.sec.level.${f.level}`)}</Tag> <span class="hint">{t('ui.sec.score', { score: f.score })}</span></td>
                         <td>
