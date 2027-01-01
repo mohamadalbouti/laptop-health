@@ -1,4 +1,4 @@
-//! Serde mirror of `schema/snapshot.json` (schema v4, ADR 0004 / 0011 / 0012 / 0013).
+//! Serde mirror of `schema/snapshot.json` (schema v5, ADR 0004 / 0011 / 0012 / 0013 / 0030).
 //!
 //! Rules that keep the v3 failure out of Rust (ADR 0003):
 //! - every list is `Vec<T>` with `#[serde(default)]`; `Option<Vec<T>>` is
@@ -13,7 +13,7 @@
 
 use serde::{Deserialize, Serialize};
 
-pub const SCHEMA_VERSION: u32 = 4;
+pub const SCHEMA_VERSION: u32 = 5;
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
@@ -258,7 +258,8 @@ pub struct ComputeAccelerator {
     pub manufacturer: Option<String>,
 }
 
-/// Elevated fields (ADR 0002). The standard collector never reads them.
+/// `present` and `spec_version` come from the standard collector (ADR 0030
+/// §1); `enabled` only from the helper.
 #[derive(Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct Tpm {
@@ -283,6 +284,8 @@ pub struct Disk {
     pub temperature_c: Field<f64>,
     pub power_on_hours: Field<f64>,
     pub read_errors_total: Field<f64>,
+    /// NVMe media and data integrity errors (v5), not `read_errors_total`.
+    pub media_errors_total: Field<f64>,
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
@@ -459,6 +462,10 @@ pub struct Process {
     /// OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION) outcome (v3; v4
     /// adds ok_elevated).
     pub open_status: OpenStatus,
+    /// The file the service in this process is registered to run (v5, ADR
+    /// 0030 §3). Only for a process that was not opened; never `path`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub service_image_path: Option<String>,
     /// ProcessIdToSessionId; needs no handle (v3).
     pub session_id: Option<u32>,
     /// Kernel access facts for the image (v3). `None` = not reported.
@@ -622,8 +629,27 @@ pub struct Snapshot {
     pub perf: Perf,
 }
 
+pub const MEDIA_ERRORS_SOURCE: &str = "ioctl:nvme_health_log";
+
+/// `media_errors_total` for a drive without an NVMe health log.
+pub fn no_media_errors() -> Field<f64> {
+    Field::unavailable(MEDIA_ERRORS_SOURCE, Reason::NotSupported)
+}
+
+impl Process {
+    /// The file the access, version and signature facts describe: the
+    /// image, or for a process that was not opened its service's
+    /// registered file.
+    pub fn described_file(&self) -> Option<&String> {
+        match self.path_status {
+            PathStatus::Ok => self.path.as_ref(),
+            _ => self.service_image_path.as_ref(),
+        }
+    }
+}
+
 impl Tpm {
-    /// The standard collector's only answer (ADR 0011 §1).
+    /// Nothing read: the starting point, and a refused question.
     pub fn needs_admin() -> Self {
         let src = "elevated_helper:tpm";
         Self {
@@ -634,7 +660,8 @@ impl Tpm {
     }
 }
 
-/// The four disk-health fields only the elevated helper can read.
+/// The four disk-health fields before anyone read them: the collector fills
+/// three for NVMe (ADR 0030 §2), the elevated helper the rest.
 pub fn elevated_disk_fields() -> (Field<f64>, Field<f64>, Field<f64>, Field<f64>) {
     let src = "elevated_helper:storage_reliability";
     (

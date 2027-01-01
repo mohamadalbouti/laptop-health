@@ -38,9 +38,17 @@ import { Field, List, ListField, Maybe } from './field.ts';
 // v4 (ADR 0013): process openStatus gains ok_elevated (opened by the
 // elevated helper). Nothing else changes: the elevated TPM and disk fields
 // exist since v1, and a v3 snapshot is a valid v4 one.
-export const SCHEMA_VERSION = 4;
+// v5 (ADR 0030): process.serviceImagePath and disk.mediaErrorsTotal, both
+// Optional. A process the collector could not open may now carry startTime
+// and cpuTimeTotalMs (Win32_Process). The TPM and NVMe health fields can
+// come from the standard collector. A v4 snapshot is a valid v5 one.
+export const SCHEMA_VERSION = 5;
 
-/** Marker for fields that need the elevated helper (ADR 0002). */
+/**
+ * Marker for fields that can need the elevated helper (ADR 0002): absent
+ * means needs_admin. Since v5 the standard collector fills some of them
+ * where Windows allows it (ADR 0030).
+ */
 export const LH_ELEVATED = 'x-lh-elevated';
 const elevated = <T extends object>(schema: T): T => Object.assign(schema, { [LH_ELEVATED]: true });
 
@@ -305,8 +313,14 @@ export const ComputeAccelerator = Type.Object({
 });
 
 export const Tpm = Type.Object({
+  /**
+   * v5: from Tbsi_GetDeviceInfo, unelevated. false = Windows sees no TPM,
+   * which includes one turned off in the firmware settings. Never false
+   * because the question was refused.
+   */
   present: elevated(Type.Optional(Field(Bool))),
   enabled: elevated(Type.Optional(Field(Bool))),
+  /** "1.2" or "2.0" from the collector; the helper passes Win32_Tpm.SpecVersion raw ("2.0, 0, 1.59"). */
   specVersion: elevated(Type.Optional(Field(Str))),
 });
 
@@ -324,10 +338,21 @@ export const Disk = Type.Object({
   sizeBytes: Maybe(NonNeg),
   /** Raw MSFT_PhysicalDisk.HealthStatus (0 healthy, 1 warning, 2 unhealthy). */
   healthStatus: Maybe(Int),
+  /**
+   * v5: for NVMe (busType 17) wearPct, temperatureC and powerOnHours come
+   * from the drive's SMART / Health log, read unelevated (ADR 0030 §2):
+   * Percentage Used (can exceed 100), composite temperature, Power On Hours.
+   */
   wearPct: elevated(Type.Optional(Field(Num))),
   temperatureC: elevated(Type.Optional(Field(Num))),
   powerOnHours: elevated(Type.Optional(Field(Num))),
   readErrorsTotal: elevated(Type.Optional(Field(Num))),
+  /**
+   * v5: NVMe "Media and Data Integrity Errors". Not readErrorsTotal
+   * (MSFT_StorageReliabilityCounter.ReadErrorsTotal): another counter with
+   * another meaning.
+   */
+  mediaErrorsTotal: Type.Optional(Field(NonNeg)),
 });
 
 export const Volume = Type.Object({
@@ -368,7 +393,8 @@ export const Process = Type.Object({
    * CONTRACT (v3): the outcome of OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION):
    * ok; needs_admin = access denied at this privilege; unavailable = the
    * process exited or another error. Every per-process fact that needs the
-   * handle (times, path, package) is missing for the same reason.
+   * handle (path, package) is missing for the same reason. v5: startTime and
+   * cpuTimeTotalMs may still be present, from Win32_Process (ADR 0030 §3).
    * v4: ok_elevated = denied to the collector, opened by the elevated helper
    * (ADR 0013). Path, startTime, cpuTimeTotalMs and workingSetBytes come
    * from the helper; cpuTimeDeltaMs and ioBytesDelta stay null (no sample
@@ -377,6 +403,15 @@ export const Process = Type.Object({
   openStatus: Type.Optional(
     Type.Union([Type.Literal('ok'), Type.Literal('ok_elevated'), Type.Literal('needs_admin'), Type.Literal('unavailable')]),
   ),
+  /**
+   * CONTRACT (v5): only for a process that was not opened and hosts a
+   * service: the executable the service is REGISTERED to run
+   * (Win32_Service.PathName, resolved, existing, same file name as the
+   * process). Not read from the process, so never copied into path. When it
+   * is present, access, company, description and signature.check describe
+   * this file, and signature.package is left out (not read).
+   */
+  serviceImagePath: Type.Optional(Maybe(Win32Path)),
   /**
    * Terminal Services session; 0 = services. From the local WTS process
    * list, which answers for processes that cannot be opened
@@ -393,12 +428,14 @@ export const Process = Type.Object({
   ioBytesDelta: Maybe(NonNeg),
   /**
    * CONTRACT: kernel + user time of all threads over the whole process
-   * lifetime, in ms (GetProcessTimes). Why: the engine divides it by the
+   * lifetime, in ms (GetProcessTimes, or Win32_Process for a process that
+   * could not be opened; Windows reports 0 there for "not available", which
+   * is sent as null). Why: the engine divides it by the
    * lifetime and by cpu.threads to get the lifetime average.
    */
   cpuTimeTotalMs: Maybe(NonNeg),
   /**
-   * CONTRACT: creation time from GetProcessTimes, on the same clock as
+   * CONTRACT: creation time from GetProcessTimes (or Win32_Process, v5), on the same clock as
    * collectedAt, with a zone; null when it cannot be read. Never a zero
    * FILETIME (1601-01-01): divided over four centuries, any miner's CPU
    * time averages to 0% and the indicator reads "clear". Engine guard: a

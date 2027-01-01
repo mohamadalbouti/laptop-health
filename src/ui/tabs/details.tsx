@@ -136,7 +136,8 @@ export function Hardware({ t, p, onUnlock, storeEdition, round }: TabProps) {
   const facts = isErr(p.facts) ? null : p.facts;
   const modules = list(s, 'memory', 'modules');
   const gpus = list(s, 'gpus');
-  const tpmMissing = f('tpm', 'present').status === 'needs_admin';
+  const tpmMissing = ['present', 'enabled'].some((k) => f('tpm', k).status === 'needs_admin');
+  const noTpm = f('tpm', 'present').value === false;
   return (
     <>
       <Section title={t('ui.hw.cpu')}>
@@ -208,6 +209,7 @@ export function Hardware({ t, p, onUnlock, storeEdition, round }: TabProps) {
           [t('ui.hw.tpm_enabled'), val(t, f('tpm', 'enabled'), yesNo(t))],
           [t('ui.hw.tpm_version'), val(t, f('tpm', 'specVersion'))],
         ]} />
+        {noTpm ? <p class="hint">{t('ui.hw.tpm_none')}</p> : null}
       </Section>
     </>
   );
@@ -230,7 +232,7 @@ export function Storage({ t, p, onUnlock, storeEdition, round }: TabProps) {
             <table class="d">
               <thead><tr>
                 <th scope="col">{t('ui.hw.name')}</th><th scope="col">{t('ui.storage.kind')}</th><th scope="col">{t('ui.hw.size')}</th>
-                <th scope="col">{t('ui.storage.health')}</th><th scope="col">{t('ui.storage.wear')}</th><th scope="col">{t('ui.storage.temp')}</th><th scope="col">{t('ui.storage.hours')}</th>
+                <th scope="col">{t('ui.storage.health')}</th><th scope="col">{t('ui.storage.wear')}</th><th scope="col">{t('ui.storage.temp')}</th><th scope="col">{t('ui.storage.hours')}</th><th scope="col">{t('ui.storage.media_errors')}</th>
               </tr></thead>
               <tbody>
                 {disks.items.map((d, i) => {
@@ -246,6 +248,7 @@ export function Storage({ t, p, onUnlock, storeEdition, round }: TabProps) {
                       <td>{val(t, field(d, 'wearPct'), (v) => t('ui.unit.pct', { n: Number(v) }))}</td>
                       <td>{val(t, field(d, 'temperatureC'), (v) => t('ui.unit.celsius', { n: Number(v) }))}</td>
                       <td>{val(t, field(d, 'powerOnHours'), (v) => t.num(Number(v), 0))}</td>
+                      <td>{val(t, field(d, 'mediaErrorsTotal'), (v) => t.num(Number(v), 0))}</td>
                     </tr>
                   );
                 })}

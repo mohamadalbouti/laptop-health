@@ -222,7 +222,7 @@ describe('no administrator rights (SPEC-WINDOWS-V1 §7)', () => {
     expect(screen.queryByText(/Press Unlock/)).toBeNull();
     expect(screen.getAllByText(/This edition from the Microsoft Store runs without administrator rights/).length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole('tab', { name: 'Mining & stealth check' }));
-    expect(screen.getByText(/does not check programs that run as Windows services/)).toBeTruthy();
+    expect(screen.getByText(/checks many Windows services/)).toBeTruthy();
     expect(screen.queryByText(/Unlock adds them/)).toBeNull();
     // No tab names Unlock or "not installed" in this edition.
     for (const tab of screen.getAllByRole('tab')) {
@@ -230,6 +230,21 @@ describe('no administrator rights (SPEC-WINDOWS-V1 §7)', () => {
       const text = document.querySelector('main')?.textContent ?? document.body.textContent ?? '';
       expect(text, tab.textContent ?? '').not.toMatch(/Unlock|not installed/);
     }
+  });
+
+  it('shows the unelevated readings, and where a service path comes from (ADR 0030)', async () => {
+    render(<App bridge={fakeBridge({ fixture: 'synth-native', info: { packaged: true, unlockAvailable: false } })} />);
+    await ready();
+    const open = (tab: string) => {
+      fireEvent.click(screen.getByRole('tab', { name: translator('en')(`ui.tab.${tab}`) }));
+      return screen.getByRole('tabpanel').textContent ?? '';
+    };
+    const t = translator('en');
+    expect(open('sec')).toContain(t('ui.sec.path_from_service'));
+    const storage = open('storage');
+    expect(storage).toContain(t('ui.storage.media_errors'));
+    expect(storage).not.toContain(t('ui.storage.needs_admin'));
+    expect(open('hw')).toContain(t('ui.hw.tpm_needs_admin'));
   });
 
   // ADR 0024 §2: "press Unlock" only with a button to press, and one box per
@@ -270,7 +285,7 @@ describe('no administrator rights (SPEC-WINDOWS-V1 §7)', () => {
     render(<App bridge={fakeBridge({ fixture: 'synth-no-admin', info: { packaged: true, unlockAvailable: true } })} />);
     await ready();
     expect(screen.getAllByRole('button', { name: 'Unlock' }).length).toBeGreaterThan(0);
-    expect(screen.queryByText(/does not check programs that run as Windows services/)).toBeNull();
+    expect(screen.queryByText(/checks many Windows services/)).toBeNull();
   });
 
   it('shows why a real Unlock did not add the fields', async () => {

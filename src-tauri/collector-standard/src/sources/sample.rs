@@ -325,6 +325,7 @@ fn one_process(
         path: None,
         path_status: PathStatus::Unavailable,
         open_status: OpenStatus::Unavailable,
+        service_image_path: None,
         // The list answers for processes that cannot be opened; the
         // direct call covers one born after the list was taken.
         session_id: sessions

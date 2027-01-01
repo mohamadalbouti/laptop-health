@@ -103,6 +103,7 @@
 |---|---|---|
 | `Win32_System_RemoteDesktop` | `ProcessIdToSessionId` فقط | `process.sessionId` و `collector.sessionId` في المخطط v3 (ADR 0012 §5) |
 | `Win32_Storage_Packaging_Appx` (التطبيق وحده) | `GetCurrentPackageFullName` بسؤال الحجم فقط | هل يعمل التطبيق من حزمة المتجر، لنص نسخة المتجر (ADR 0020 §4) |
+| `Win32_System_TpmBaseServices` | `Tbsi_GetDeviceInfo` فقط | وجود TPM وإصداره بلا رفع (ADR 0030 §1) |
 | `Win32_Globalization` (التطبيق وحده) | `GetUserDefaultUILanguage` فقط | لغة صندوق الرسالة الأصلي واتجاهه (ADR 0023 §2) |
 
 #### أدوات البناء (لا تُشحن)

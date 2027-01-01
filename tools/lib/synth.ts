@@ -99,6 +99,8 @@ export const gpu = (name: string, vendorId: number, dedicatedGB: number): Gpu =>
   refreshRateHz: 60,
 });
 
+const NVME_LOG = 'ioctl:nvme_health_log';
+
 export function hardware(spec: HardwareSpec): Snapshot {
   const e = spec.elevated;
   const disk: Disk = {
@@ -111,6 +113,7 @@ export function hardware(spec: HardwareSpec): Snapshot {
     temperatureC: e ? ok(38, 'elevated_helper') : na(),
     powerOnHours: e ? ok(e.powerOnHours, 'elevated_helper') : na(),
     readErrorsTotal: e ? ok(0, 'elevated_helper') : na(),
+    mediaErrorsTotal: spec.disk.busType === 17 ? ok(0, NVME_LOG) : { value: null, status: 'unavailable', source: NVME_LOG, reason: 'not_supported' },
   };
   const b = spec.battery;
   return {
@@ -249,6 +252,7 @@ export function proc(p: Partial<Proc> & { name: string }): Proc {
     pathStatus,
     // v3: a path that needs admin means the process could not be opened.
     openStatus: p.openStatus ?? (pathStatus === 'needs_admin' ? 'needs_admin' : 'ok'),
+    ...(p.serviceImagePath === undefined ? {} : { serviceImagePath: p.serviceImagePath }),
     sessionId: p.sessionId === undefined ? 1 : p.sessionId,
     access: p.access ?? (p.path ? PROTECTED : NO_ACCESS),
     company: p.company ?? null,
@@ -435,6 +439,77 @@ export const noAdmin = (): Snapshot => {
 };
 
 /**
+ * Schema v5 (ADR 0030): what the standard collector reads by itself, with
+ * no helper. TPM present and version, the NVMe health log, and for the
+ * processes it could not open the times and the service's registered file.
+ * - svchost: an ordinary service.
+ * - a Store service: its file is unsigned, its package was not read.
+ * - a planted service: unsigned, user-writable, busy for 30 hours.
+ * - winlogon: no service, so only its times.
+ */
+export const NATIVE_PLANTED_PID = 4343;
+export const NATIVE_STORE_PID = 4344;
+export const native = (): Snapshot => {
+  const s = i7_1360p();
+  const threads = s.cpu.threads.value ?? 16;
+  const tbs = 'tbs:Tbsi_GetDeviceInfo';
+  s.tpm = { present: ok(true, tbs), enabled: na(), specVersion: ok('2.0', tbs) };
+  for (const d of s.disks.value) {
+    d.wearPct = ok(3, NVME_LOG);
+    d.temperatureC = ok(39, NVME_LOG);
+    d.powerOnHours = ok(1800, NVME_LOG);
+    d.mediaErrorsTotal = ok(0, NVME_LOG);
+  }
+  const listed = (p: Partial<Proc> & { name: string }, pct: number): Proc =>
+    proc({
+      sessionId: 0,
+      pathStatus: 'needs_admin',
+      cpuTimeDeltaMs: null,
+      workingSetBytes: null,
+      ioBytesDelta: null,
+      startTime: hoursBefore(COLLECTED_AT, UPTIME_HOURS),
+      cpuTimeTotalMs: cpuTotalFor(pct, UPTIME_HOURS, threads),
+      ...p,
+    });
+  const procs = s.sample.processes.value;
+  const svc = procs.findIndex((p) => p.name === 'svchost.exe' && p.openStatus === 'needs_admin');
+  procs[svc] = listed(
+    {
+      pid: procs[svc]!.pid,
+      name: 'svchost.exe',
+      serviceImagePath: 'C:\\Windows\\System32\\svchost.exe',
+      access: PROTECTED,
+      signature: { check: 'skipped_system_dir', trustResult: null },
+    },
+    0.3,
+  );
+  procs.push(
+    listed(
+      {
+        pid: NATIVE_PLANTED_PID,
+        name: 'svcworker.exe',
+        serviceImagePath: 'C:\\ProgramData\\SvcWorker\\svcworker.exe',
+        access: USER_WRITABLE,
+        signature: { check: 'checked', trustResult: TRUST_E_NOSIGNATURE },
+      },
+      60,
+    ),
+    listed(
+      {
+        pid: NATIVE_STORE_PID,
+        name: 'storesvc.exe',
+        serviceImagePath: 'C:\\Program Files\\WindowsApps\\Contoso.App_1.0.0.0_x64__abc\\storesvc.exe',
+        access: PROTECTED,
+        signature: { check: 'checked', trustResult: TRUST_E_NOSIGNATURE },
+      },
+      0.1,
+    ),
+    listed({ pid: 4345, name: 'winlogon.exe', sessionId: 1 }, 0.1),
+  );
+  return s;
+};
+
+/**
  * Schema v4 (ADR 0013): the standard collector, then `lh-collect --unlock`.
  * The collector itself is not elevated; the helper filled the TPM, the
  * disk counters and the processes the collector was denied (openStatus
@@ -614,6 +689,7 @@ export const SYNTHETIC: Record<string, () => Snapshot> = {
   'synth-bad-start-time': badStartTime,
   'synth-v2-collector': () => v2Collector(),
   'synth-unlocked': unlocked,
+  'synth-native': native,
 };
 
 /**
@@ -627,6 +703,7 @@ export const v2Collector = (): Snapshot => {
   const s = i7_1360p() as unknown as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
   s.schemaVersion = 2;
   delete s.collector.sessionId;
+  for (const d of s.disks.value) delete d.mediaErrorsTotal;
   for (const p of s.sample.processes.value) {
     delete p.openStatus;
     delete p.sessionId;

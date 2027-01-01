@@ -39,7 +39,7 @@ fn quick() -> Config {
     }
 }
 
-const ALL_STAGES: [&str; 19] = [
+const ALL_STAGES: [&str; 22] = [
     "wmi.os",
     "wmi.bios",
     "wmi.cpu",
@@ -49,6 +49,9 @@ const ALL_STAGES: [&str; 19] = [
     "registry.vram",
     "wmi.npu",
     "wmi.storage",
+    "tpm",
+    "disk.health",
+    "wmi.processes",
     "wmi.volumes",
     "wmi.battery",
     "powercfg.battery",
@@ -66,7 +69,22 @@ fn a_fully_populated_snapshot_matches_the_schema() {
     let snap = collect(Arc::new(Fake::default()), &quick());
     let json = serde_json::to_value(&snap).expect("serialize");
     assert_eq!(errors(&json), Vec::<String>::new());
-    assert_eq!(json["schemaVersion"], 4);
+    assert_eq!(json["schemaVersion"], 5);
+}
+
+/// v5 (ADR 0030): the unelevated TPM, disk and process readings.
+#[test]
+fn a_snapshot_with_native_readings_matches_the_schema() {
+    let fake = Fake {
+        native: true,
+        ..Fake::default()
+    };
+    let json = serde_json::to_value(collect(Arc::new(fake), &quick())).expect("serialize");
+    assert_eq!(errors(&json), Vec::<String>::new());
+    let p = &json["sample"]["processes"]["value"][1];
+    assert_eq!(p["serviceImagePath"], r"C:\Program Files\Svc\app.exe");
+    assert!(p["signature"].get("package").is_none());
+    assert_eq!(json["disks"]["value"][0]["mediaErrorsTotal"]["value"], 0.0);
 }
 
 /// v4: a process opened by the helper (`ok_elevated`) and the elevated

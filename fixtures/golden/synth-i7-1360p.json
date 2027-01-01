@@ -77,7 +77,7 @@
   },
   "diagnostics": {
     "counts": {
-      "ok": 50,
+      "ok": 51,
       "needs_admin": 7,
       "unavailable": 0,
       "parse_failed": 0,

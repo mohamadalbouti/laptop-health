@@ -42,7 +42,7 @@ describe('v3 fields pass through the normalizer', () => {
     const r = normalizeSnapshot(v3());
     expect(r.issues).toEqual([]);
     // The fixtures are now v4 (ADR 0013), which keeps every v3 field.
-    expect(r.schema).toEqual({ received: 4, supported: 4, compatibility: 'same' });
+    expect(r.schema).toEqual({ received: 5, supported: 5, compatibility: 'same' });
   });
 
   it('keeps openStatus, sessionId, access and the package facts', () => {

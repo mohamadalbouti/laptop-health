@@ -3543,6 +3543,85 @@
                   }
                 },
                 "x-lh-elevated": true
+              },
+              "mediaErrorsTotal": {
+                "x-lh-kind": "field",
+                "type": "object",
+                "required": [
+                  "value",
+                  "status",
+                  "source"
+                ],
+                "properties": {
+                  "value": {
+                    "anyOf": [
+                      {
+                        "minimum": 0,
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "status": {
+                    "description": "ok = value is valid; needs_admin = only the elevated helper can read it; unavailable = source missing, failed or too slow; parse_failed = the raw value could not be interpreted (see raw); unknown = read fine but cannot be classified.",
+                    "anyOf": [
+                      {
+                        "const": "ok",
+                        "type": "string"
+                      },
+                      {
+                        "const": "needs_admin",
+                        "type": "string"
+                      },
+                      {
+                        "const": "unavailable",
+                        "type": "string"
+                      },
+                      {
+                        "const": "parse_failed",
+                        "type": "string"
+                      },
+                      {
+                        "const": "unknown",
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "source": {
+                    "description": "Where the value came from, e.g. \"wmi:Win32_Processor.Name\".",
+                    "type": "string"
+                  },
+                  "raw": {
+                    "description": "Original value when status is parse_failed."
+                  },
+                  "reason": {
+                    "description": "Optional, only on a non-ok status. timeout = the source exceeded its deadline and was abandoned; access_denied = the OS refused at this privilege level; not_present = the hardware or component does not exist; query_failed = the source returned an error; not_supported = this Windows version or device lacks the source.",
+                    "anyOf": [
+                      {
+                        "const": "timeout",
+                        "type": "string"
+                      },
+                      {
+                        "const": "access_denied",
+                        "type": "string"
+                      },
+                      {
+                        "const": "not_present",
+                        "type": "string"
+                      },
+                      {
+                        "const": "query_failed",
+                        "type": "string"
+                      },
+                      {
+                        "const": "not_supported",
+                        "type": "string"
+                      }
+                    ]
+                  }
+                }
               }
             }
           }
@@ -4483,6 +4562,19 @@
                       {
                         "const": "unavailable",
                         "type": "string"
+                      }
+                    ]
+                  },
+                  "serviceImagePath": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "pattern": "^(?:[A-Za-z]:\\\\|\\\\\\\\[^\\\\?.])",
+                        "description": "CONTRACT: absolute Win32 path, drive (C:\\...) or UNC (\\\\server\\share\\...), as QueryFullProcessImageNameW returns with dwFlags = 0. Long (not 8.3) names. Never an NT device path (\\Device\\...) and never the \\\\?\\ or \\\\.\\ prefix. Engine guard: any other shape is treated as an unreadable path.",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
                       }
                     ]
                   },
@@ -6060,5 +6152,5 @@
       }
     }
   },
-  "x-lh-schema-version": 4
+  "x-lh-schema-version": 5
 }

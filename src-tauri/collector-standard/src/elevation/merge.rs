@@ -35,7 +35,7 @@ pub const TPM_SOURCE: &str = "elevated_helper:Win32_Tpm";
 
 /// Values keyed by a field that must be unique; a key seen twice is
 /// dropped entirely (ambiguous, so it joins nothing).
-fn unique<'a, T, K: Ord>(items: &'a [T], key: impl Fn(&'a T) -> K) -> BTreeMap<K, &'a T> {
+pub(crate) fn unique<'a, T, K: Ord>(items: &'a [T], key: impl Fn(&'a T) -> K) -> BTreeMap<K, &'a T> {
     let mut seen: BTreeMap<K, Option<&T>> = BTreeMap::new();
     for i in items {
         seen.entry(key(i))
@@ -47,7 +47,7 @@ fn unique<'a, T, K: Ord>(items: &'a [T], key: impl Fn(&'a T) -> K) -> BTreeMap<K
         .collect()
 }
 
-fn file_name(path: &str) -> &str {
+pub(crate) fn file_name(path: &str) -> &str {
     path.rsplit('\\').next().unwrap_or(path)
 }
 
@@ -60,23 +60,32 @@ fn same_process(p: &Process, f: &ProcessFact, sample_end: Option<&str>) -> bool 
     if file_name(path).to_lowercase() != p.name.to_lowercase() {
         return false;
     }
-    // Both are the contract's UTC millisecond form, so text order is time
-    // order. Without a usable sample time this guard cannot run, and the
-    // name guard stands alone.
-    match (f.start_time.as_deref(), sample_end) {
+    started_in_time(f.start_time.as_deref(), sample_end)
+}
+
+/// Both are the contract's UTC millisecond form, so text order is time
+/// order. Without a usable sample time this guard cannot run, and the
+/// name guard stands alone.
+pub(crate) fn started_in_time(start: Option<&str>, sample_end: Option<&str>) -> bool {
+    match (start, sample_end) {
         (Some(start), Some(end)) if crate::parse::is_iso_utc_ms(end) => start <= end,
         _ => true,
     }
 }
 
-/// The helper's CPU total, if it read it soon enough after the sample end
-/// for the engine's lifetime division to hold.
-fn cpu_total(f: &ProcessFact, sample_end: Option<&str>, delay: Duration) -> Option<f64> {
+/// A CPU total read after the sample, if it was read soon enough after the
+/// sample end for the engine's lifetime division to hold.
+pub(crate) fn cpu_total(
+    start: Option<&str>,
+    total: Option<f64>,
+    sample_end: Option<&str>,
+    delay: Duration,
+) -> Option<f64> {
     let end = crate::parse::unix_ms_from_iso(sample_end?)?;
-    let start = crate::parse::unix_ms_from_iso(f.start_time.as_deref()?)?;
+    let start = crate::parse::unix_ms_from_iso(start?)?;
     let life_ms = (end - start) as f64;
     (life_ms > 0.0 && delay.as_secs_f64() * 1000.0 <= life_ms * MAX_CPU_SKEW)
-        .then_some(f.cpu_time_total_ms)
+        .then_some(total)
         .flatten()
 }
 
@@ -107,7 +116,15 @@ pub fn merge_processes(
         p.path_status = PathStatus::Ok;
         p.open_status = OpenStatus::OkElevated;
         p.start_time = f.start_time.clone();
-        p.cpu_time_total_ms = cpu_total(f, sample_end, delay);
+        // The collector's own reading was closer to the sample end.
+        p.cpu_time_total_ms = p.cpu_time_total_ms.or(cpu_total(
+            f.start_time.as_deref(),
+            f.cpu_time_total_ms,
+            sample_end,
+            delay,
+        ));
+        // The image itself is known now.
+        p.service_image_path = None;
         p.working_set_bytes = f.working_set_bytes;
         // No sample window in the helper (schema v4).
         p.cpu_time_delta_ms = None;
@@ -126,16 +143,26 @@ fn failed_reason(status: Status, reason: Option<Reason>) -> Reason {
     reason.unwrap_or(Reason::QueryFailed)
 }
 
+/// The helper fills only what the collector did not read (ADR 0030).
+fn fill<T>(f: &mut Field<T>, helper: Field<T>) {
+    if f.status != Status::Ok {
+        *f = helper;
+    }
+}
+
 fn counters(d: &mut Disk, c: Option<&DiskCounters>) {
     let field = |v: Option<f64>| match c {
         // The row exists but the drive does not report this counter.
         Some(_) => Field::from_option(v, DISK_SOURCE, Reason::NotSupported),
         None => Field::unavailable(DISK_SOURCE, Reason::NotPresent),
     };
-    d.wear_pct = field(c.and_then(|c| c.wear_pct));
-    d.temperature_c = field(c.and_then(|c| c.temperature_c));
-    d.power_on_hours = field(c.and_then(|c| c.power_on_hours));
-    d.read_errors_total = field(c.and_then(|c| c.read_errors_total));
+    fill(&mut d.wear_pct, field(c.and_then(|c| c.wear_pct)));
+    fill(&mut d.temperature_c, field(c.and_then(|c| c.temperature_c)));
+    fill(&mut d.power_on_hours, field(c.and_then(|c| c.power_on_hours)));
+    fill(
+        &mut d.read_errors_total,
+        field(c.and_then(|c| c.read_errors_total)),
+    );
 }
 
 /// Merge the reliability counters into the disks the collector listed.
@@ -153,12 +180,25 @@ pub fn merge_disks(disks: &mut [Disk], r: &DiskReliability) {
         other => {
             let reason = failed_reason(other, r.reason);
             for d in disks {
-                d.wear_pct = Field::unavailable(DISK_SOURCE, reason);
-                d.temperature_c = Field::unavailable(DISK_SOURCE, reason);
-                d.power_on_hours = Field::unavailable(DISK_SOURCE, reason);
-                d.read_errors_total = Field::unavailable(DISK_SOURCE, reason);
+                for f in [
+                    &mut d.wear_pct,
+                    &mut d.temperature_c,
+                    &mut d.power_on_hours,
+                    &mut d.read_errors_total,
+                ] {
+                    fill(f, Field::unavailable(DISK_SOURCE, reason));
+                }
             }
         }
+    }
+}
+
+/// The helper's TPM answer where the collector has none of its own.
+pub fn merge_tpm(own: &mut Tpm, t: &TpmStatus) {
+    if let Some(h) = tpm(t) {
+        fill(&mut own.present, h.present);
+        fill(&mut own.enabled, h.enabled);
+        fill(&mut own.spec_version, h.spec_version);
     }
 }
 
@@ -244,13 +284,13 @@ pub fn summary(procs: &[Process], disks: &[Disk]) -> UnlockSummary {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
-    use crate::model::{Signature, SignatureCheck, elevated_disk_fields};
+    use crate::model::{Signature, SignatureCheck, elevated_disk_fields, no_media_errors};
 
     const END: &str = "2026-11-08T12:00:00.000Z";
 
-    fn denied(pid: u32, name: &str) -> Process {
+    pub(crate) fn denied(pid: u32, name: &str) -> Process {
         Process {
             pid,
             parent_pid: Some(4),
@@ -258,6 +298,7 @@ mod tests {
             path: None,
             path_status: PathStatus::NeedsAdmin,
             open_status: OpenStatus::NeedsAdmin,
+            service_image_path: None,
             session_id: Some(0),
             access: None,
             company: None,
@@ -419,6 +460,7 @@ mod tests {
             temperature_c: t,
             power_on_hours: h,
             read_errors_total: e,
+            media_errors_total: no_media_errors(),
         }
     }
 
@@ -561,6 +603,33 @@ mod tests {
             (d[0].wear_pct.status, d[0].wear_pct.reason),
             (Status::Unavailable, Some(Reason::Timeout))
         );
+    }
+
+    /// ADR 0030: what the collector read itself survives the helper, and a
+    /// helper that failed never erases it.
+    #[test]
+    fn the_helper_only_fills_what_the_collector_did_not_read() {
+        let mut d = vec![disk(Some("0"))];
+        d[0].wear_pct = Field::ok(7.0, "own");
+        let mut r = DiskReliability {
+            status: Status::Unavailable,
+            reason: Some(Reason::Timeout),
+            disks: vec![],
+        };
+        merge_disks(&mut d, &r);
+        assert_eq!(d[0].wear_pct, Field::ok(7.0, "own"));
+        r.status = Status::Ok;
+        r.disks = vec![row("0")];
+        merge_disks(&mut d, &r);
+        assert_eq!(d[0].wear_pct, Field::ok(7.0, "own"));
+        assert_eq!(d[0].temperature_c.value, Some(41.0));
+
+        let mut own = Tpm::needs_admin();
+        own.present = Field::ok(true, "own");
+        own.spec_version = Field::ok("2.0".into(), "own");
+        merge_tpm(&mut own, &t(Some(true), Some(true), Some("2.0, 0, 1.59")));
+        assert_eq!(own.spec_version.value.as_deref(), Some("2.0"));
+        assert_eq!(own.enabled.value, Some(true));
     }
 
     fn t(present: Option<bool>, enabled: Option<bool>, spec: Option<&str>) -> TpmStatus {

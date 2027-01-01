@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 4,
+  "schemaVersion": 5,
   "collectedAt": "2026-06-01T12:00:00Z",
   "collector": {
     "name": "synthetic",
@@ -265,6 +265,11 @@
           "value": null,
           "status": "needs_admin",
           "source": "elevated_helper"
+        },
+        "mediaErrorsTotal": {
+          "value": 0,
+          "status": "ok",
+          "source": "ioctl:nvme_health_log"
         }
       }
     ],

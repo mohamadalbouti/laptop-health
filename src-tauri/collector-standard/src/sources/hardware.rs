@@ -454,8 +454,8 @@ pub fn compute_accelerators(d: &Deadline) -> (ListField<ComputeAccelerator>, Sta
 
 pub fn disks(d: &Deadline) -> (ListField<Disk>, StageStatus) {
     let src = "wmi:MSFT_PhysicalDisk";
-    // DeviceId only joins the helper's reliability counters (ADR 0013);
-    // it is not serialized.
+    // DeviceId joins the health logs (ADR 0030) and the helper's counters
+    // (ADR 0013); it is not serialized.
     let props = [
         "DeviceId",
         "FriendlyName",
@@ -488,6 +488,7 @@ pub fn disks(d: &Deadline) -> (ListField<Disk>, StageStatus) {
                         temperature_c: temp,
                         power_on_hours: hours,
                         read_errors_total: errors,
+                        media_errors_total: no_media_errors(),
                     }
                 })
                 .collect();
@@ -495,6 +496,50 @@ pub fn disks(d: &Deadline) -> (ListField<Disk>, StageStatus) {
         }
         Err(e) => (ListField::unavailable(src, reason(e)), StageStatus::Partial),
     }
+}
+
+/// Present and version, unelevated (ADR 0030 §1). Any answer but "no TPM"
+/// that is not a version leaves the question open, never "no TPM".
+pub fn tpm() -> (Tpm, StageStatus) {
+    let mut out = Tpm::needs_admin();
+    match ffi::tpm::version() {
+        Ok(Some(v)) => {
+            out.present = Field::ok(true, TPM_SOURCE);
+            out.spec_version = match v {
+                1 => Field::ok("1.2".into(), TPM_SOURCE),
+                2 => Field::ok("2.0".into(), TPM_SOURCE),
+                other => Field::unknown(TPM_SOURCE, other.into()),
+            };
+        }
+        Ok(None) => {
+            out.present = Field::ok(false, TPM_SOURCE);
+            out.enabled = Field::unavailable(TPM_SOURCE, Reason::NotPresent);
+            out.spec_version = Field::unavailable(TPM_SOURCE, Reason::NotPresent);
+        }
+        Err(OsError::AccessDenied) => return (out, StageStatus::Partial),
+        Err(e) => {
+            out.present = Field::unavailable(TPM_SOURCE, reason(e));
+            out.spec_version = Field::unavailable(TPM_SOURCE, reason(e));
+            return (out, StageStatus::Partial);
+        }
+    }
+    (out, StageStatus::Ok)
+}
+
+pub fn disk_health(d: &Deadline, drives: Vec<u32>) -> (HealthLogs, StageStatus) {
+    let logs: HealthLogs = drives
+        .into_iter()
+        .map(|n| {
+            let log = if d.expired() {
+                Err(Reason::Timeout)
+            } else {
+                ffi::disk::health(n).map_err(reason)
+            };
+            (n, log)
+        })
+        .collect();
+    let all = logs.values().all(Result::is_ok);
+    (logs, stage_status(all))
 }
 
 pub fn volumes(d: &Deadline) -> (ListField<Volume>, StageStatus) {

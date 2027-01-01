@@ -4,9 +4,12 @@
 //! and prove the snapshot still completes (ADR 0011 §3).
 //!
 //! Order:
-//! A. hardware, autostart and battery stages, all in parallel;
+//! A. hardware, autostart and battery stages, all in parallel; then the
+//!    health logs of the NVMe disks just listed (ADR 0030 §2);
 //! B. the process sample (after A, so the collector's own WMI work does not
 //!    land inside the sample window);
+//!    then the system's own lists for the processes that could not be
+//!    opened (ADR 0030 §3);
 //!    then, with `--unlock` only, the elevated helper (ADR 0013 §8): its
 //!    answers fill the processes the collector was denied, the disk
 //!    counters and the TPM, so the new paths go through C like any other;
@@ -23,7 +26,9 @@
 
 use crate::elevation::merge;
 use crate::elevation::protocol::{DiskReliability, ProcessFacts, TpmStatus};
+use crate::listing::{self, Listed};
 use crate::model::*;
+use crate::parse::NvmeHealth;
 use crate::stage::{self, Deadline, StageResult};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
@@ -234,6 +239,51 @@ pub struct TargetPaths {
     pub argument_files: Vec<String>,
 }
 
+/// Each drive's log. `Ok(None)`: it has none; `Err`: why it was not read.
+pub type HealthLogs = BTreeMap<u32, Result<Option<NvmeHealth>, Reason>>;
+
+const HEALTH_SOURCE: &str = MEDIA_ERRORS_SOURCE;
+const BUS_TYPE_NVME: i64 = 17;
+
+/// The PhysicalDrive number of an NVMe disk (MSFT_PhysicalDisk.DeviceId is
+/// that number as text); `None` for any other disk or id.
+fn nvme_drive(d: &Disk) -> Option<u32> {
+    let id = d.device_id.as_deref()?;
+    (d.bus_type == Some(BUS_TYPE_NVME) && id.bytes().all(|b| b.is_ascii_digit()))
+        .then(|| id.parse().ok())
+        .flatten()
+}
+
+/// Put each log on its disk. `lost`: the stage never answered. A refused
+/// question leaves `needs_admin`; two disks with one id get nothing.
+fn attach_health(disks: &mut [Disk], logs: &HealthLogs, lost: Option<Reason>) {
+    let ids: Vec<Option<u32>> = disks.iter().map(nvme_drive).collect();
+    for (i, d) in disks.iter_mut().enumerate() {
+        let Some(id) = ids[i].filter(|id| ids.iter().filter(|x| **x == Some(*id)).count() == 1)
+        else {
+            continue;
+        };
+        let answer = match (logs.get(&id), lost) {
+            (Some(a), _) => *a,
+            (None, Some(r)) => Err(r),
+            (None, None) => Err(Reason::QueryFailed),
+        };
+        let field = |pick: fn(&NvmeHealth) -> Option<f64>| match &answer {
+            Ok(h) => Field::from_option(
+                h.as_ref().and_then(pick),
+                HEALTH_SOURCE,
+                Reason::NotSupported,
+            ),
+            Err(Reason::AccessDenied) => Field::needs_admin(HEALTH_SOURCE),
+            Err(r) => Field::unavailable(HEALTH_SOURCE, *r),
+        };
+        d.wear_pct = field(|h| h.wear_pct);
+        d.temperature_c = field(|h| h.temperature_c);
+        d.power_on_hours = field(|h| h.power_on_hours);
+        d.media_errors_total = field(|h| h.media_errors);
+    }
+}
+
 /// Company and description from a file's version resource.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct FileInfo {
@@ -260,6 +310,11 @@ pub trait Sources: Send + Sync + 'static {
     fn registry_vram(&self, d: &Deadline) -> (ListField<RegistryVram>, StageStatus);
     fn compute_accelerators(&self, d: &Deadline) -> (ListField<ComputeAccelerator>, StageStatus);
     fn disks(&self, d: &Deadline) -> (ListField<Disk>, StageStatus);
+    fn tpm(&self, d: &Deadline) -> (Tpm, StageStatus);
+    /// NVMe health logs by PhysicalDrive number (ADR 0030 §2).
+    fn disk_health(&self, d: &Deadline, drives: Vec<u32>) -> (HealthLogs, StageStatus);
+    /// What the system lists about these processes (ADR 0030 §3).
+    fn listed(&self, d: &Deadline, pids: BTreeSet<u32>) -> (Listed, StageStatus);
     fn volumes(&self, d: &Deadline) -> (ListField<Volume>, StageStatus);
     fn battery(&self, d: &Deadline) -> (BatteryWmi, StageStatus);
     fn battery_capacity(&self, d: &Deadline) -> (BatteryCapacity, StageStatus);
@@ -329,11 +384,13 @@ impl Default for Config {
     }
 }
 
+pub const TPM_SOURCE: &str = "tbs:Tbsi_GetDeviceInfo";
+
 pub const COLLECTOR_NAME: &str = "lh-collector-standard";
 
 /// Every stage name the collector runs, in the order it starts them. The
 /// progress channel (ADR 0015) and the UI accept exactly these.
-pub const STAGES: [&str; 20] = [
+pub const STAGES: [&str; 23] = [
     "wmi.os",
     "wmi.bios",
     "wmi.cpu",
@@ -343,13 +400,16 @@ pub const STAGES: [&str; 20] = [
     "registry.vram",
     "wmi.npu",
     "wmi.storage",
+    "tpm",
     "wmi.volumes",
     "wmi.battery",
     "powercfg.battery",
     "wmi.services",
     "tasks",
     "startup",
+    "disk.health",
     "sample",
+    "wmi.processes",
     "elevated",
     "file_info",
     "access",
@@ -432,6 +492,16 @@ fn unix_now_ms() -> i64 {
         .unwrap_or(0)
 }
 
+/// From the sample end to an answer. An unknown sample end gives no bound,
+/// so no CPU total is believed (`merge::cpu_total`).
+fn delay_since(sample_end: Option<&str>, answered_ms: i64) -> Duration {
+    sample_end
+        .and_then(crate::parse::unix_ms_from_iso)
+        .map_or(Duration::MAX, |e| {
+            Duration::from_millis(answered_ms.saturating_sub(e).max(0) as u64)
+        })
+}
+
 fn now_iso() -> String {
     crate::parse::iso_from_unix_ms(unix_now_ms())
 }
@@ -483,6 +553,7 @@ pub fn collect_observed(
     let vram = stage!(timings, src, "registry.vram", cfg.wmi, registry_vram);
     let npu = stage!(timings, src, "wmi.npu", cfg.wmi, compute_accelerators);
     let disks = stage!(timings, src, "wmi.storage", cfg.wmi, disks);
+    let tpm = stage!(timings, src, "tpm", cfg.wmi, tpm);
     let vols = stage!(timings, src, "wmi.volumes", cfg.wmi, volumes);
     let batt = stage!(timings, src, "wmi.battery", cfg.wmi, battery);
     let cap = stage!(timings, src, "powercfg.battery", cfg.slow, battery_capacity);
@@ -514,9 +585,18 @@ pub fn collect_observed(
         |r| ListField::unavailable("wmi:Win32_PnPEntity(ComputeAccelerator)", r),
         &mut timings,
     );
-    let disks = take(
+    let mut disks = take(
         disks.join(),
         |r| ListField::unavailable("wmi:MSFT_PhysicalDisk", r),
+        &mut timings,
+    );
+    let mut tpm = take(
+        tpm.join(),
+        |r| Tpm {
+            present: Field::unavailable(TPM_SOURCE, r),
+            spec_version: Field::unavailable(TPM_SOURCE, r),
+            ..Tpm::needs_admin()
+        },
         &mut timings,
     );
     let vols = take(
@@ -542,6 +622,22 @@ pub fn collect_observed(
         &mut timings,
     );
 
+    // Its own stage: a storage driver that hangs costs the health fields,
+    // not the disk list.
+    let drives: Vec<u32> = disks.value.iter().filter_map(nvme_drive).collect();
+    let s = Arc::clone(&src);
+    timings.started("disk.health");
+    let health = stage::run("disk.health", cfg.wmi, move |d| s.disk_health(d, drives));
+    let (logs, lost) = take(
+        StageResult {
+            value: health.value.map(|l| (l, None)),
+            timing: health.timing,
+        },
+        |r| (HealthLogs::new(), Some(r)),
+        &mut timings,
+    );
+    attach_health(&mut disks.value, &logs, lost);
+
     // --- B. process sample ------------------------------------------------
     let window = cfg.sample_window;
     let s = Arc::clone(&src);
@@ -551,9 +647,28 @@ pub fn collect_observed(
     });
     let mut sample = take(sample, SamplePart::lost, &mut timings);
 
-    // --- B'. the elevated helper, before the file stages ------------------
-    let mut disks = disks;
-    let mut tpm = Tpm::needs_admin();
+    // --- B'. lists for the processes that could not be opened -------------
+    let denied: BTreeSet<u32> = sample
+        .processes
+        .value
+        .iter()
+        .filter(|p| p.open_status == OpenStatus::NeedsAdmin)
+        .map(|p| p.pid)
+        .collect();
+    let s = Arc::clone(&src);
+    timings.started("wmi.processes");
+    let listed = stage::run("wmi.processes", cfg.wmi, move |d| {
+        let (l, st) = s.listed(d, denied);
+        // When the answers arrived, on the clock of collectedAt.
+        ((l, unix_now_ms()), st)
+    });
+    let (listed, answered_ms) =
+        take(listed, |_| (Listed::default(), i64::MAX), &mut timings);
+    let end = sample.collected_at.clone();
+    let delay = delay_since(end.as_deref(), answered_ms);
+    listing::merge(&mut sample.processes.value, &listed, end.as_deref(), delay);
+
+    // --- B''. the elevated helper, before the file stages -----------------
     if let Some(e) = elevated {
         timings.started("elevated");
         let r = stage::run("elevated", cfg.elevated, move |_| match e.unlock() {
@@ -575,17 +690,10 @@ pub fn collect_observed(
         });
         if let Some((f, answered_ms)) = take(r, |_| None, &mut timings) {
             let end = sample.collected_at.as_deref();
-            // Unknown sample end: no bound, so no CPU total (see merge).
-            let delay = end
-                .and_then(crate::parse::unix_ms_from_iso)
-                .map_or(Duration::MAX, |e| {
-                    Duration::from_millis(answered_ms.saturating_sub(e).max(0) as u64)
-                });
+            let delay = delay_since(end, answered_ms);
             merge::merge_processes(&mut sample.processes.value, &f.processes, end, delay);
             merge::merge_disks(&mut disks.value, &f.disks);
-            if let Some(t) = merge::tpm(&f.tpm) {
-                tpm = t;
-            }
+            merge::merge_tpm(&mut tpm, &f.tpm);
         }
     }
 
@@ -594,8 +702,7 @@ pub fn collect_observed(
         .processes
         .value
         .iter()
-        .filter(|p| p.path_status == PathStatus::Ok)
-        .filter_map(|p| p.path.clone())
+        .filter_map(|p| p.described_file().cloned())
         .collect::<BTreeSet<_>>()
         .into_iter()
         .collect();
@@ -731,7 +838,7 @@ fn attach_file_facts(
     access: &BTreeMap<String, Access>,
     sigs: &BTreeMap<String, FileSignature>,
 ) {
-    let Some(path) = p.path.as_ref().filter(|_| p.path_status == PathStatus::Ok) else {
+    let Some(path) = p.described_file().cloned() else {
         p.signature.check = SignatureCheck::NoPath;
         p.signature.trust_result = None;
         p.access = Some(Access::not_probed(AccessCheck::NoPath));
@@ -740,11 +847,11 @@ fn attach_file_facts(
     // A path the access stage never reached is an error, not "no rights".
     p.access = Some(
         access
-            .get(path)
+            .get(&path)
             .cloned()
             .unwrap_or(Access::not_probed(AccessCheck::Error)),
     );
-    if let Some(fi) = info.get(path) {
+    if let Some(fi) = info.get(&path) {
         p.company = fi.company.clone();
         p.description = fi.description.clone();
     }
@@ -753,7 +860,7 @@ fn attach_file_facts(
     // The package facts come from the sample (they need the process
     // handle); only the file's WinVerifyTrust result is set here.
     let file = sigs
-        .get(path)
+        .get(&path)
         .cloned()
         .unwrap_or(FileSignature::new(SignatureCheck::Error));
     p.signature.check = file.check;
@@ -867,6 +974,8 @@ pub(crate) mod fake {
         pub hang: BTreeMap<&'static str, Duration>,
         /// Stage names that panic.
         pub panic: BTreeSet<&'static str>,
+        /// Answer the unelevated readings of ADR 0030.
+        pub native: bool,
     }
 
     impl Fake {
@@ -1078,8 +1187,51 @@ pub(crate) mod fake {
                 temperature_c: t,
                 power_on_hours: h,
                 read_errors_total: e,
+                media_errors_total: no_media_errors(),
             };
             (ListField::ok(vec![d], "fake"), StageStatus::Ok)
+        }
+        fn tpm(&self, _: &Deadline) -> (Tpm, StageStatus) {
+            self.act("tpm");
+            let mut t = Tpm::needs_admin();
+            if self.native {
+                t.present = Field::ok(true, TPM_SOURCE);
+                t.spec_version = Field::ok("2.0".into(), TPM_SOURCE);
+            }
+            (t, StageStatus::Ok)
+        }
+        fn disk_health(&self, _: &Deadline, drives: Vec<u32>) -> (HealthLogs, StageStatus) {
+            self.act("disk.health");
+            assert_eq!(drives, [0]);
+            let log = if self.native {
+                Ok(Some(NvmeHealth {
+                    wear_pct: Some(3.0),
+                    temperature_c: Some(36.0),
+                    power_on_hours: Some(700.0),
+                    media_errors: Some(0.0),
+                }))
+            } else {
+                Err(Reason::AccessDenied)
+            };
+            (HealthLogs::from([(0, log)]), StageStatus::Ok)
+        }
+        fn listed(&self, _: &Deadline, pids: BTreeSet<u32>) -> (Listed, StageStatus) {
+            self.act("wmi.processes");
+            assert_eq!(pids, BTreeSet::from([200]));
+            let mut l = Listed::default();
+            if self.native {
+                l.services.push(crate::listing::ServiceImage {
+                    pid: 200,
+                    path: Some(r"C:\Program Files\Svc\app.exe".into()),
+                });
+                l.processes.push(crate::listing::ListedProcess {
+                    pid: 200,
+                    name: "app.exe".into(),
+                    start_time: Some("2026-11-08T09:00:00.000Z".into()),
+                    cpu_time_total_ms: Some(9.0),
+                });
+            }
+            (l, StageStatus::Ok)
         }
         fn volumes(&self, _: &Deadline) -> (ListField<Volume>, StageStatus) {
             self.act("wmi.volumes");
@@ -1201,14 +1353,15 @@ pub(crate) mod fake {
                 working_set_bytes: Some(1e8),
                 cpu_time_delta_ms: Some(10.0),
                 io_bytes_delta: Some(0.0),
-                cpu_time_total_ms: Some(1000.0),
-                start_time: Some("2026-11-08T10:00:00.000Z".into()),
+                cpu_time_total_ms: path.is_some().then_some(1000.0),
+                start_time: path.is_some().then(|| "2026-11-08T10:00:00.000Z".into()),
                 has_visible_window: false,
                 open_status: if path.is_some() {
                     OpenStatus::Ok
                 } else {
                     OpenStatus::NeedsAdmin
                 },
+                service_image_path: None,
                 session_id: Some(1),
                 access: Some(if path.is_some() {
                     Access {
@@ -1556,6 +1709,66 @@ mod tests {
                 SignatureCheck::NoPath
             );
         }
+    }
+
+    /// ADR 0030: the unelevated readings land, a registered file goes
+    /// through the file stages, and the process still counts as not opened.
+    #[test]
+    fn native_readings_fill_what_was_needs_admin() {
+        let s = collect(
+            Arc::new(Fake {
+                native: true,
+                ..Fake::default()
+            }),
+            &quick(),
+        );
+        assert_eq!(s.tpm.present.value, Some(true));
+        assert_eq!(s.tpm.enabled.status, Status::NeedsAdmin);
+        let d = &s.disks.value[0];
+        assert_eq!(d.wear_pct.value, Some(3.0));
+        assert_eq!(d.media_errors_total.value, Some(0.0));
+        assert_eq!(d.read_errors_total.status, Status::NeedsAdmin);
+        let p = &s.sample.processes.value[1];
+        assert_eq!((p.path.as_ref(), p.open_status), (None, OpenStatus::NeedsAdmin));
+        assert_eq!(p.start_time.as_deref(), Some("2026-11-08T09:00:00.000Z"));
+        assert_eq!(p.signature.check, SignatureCheck::Checked);
+        assert_eq!(p.company.as_deref(), Some("Contoso"));
+    }
+
+    #[test]
+    fn a_hung_storage_driver_costs_only_the_health_fields() {
+        let mut fake = Fake::default();
+        fake.hang.insert("disk.health", Duration::from_secs(30));
+        let s = collect(Arc::new(fake), &quick());
+        assert_eq!(s.disks.status, Status::Ok);
+        assert_eq!(s.disks.value[0].wear_pct.reason, Some(Reason::Timeout));
+    }
+
+    #[test]
+    fn only_an_nvme_disk_with_a_unique_number_gets_a_log() {
+        let (base, _) = Fake::default().disks(&Deadline::after(Duration::from_secs(1)));
+        let disk = |id: &str, bus: i64| Disk {
+            device_id: Some(id.into()),
+            bus_type: Some(bus),
+            ..base.value[0].clone()
+        };
+        let logs: HealthLogs = [0, 1, 2]
+            .map(|i| {
+                let h = NvmeHealth {
+                    wear_pct: Some(1.0),
+                    ..NvmeHealth::default()
+                };
+                (i, Ok(Some(h)))
+            })
+            .into();
+        let mut d = vec![disk("0", 17), disk("1", 11), disk("+2", 17), disk("", 17)];
+        attach_health(&mut d, &logs, None);
+        assert_eq!(d[0].wear_pct.value, Some(1.0));
+        assert_eq!(d[0].temperature_c.reason, Some(Reason::NotSupported));
+        assert!(d[1..].iter().all(|d| d.wear_pct.status == Status::NeedsAdmin));
+        let mut twice = vec![disk("0", 17), disk("0", 17)];
+        attach_health(&mut twice, &logs, None);
+        assert!(twice.iter().all(|d| d.wear_pct.status == Status::NeedsAdmin));
     }
 
     #[test]

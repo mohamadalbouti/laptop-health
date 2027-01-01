@@ -62,6 +62,11 @@ export interface ProcessRisk {
   /** Display-safe (safeText). */
   name: string;
   path: string | null;
+  /**
+   * Where `path` comes from: read from the process, or the file its
+   * Windows service is registered to run (v5, ADR 0030 §4).
+   */
+  pathFrom: 'process' | 'service' | null;
   score: number;
   level: RiskLevel;
   indicators: Record<IndicatorKey, Indicator>;
@@ -222,10 +227,10 @@ function hiddenIn(proc: unknown): { class: 'bidi_override' | 'control'; field: s
     const v = own(proc, k);
     return typeof v === 'string' ? v : '';
   };
-  for (const field of ['name', 'path', 'company', 'description']) {
+  for (const field of ['name', 'path', 'serviceImagePath', 'company', 'description']) {
     if (BIDI_OVERRIDE.test(text(field))) return { class: 'bidi_override', field };
   }
-  for (const field of ['name', 'path']) {
+  for (const field of ['name', 'path', 'serviceImagePath']) {
     if (CONTROL.test(text(field))) return { class: 'control', field };
   }
   return null;
@@ -260,6 +265,7 @@ type SigState =
   | 'skipped_budget'
   | 'skipped_remote'
   | 'unknown_code'
+  | 'package_unread'
   | 'no_path'
   | 'error';
 
@@ -277,6 +283,34 @@ function packagedState(pkg: unknown): 'package_signed' | 'unsigned' | 'invalid' 
   return own(pkg, 'imageInPackage') === true ? 'package_signed' : 'unsigned';
 }
 
+/**
+ * The file this process is judged by: its own path, or for one that could
+ * not be opened the file its service is registered to run (ADR 0030 §4).
+ */
+function judgedPath(proc: unknown): { raw: unknown; from: ProcessRisk['pathFrom'] } {
+  const filled = (v: unknown) => typeof v === 'string' && v !== '';
+  const path = own(proc, 'path');
+  if (filled(path)) return { raw: path, from: 'process' };
+  const service = own(proc, 'serviceImagePath');
+  return filled(service) ? { raw: service, from: 'service' } : { raw: path, from: null };
+}
+
+/**
+ * A service file inside a protected Store package folder, and the package
+ * was not read: its files carry no signature of their own, so "unsigned"
+ * would accuse it of something nobody checked. This only withholds a
+ * verdict; the path vouches for nothing (ADR 0012 §4).
+ */
+const packageUnread = (proc: unknown): boolean => {
+  const { raw, from } = judgedPath(proc);
+  return (
+    from === 'service' &&
+    at(proc, 'signature', 'package') === undefined &&
+    matchText(raw).includes('\\windowsapps\\') &&
+    locationOf(own(proc, 'access')) === 'protected'
+  );
+};
+
 /** The state of a bare {check, trustResult} (a persistence target has no process). */
 const fileSigState = (signature: unknown): SigState => signatureOf({ signature }).state;
 
@@ -286,6 +320,7 @@ function signatureOf(proc: unknown): { indicator: Indicator; state: SigState } {
   if (check === 'checked') {
     if (code !== null && SIG_TRUSTED.has(code | 0)) return { indicator: { status: 'clear', detail: { state: 'valid' } }, state: 'valid' };
     if (code !== null && SIG_UNSIGNED.has(code | 0)) {
+      if (packageUnread(proc)) return { indicator: { status: 'unavailable', detail: { state: 'package_unread' } }, state: 'package_unread' };
       // WinVerifyTrust does not see a package signature: the files of a
       // Store app carry none of their own (ADR 0012 §4). The package the
       // process runs in answers instead, by identity, not by its path.
@@ -319,13 +354,13 @@ interface Ctx {
 
 function lifetimeCpu(proc: unknown, ctx: Ctx): Indicator {
   const cfg = data.lifetimeCpu;
-  // The process could not be opened at user privilege, so its times were
-  // never read. That is "needs elevation", not "no data" (ADR 0012 §5).
+  const start = toEpochMs(own(proc, 'startTime'));
+  // Not opened and no times: "needs elevation", not "no data" (ADR 0012
+  // §5). Times the system listed for it (v5, ADR 0030 §3) are judged.
   // ok_elevated (v4, ADR 0013) is an opened process: the elevated helper
   // read its times, and they are judged like the collector's own
   // (schema-v4.test.ts).
-  if (own(proc, 'openStatus') === 'needs_admin') return { status: 'needs_admin', detail: { reason: 'process_not_opened' } };
-  const start = toEpochMs(own(proc, 'startTime'));
+  if (own(proc, 'openStatus') === 'needs_admin' && start === null) return { status: 'needs_admin', detail: { reason: 'process_not_opened' } };
   const total = finite(own(proc, 'cpuTimeTotalMs'));
   if (start === null) return { status: 'unavailable', detail: { reason: 'no_start_time' } };
   if (total === null || total < 0) return { status: 'unavailable', detail: { reason: 'no_cpu_time' } };
@@ -351,7 +386,7 @@ function lifetimeCpu(proc: unknown, ctx: Ctx): Indicator {
 export function scoreProcess(proc: unknown, ctx: Ctx): ProcessRisk {
   const pid = finite(own(proc, 'pid')) ?? -1;
   const rawName = own(proc, 'name');
-  const rawPath = own(proc, 'path');
+  const { raw: rawPath, from: pathFrom } = judgedPath(proc);
   const name = matchText(rawName);
   const path = typeof rawPath === 'string' && WIN32_PATH.test(rawPath) ? matchText(rawPath) : null;
   const base = baseName(name);
@@ -464,6 +499,7 @@ export function scoreProcess(proc: unknown, ctx: Ctx): ProcessRisk {
     sessionId: finite(own(proc, 'sessionId')),
     name: safeText(rawName, 120),
     path: typeof rawPath === 'string' && rawPath !== '' ? safeText(rawPath, 300) : null,
+    pathFrom,
     score,
     level,
     indicators: {
@@ -750,6 +786,8 @@ export function riskReport(snapshot: unknown): RiskReport {
 
     const notes: Msg[] = [msg('risk.note.not_antivirus')];
     if (limitedWithoutAdmin) notes.push(msg('risk.note.unlock_adds_paths'));
+    const byService = all.filter((r) => r.pathFrom === 'service').length;
+    if (byService > 0) notes.push(msg('risk.note.service_paths', { count: byService }));
     if (coverage.signature.unavailable > 0) notes.push(msg('risk.note.signature_partial', { count: coverage.signature.unavailable }));
     if (ctx.gpu.status !== 'ok') notes.push(msg('risk.note.gpu_unavailable'));
     if (ctx.tcp.status !== 'ok') notes.push(msg('risk.note.network_unavailable'));
