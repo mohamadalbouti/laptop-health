@@ -35,6 +35,7 @@ fn quick() -> Config {
         slow: Duration::from_millis(300),
         sample_extra: Duration::from_millis(300),
         files: Duration::from_millis(300),
+        listed: Duration::from_millis(300),
         elevated: Duration::from_millis(300),
     }
 }

@@ -290,12 +290,14 @@ pub fn listed(d: &Deadline, pids: &BTreeSet<u32>) -> (Listed, StageStatus) {
             .iter()
             .filter_map(|r| {
                 // 100 ns units. Windows reports 0 for "not available".
-                let ticks = r.get("KernelModeTime").f64()? + r.get("UserModeTime").f64()?;
+                let ticks = r.get("KernelModeTime").f64().zip(r.get("UserModeTime").f64());
                 Some(ListedProcess {
                     pid: pid(r)?,
                     name: r.get("Name").str()?,
                     start_time: r.get("CreationDate").str().and_then(|s| iso_from_cim(&s)),
-                    cpu_time_total_ms: (ticks > 0.0).then_some(ticks / 10_000.0),
+                    cpu_time_total_ms: ticks
+                        .map(|(k, u)| (k + u) / 10_000.0)
+                        .filter(|ms| *ms > 0.0),
                 })
             })
             .collect(),

@@ -55,6 +55,11 @@ describe('v5: readings without the helper', () => {
     const writable = fixture();
     find(writable, NATIVE_STORE_PID).access = find(writable, NATIVE_PLANTED_PID).access;
     expect(judged(writable, NATIVE_STORE_PID).indicators.signature.status).toBe('hit');
+    for (const path of ['C:\\Program Files\\X\\WindowsApps\\a\\storesvc.exe', 'C:\\WindowsApps\\a\\storesvc.exe']) {
+      const other = fixture();
+      find(other, NATIVE_STORE_PID).serviceImagePath = path;
+      expect(judged(other, NATIVE_STORE_PID).indicators.signature.status, path).toBe('hit');
+    }
     const opened = fixture();
     const p = find(opened, NATIVE_STORE_PID);
     Object.assign(p, { path: p.serviceImagePath, pathStatus: 'ok', openStatus: 'ok' });

@@ -295,6 +295,11 @@ function judgedPath(proc: unknown): { raw: unknown; from: ProcessRisk['pathFrom'
   return filled(service) ? { raw: service, from: 'service' } : { raw: path, from: null };
 }
 
+/** Where Windows installs Store packages: on the system drive, or the root
+ *  folder it makes on another one. Anchored: any program can name a folder
+ *  of its own "WindowsApps". */
+const STORE_FOLDER = /^(?:[a-z]:\\program files|[abd-z]:)\\windowsapps\\[^\\]+\\/;
+
 /**
  * A service file inside a protected Store package folder, and the package
  * was not read: its files carry no signature of their own, so "unsigned"
@@ -306,7 +311,7 @@ const packageUnread = (proc: unknown): boolean => {
   return (
     from === 'service' &&
     at(proc, 'signature', 'package') === undefined &&
-    matchText(raw).includes('\\windowsapps\\') &&
+    STORE_FOLDER.test(matchText(raw)) &&
     locationOf(own(proc, 'access')) === 'protected'
   );
 };

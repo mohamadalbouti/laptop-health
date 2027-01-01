@@ -4,10 +4,10 @@
 //! and prove the snapshot still completes (ADR 0011 §3).
 //!
 //! Order:
-//! A. hardware, autostart and battery stages, all in parallel; then the
-//!    health logs of the NVMe disks just listed (ADR 0030 §2);
+//! A. hardware, autostart and battery stages, all in parallel;
 //! B. the process sample (after A, so the collector's own WMI work does not
 //!    land inside the sample window);
+//!    beside it the health logs of the NVMe disks A listed (ADR 0030 §2);
 //!    then the system's own lists for the processes that could not be
 //!    opened (ADR 0030 §3);
 //!    then, with `--unlock` only, the elevated helper (ADR 0013 §8): its
@@ -358,7 +358,8 @@ pub trait ElevatedSource: Send + Sync + 'static {
 }
 
 /// Budgets per stage. Defaults keep the worst case (every stage hanging)
-/// under the 60-second target: A ≈ 15 s, B ≈ window + 10 s, C ≈ 20 s.
+/// under the 60-second target: A ≈ 15 s, B ≈ window + 10 s + the
+/// 4 s process lists, C ≈ 20 s.
 #[derive(Clone, Debug)]
 pub struct Config {
     pub sample_window: Duration,
@@ -366,6 +367,8 @@ pub struct Config {
     pub slow: Duration,
     pub sample_extra: Duration,
     pub files: Duration,
+    /// The process and service lists (ADR 0030 §3).
+    pub listed: Duration,
     /// The helper stage: the UAC prompt waits for the user, then the
     /// helper lives at most 30 s.
     pub elevated: Duration,
@@ -379,6 +382,7 @@ impl Default for Config {
             slow: Duration::from_secs(15),
             sample_extra: Duration::from_secs(10),
             files: Duration::from_secs(20),
+            listed: Duration::from_secs(4),
             elevated: Duration::from_secs(120),
         }
     }
@@ -623,20 +627,11 @@ pub fn collect_observed(
     );
 
     // Its own stage: a storage driver that hangs costs the health fields,
-    // not the disk list.
+    // not the disk list. It runs beside the sample, so it adds no time.
     let drives: Vec<u32> = disks.value.iter().filter_map(nvme_drive).collect();
     let s = Arc::clone(&src);
     timings.started("disk.health");
-    let health = stage::run("disk.health", cfg.wmi, move |d| s.disk_health(d, drives));
-    let (logs, lost) = take(
-        StageResult {
-            value: health.value.map(|l| (l, None)),
-            timing: health.timing,
-        },
-        |r| (HealthLogs::new(), Some(r)),
-        &mut timings,
-    );
-    attach_health(&mut disks.value, &logs, lost);
+    let health = stage::spawn("disk.health", cfg.wmi, move |d| s.disk_health(d, drives));
 
     // --- B. process sample ------------------------------------------------
     let window = cfg.sample_window;
@@ -646,6 +641,17 @@ pub fn collect_observed(
         s.sample(d, window)
     });
     let mut sample = take(sample, SamplePart::lost, &mut timings);
+
+    let health = health.join();
+    let (logs, lost) = take(
+        StageResult {
+            value: health.value.map(|l| (l, None)),
+            timing: health.timing,
+        },
+        |r| (HealthLogs::new(), Some(r)),
+        &mut timings,
+    );
+    attach_health(&mut disks.value, &logs, lost);
 
     // --- B'. lists for the processes that could not be opened -------------
     let denied: BTreeSet<u32> = sample
@@ -657,7 +663,7 @@ pub fn collect_observed(
         .collect();
     let s = Arc::clone(&src);
     timings.started("wmi.processes");
-    let listed = stage::run("wmi.processes", cfg.wmi, move |d| {
+    let listed = stage::run("wmi.processes", cfg.listed, move |d| {
         let (l, st) = s.listed(d, denied);
         // When the answers arrived, on the clock of collectedAt.
         ((l, unix_now_ms()), st)
@@ -1495,6 +1501,7 @@ mod tests {
             slow: Duration::from_millis(500),
             sample_extra: Duration::from_millis(500),
             files: Duration::from_millis(500),
+            listed: Duration::from_millis(500),
             elevated: Duration::from_millis(500),
         }
     }
