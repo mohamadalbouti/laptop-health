@@ -35,9 +35,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_fixture_is_an_unlocked_v4_snapshot() {
+    fn the_fixture_is_an_unlocked_snapshot_of_this_schema() {
         let s = snapshot().expect("fixture parses");
-        assert_eq!(s["schemaVersion"], 4);
+        assert_eq!(s["schemaVersion"], lh_collector::model::SCHEMA_VERSION);
         assert!(s.get("tpm").is_some() && s.get("disks").is_some(), "carries elevated fields");
     }
 }
