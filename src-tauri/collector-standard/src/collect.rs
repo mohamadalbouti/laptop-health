@@ -28,7 +28,7 @@ use crate::elevation::merge;
 use crate::elevation::protocol::{DiskReliability, ProcessFacts, TpmStatus};
 use crate::listing::{self, Listed};
 use crate::model::*;
-use crate::parse::NvmeHealth;
+use crate::parse::{DriveLog, NvmeHealth};
 use crate::stage::{self, Deadline, StageResult};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
@@ -239,14 +239,15 @@ pub struct TargetPaths {
     pub argument_files: Vec<String>,
 }
 
-/// Each drive's log. `Ok(None)`: it has none; `Err`: why it was not read.
-pub type HealthLogs = BTreeMap<u32, Result<Option<NvmeHealth>, Reason>>;
+/// What each drive number answered; `Err`: why it was not read.
+pub type HealthLogs = BTreeMap<u32, Result<DriveLog, Reason>>;
 
 const HEALTH_SOURCE: &str = MEDIA_ERRORS_SOURCE;
 const BUS_TYPE_NVME: i64 = 17;
 
-/// The PhysicalDrive number of an NVMe disk (MSFT_PhysicalDisk.DeviceId is
-/// that number as text); `None` for any other disk or id.
+/// The PhysicalDrive number of an NVMe disk, from MSFT_PhysicalDisk.DeviceId;
+/// `None` for any other disk or id. Microsoft documents DeviceId only as
+/// "an address or other identifier", so `attach_health` verifies it.
 fn nvme_drive(d: &Disk) -> Option<u32> {
     let id = d.device_id.as_deref()?;
     (d.bus_type == Some(BUS_TYPE_NVME) && id.bytes().all(|b| b.is_ascii_digit()))
@@ -256,15 +257,30 @@ fn nvme_drive(d: &Disk) -> Option<u32> {
 
 /// Put each log on its disk. `lost`: the stage never answered. A refused
 /// question leaves `needs_admin`; two disks with one id get nothing.
+///
+/// One disk's wear must never appear on another: a log is used only when
+/// the drive that gave it has exactly this disk's size, and no other NVMe
+/// disk has that size. Otherwise the fields say the reading failed.
 fn attach_health(disks: &mut [Disk], logs: &HealthLogs, lost: Option<Reason>) {
     let ids: Vec<Option<u32>> = disks.iter().map(nvme_drive).collect();
+    let nvme_sizes: Vec<Option<f64>> = disks
+        .iter()
+        .filter(|d| d.bus_type == Some(BUS_TYPE_NVME))
+        .map(|d| d.size_bytes)
+        .collect();
     for (i, d) in disks.iter_mut().enumerate() {
         let Some(id) = ids[i].filter(|id| ids.iter().filter(|x| **x == Some(*id)).count() == 1)
         else {
             continue;
         };
+        let proven = |log: &DriveLog| {
+            d.size_bytes == Some(log.size_bytes)
+                && nvme_sizes.iter().filter(|s| **s == d.size_bytes).count() == 1
+        };
         let answer = match (logs.get(&id), lost) {
-            (Some(a), _) => *a,
+            (Some(Ok(log)), _) if proven(log) => Ok(log.health),
+            (Some(Ok(_)), _) => Err(Reason::QueryFailed),
+            (Some(Err(r)), _) => Err(*r),
             (None, Some(r)) => Err(r),
             (None, None) => Err(Reason::QueryFailed),
         };
@@ -1210,12 +1226,15 @@ pub(crate) mod fake {
             self.act("disk.health");
             assert_eq!(drives, [0]);
             let log = if self.native {
-                Ok(Some(NvmeHealth {
-                    wear_pct: Some(3.0),
-                    temperature_c: Some(36.0),
-                    power_on_hours: Some(700.0),
-                    media_errors: Some(0.0),
-                }))
+                Ok(DriveLog {
+                    size_bytes: 512e9,
+                    health: Some(NvmeHealth {
+                        wear_pct: Some(3.0),
+                        temperature_c: Some(36.0),
+                        power_on_hours: Some(700.0),
+                        media_errors: Some(0.0),
+                    }),
+                })
             } else {
                 Err(Reason::AccessDenied)
             };
@@ -1751,31 +1770,75 @@ mod tests {
         assert_eq!(s.disks.value[0].wear_pct.reason, Some(Reason::Timeout));
     }
 
-    #[test]
-    fn only_an_nvme_disk_with_a_unique_number_gets_a_log() {
+    fn nvme_disk(id: &str, bus: i64, size: f64) -> Disk {
         let (base, _) = Fake::default().disks(&Deadline::after(Duration::from_secs(1)));
-        let disk = |id: &str, bus: i64| Disk {
+        Disk {
             device_id: Some(id.into()),
             bus_type: Some(bus),
+            size_bytes: Some(size),
             ..base.value[0].clone()
-        };
-        let logs: HealthLogs = [0, 1, 2]
-            .map(|i| {
-                let h = NvmeHealth {
-                    wear_pct: Some(1.0),
-                    ..NvmeHealth::default()
-                };
-                (i, Ok(Some(h)))
-            })
-            .into();
-        let mut d = vec![disk("0", 17), disk("1", 11), disk("+2", 17), disk("", 17)];
+        }
+    }
+
+    /// Drive `n` of size `size`, worn `wear` percent.
+    fn log(n: u32, size: f64, wear: f64) -> (u32, Result<DriveLog, Reason>) {
+        let health = Some(NvmeHealth {
+            wear_pct: Some(wear),
+            ..NvmeHealth::default()
+        });
+        (
+            n,
+            Ok(DriveLog {
+                size_bytes: size,
+                health,
+            }),
+        )
+    }
+
+    #[test]
+    fn only_an_nvme_disk_with_a_unique_number_gets_a_log() {
+        let logs = HealthLogs::from([log(0, 5e11, 1.0), log(1, 1e12, 2.0), log(2, 2e12, 3.0)]);
+        let mut d = vec![
+            nvme_disk("0", 17, 5e11),
+            nvme_disk("1", 11, 1e12),
+            nvme_disk("+2", 17, 2e12),
+            nvme_disk("", 17, 3e12),
+        ];
         attach_health(&mut d, &logs, None);
         assert_eq!(d[0].wear_pct.value, Some(1.0));
         assert_eq!(d[0].temperature_c.reason, Some(Reason::NotSupported));
         assert!(d[1..].iter().all(|d| d.wear_pct.status == Status::NeedsAdmin));
-        let mut twice = vec![disk("0", 17), disk("0", 17)];
+        let mut twice = vec![nvme_disk("0", 17, 5e11), nvme_disk("0", 17, 1e12)];
         attach_health(&mut twice, &logs, None);
         assert!(twice.iter().all(|d| d.wear_pct.status == Status::NeedsAdmin));
+    }
+
+    /// ADR 0030 §2: a log on the wrong disk is a wrong number, so it is
+    /// withheld whenever the size does not prove the disk.
+    #[test]
+    fn a_log_from_another_disk_is_never_shown() {
+        let failed = |d: &Disk| {
+            d.wear_pct.value.is_none() && d.wear_pct.reason == Some(Reason::QueryFailed)
+        };
+        let logs = HealthLogs::from([log(0, 5e11, 1.0), log(1, 1e12, 90.0)]);
+        let mut right = vec![nvme_disk("1", 17, 1e12), nvme_disk("0", 17, 5e11)];
+        attach_health(&mut right, &logs, None);
+        assert_eq!(right[0].wear_pct.value, Some(90.0));
+        assert_eq!(right[1].wear_pct.value, Some(1.0));
+        // The ids do not mean the drive numbers.
+        let mut swapped = vec![nvme_disk("0", 17, 1e12), nvme_disk("1", 17, 5e11)];
+        attach_health(&mut swapped, &logs, None);
+        assert!(swapped.iter().all(failed));
+        // Two disks of one size: nothing tells them apart.
+        let logs = HealthLogs::from([log(0, 1e12, 1.0), log(1, 1e12, 90.0)]);
+        let mut same = vec![nvme_disk("0", 17, 1e12), nvme_disk("1", 17, 1e12)];
+        attach_health(&mut same, &logs, None);
+        assert!(same.iter().all(failed));
+        // A disk of unknown size.
+        let mut unknown = vec![nvme_disk("0", 17, 1e12)];
+        unknown[0].size_bytes = None;
+        attach_health(&mut unknown, &logs, None);
+        assert!(failed(&unknown[0]));
     }
 
     #[test]

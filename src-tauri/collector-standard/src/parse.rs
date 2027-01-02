@@ -163,6 +163,14 @@ pub struct NvmeHealth {
     pub media_errors: Option<f64>,
 }
 
+/// What one `PhysicalDrive` answered: its size, which proves which disk it
+/// is (ADR 0030 §2), and its health log if it has one.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DriveLog {
+    pub size_bytes: f64,
+    pub health: Option<NvmeHealth>,
+}
+
 pub const NVME_HEALTH_LOG_BYTES: usize = 512;
 
 /// Parse the log. An all-zero page is a driver that answered without
