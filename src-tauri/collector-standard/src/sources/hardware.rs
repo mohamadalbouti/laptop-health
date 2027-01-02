@@ -533,7 +533,7 @@ pub fn disk_health(d: &Deadline, drives: Vec<u32>) -> (HealthLogs, StageStatus) 
             let log = if d.expired() {
                 Err(Reason::Timeout)
             } else {
-                ffi::disk::health(n).map_err(reason)
+                ffi::disk::read(n).map_err(reason)
             };
             (n, log)
         })
